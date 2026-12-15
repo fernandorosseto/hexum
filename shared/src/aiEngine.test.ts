@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { evaluateState, getPossibleActions, simulateAction, getBestAction } from './aiEngine';
-import { createInitialState, endTurn } from './gameEngine';
+import { createInitialState, endTurn, redactStateFor, HIDDEN_CARD, EXPECTED_CARD_COST } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
 import { setRng, resetRng } from './rng';
 
@@ -130,5 +130,79 @@ describe('getBestAction', () => {
   it('devolve null quando não há jogador válido', () => {
     const state = createInitialState();
     expect(getBestAction(state, 'p3')).toBeNull();
+  });
+});
+
+describe('informação oculta — a IA não vê a mão do adversário', () => {
+  // Duas posições IDÊNTICAS, menos pelo CONTEÚDO da mão e do baralho do p1.
+  // As contagens são iguais: quantidade é informação pública (a UI mostra, e o
+  // deck-out depende dela). Só o que está escrito nas cartas muda.
+  const posicao = (maoDoP1: string[], baralhoDoP1: string[]) => {
+    const state = makeState([
+      makeUnit({ id: 'k1', unitClass: 'Rei', position: hex(0, 0) }),
+      makeUnit({ id: 'k2', playerId: 'p2', unitClass: 'Rei', position: hex(3, -3) }),
+      makeUnit({ id: 'l1', unitClass: 'Lanceiro', position: hex(1, 0) }),
+      makeUnit({ id: 'c2', playerId: 'p2', unitClass: 'Cavaleiro', position: hex(2, -1) }),
+    ]);
+    state.currentTurnPlayerId = 'p2';
+    state.players.p1 = { ...state.players.p1, hand: maoDoP1, deck: baralhoDoP1 };
+    state.players.p2 = { ...state.players.p2, hand: ['hero_elcid'], mana: 5, maxMana: 5 };
+    return state;
+  };
+
+  const maoTerrivel = posicao(
+    ['spl_meteoro', 'spl_raio'],
+    ['spl_meteoro', 'hero_joana', 'art_lamina', 'hero_hassan'],
+  );
+  const maoInofensiva = posicao(
+    ['hero_elcid', 'hero_elcid'],
+    ['hero_elcid', 'hero_elcid', 'hero_elcid', 'hero_elcid'],
+  );
+
+  const busca = { maxDepth: 3, timeBudgetMs: 5000 };
+
+  it('escolhe a MESMA jogada, saiba o adversário o que tiver na mão', () => {
+    setRng(() => 0.5);
+    const comMeteoro = getBestAction(maoTerrivel, 'p2', busca);
+    const comLixo = getBestAction(maoInofensiva, 'p2', busca);
+    expect(comMeteoro).toEqual(comLixo);
+  });
+
+  it('a mão escondida some mesmo: as duas posições viram a MESMA posição', () => {
+    // O teste acima, sozinho, não teria dente — medido: ele continua passando
+    // com a trapaça de volta, porque o conteúdo da mão do adversário entra na
+    // eval só pelo termo de economia (10 + custo×25), pequeno demais para
+    // mudar o argmax nesta posição. Quem garante a regra é isto aqui mais o
+    // teste de fiação em `hiddenInfo.test.ts`.
+    // `matchId` é sorteado por partida, então a comparação é do que importa:
+    // o jogador escondido fica indistinguível de um lado para o outro.
+    expect(redactStateFor(maoTerrivel, 'p2').players.p1)
+      .toEqual(redactStateFor(maoInofensiva, 'p2').players.p1);
+    // E a diferença existe mesmo, antes de redigir — senão não havia o que esconder.
+    expect(evaluateState(maoTerrivel, 'p1')).toBeGreaterThan(evaluateState(maoInofensiva, 'p1'));
+  });
+
+  it('`omniscient` continua devolvendo jogada legal — é porta de medição, não de produção', () => {
+    const aberto = getBestAction(maoTerrivel, 'p2', { ...busca, omniscient: true });
+    expect(aberto).not.toBeNull();
+  });
+
+  it('não gera jogada com carta que não consegue ler', () => {
+    const redigido = redactStateFor(maoTerrivel, 'p2');
+    const doP1 = getPossibleActions({ ...redigido, currentTurnPlayerId: 'p1' }, 'p1');
+    const cartasJogadas = doP1.filter(a => a.type === 'PLAY_CARD');
+    expect(cartasJogadas).toEqual([]);
+    // Mas oferendar e descartar carta desconhecida é legítimo: é o que o
+    // adversário de fato faz, e a IA precisa poder modelar isso.
+    expect(doP1.some(a => a.type === 'OFFER' && a.cardId === HIDDEN_CARD)).toBe(true);
+  });
+
+  it('a mão oculta vale o custo esperado do baralho, não zero', () => {
+    // Senão a IA se acharia à frente em toda posição, e a eval deixaria de ser
+    // soma-zero para quem olha do lado redigido.
+    const redigido = redactStateFor(maoTerrivel, 'p2');
+    expect(evaluateState(redigido, 'p1') + evaluateState(redigido, 'p2')).toBe(0);
+    expect(EXPECTED_CARD_COST).toBeGreaterThan(0);
+    expect(Number.isFinite(EXPECTED_CARD_COST)).toBe(true);
   });
 });

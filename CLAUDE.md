@@ -392,8 +392,15 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    - Ids de unidade invocada usam `Math.random`, então o mesmo `PLAY_CARD` gera
      chaves diferentes e a tabela de transposição não reaproveita esses ramos.
      Consertar dá mais poda de graça, que vira mais profundidade.
-   - A busca enxerga a mão e o baralho do adversário. `redactStateFor` já existe
-     no motor para resolver — num produto single-player, a IA está trapaceando.
+   - ~~A busca enxerga a mão e o baralho do adversário.~~ **Resolvido:**
+     `getBestAction` planeja sobre `redactStateFor(state, playerId)`. A opção
+     `omniscient` existe só para medir e nunca é ligada em produção. Carta
+     oculta vale `EXPECTED_CARD_COST` na eval (a média do baralho, que é
+     receita pública) — valê-la zero faria a IA se achar à frente em toda
+     posição e quebraria a soma-zero. Medido: espiar valia pouco (ver §6).
+     Continua aberto que a IA conhece a ORDEM do PRÓPRIO baralho, então sabe
+     o que vai comprar; esconder isso exige embaralhar a visão dela do
+     próprio deck dentro da busca.
    - Fator de ramificação ~7× por ply quando alfa-beta bem ordenada deveria dar
      ~4×. Pode haver mais um ply de graça em killer moves e heurística de
      história.

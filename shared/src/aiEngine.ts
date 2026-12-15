@@ -3,6 +3,7 @@ import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS, type HexC
 import {
   moveTo, attack, playCard, offerCard, heal, endTurn, discardCard,
   getValidSpawnCoordinates, getValidMoveCoordinates, getCardManaCost,
+  redactStateFor, HIDDEN_CARD, EXPECTED_CARD_COST,
 } from './gameEngine';
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { withoutChance } from './rng';
@@ -21,6 +22,14 @@ export interface SearchOptions {
   maxDepth?: number;
   /** Orçamento de tempo em ms. A busca devolve o melhor resultado já obtido. */
   timeBudgetMs?: number;
+  /**
+   * Deixa a busca enxergar a mão e o baralho do adversário.
+   *
+   * O padrão é `false`: a IA planeja sobre `redactStateFor`, igual a um
+   * jogador. Existe só para MEDIR o que a informação oculta custa em força —
+   * nunca ligue isto numa partida de verdade.
+   */
+  omniscient?: boolean;
 }
 
 const WIN_SCORE = 500_000;
@@ -132,7 +141,10 @@ function calculateSideValue(
     // melhor proxy barato de poder. Fica abaixo de uma peça: mão é potencial,
     // tabuleiro é real.
     for (const cardId of player.hand) {
-      const custo = getCardManaCost(cardId);
+      // Carta oculta vale o custo ESPERADO do baralho, não zero. Avaliar a mão
+      // escondida do adversário como se fosse lixo faria a IA se achar à frente
+      // em toda posição e quebraria a soma-zero da eval.
+      const custo = cardId === HIDDEN_CARD ? EXPECTED_CARD_COST : getCardManaCost(cardId);
       value += 10 + (Number.isFinite(custo) ? custo * 25 : 0);
     }
   }
@@ -515,9 +527,19 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
  * Melhor ação para `playerId`. Aprofundamento iterativo com orçamento de tempo:
  * se o tempo acabar, devolve a melhor jogada da última profundidade concluída.
  */
-export function getBestAction(state: GameState, playerId: string, options: SearchOptions = {}): AIAction | null {
+export function getBestAction(trueState: GameState, playerId: string, options: SearchOptions = {}): AIAction | null {
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
   const ctx = new SearchContext(options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS);
+
+  // A IA planeja sobre o que PODE ver. Antes a busca lia a mão e o baralho do
+  // adversário: num jogo solo isso é trapaça, e era a única razão de ela
+  // "adivinhar" o feitiço que vinha. Só o conteúdo some — as contagens ficam,
+  // porque mão cheia e baralho curto são informação pública.
+  //
+  // Nada da raiz referencia carta do adversário (as ações falam de unidades,
+  // posições e cartas da própria mão), então a jogada escolhida continua
+  // válida contra o estado real.
+  const state = options.omniscient ? trueState : redactStateFor(trueState, playerId);
 
   const rootOc = makeOrderCtx(state, playerId);
   const rootActions = getPossibleActions(state, playerId)
