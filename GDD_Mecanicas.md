@@ -44,7 +44,7 @@ Esta seção define as peças medievais do jogo e suas identidades semânticas.
 * **Arqueiro:**
   * **Tiro Preciso:** Ataca a distância (alcance 3). A flecha sai **em arco**: passa por cima de tropa, então dá para mirar quem está atrás de outra unidade. Só **Muralha** (Estrutura) detém o tiro. Chance de **Atordoar**.
 * **Alquimista:**
-  * **Cataclismo Arcano (AoE):** Explosão rúnica em um alvo (alcance 3, **exige linha de visão livre**) com splash em raio 1. Chance de **Queimadura**.
+  * **Cataclismo Arcano (AoE):** Explosão rúnica em um alvo (alcance 3) com splash em raio 1. O feitiço **cai do céu**, como o trovão: nada no caminho o detém — nem tropa, nem Muralha. Só o alcance limita. Chance de **Queimadura**.
   * ⚠️ O splash acerta **aliados** e pode atingir o próprio Alquimista quando ele ataca a 1 casa.
 * **Clérigo:**
   * **Prece de Alento:** Restaura **2 HP** de um aliado adjacente. Chance de conceder **Escudo Sagrado**.

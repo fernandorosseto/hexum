@@ -111,9 +111,11 @@ client/src/
   da vitória.
 - **`evaluateState` precisa continuar soma-zero.** Qualquer termo novo tem que ser
   calculado para os dois lados dentro de `calculateSideValue`. Há teste para isso.
-- **Animações aplicam o estado final dentro de `setTimeout`.** Toda ação que agenda
-  animação passa por `beginAction()` (`store/actionGuard.ts`) e marca `isResolving`,
-  senão um clique no meio da janela é desfeito quando o timer antigo dispara.
+- **Animação é APRESENTAÇÃO: não escreve estado de jogo.** Os agendadores de
+  `store/animationActions.ts` só ligam e desligam efeito visual. Quem aplica o
+  resultado é o wrapper, na hora, antes de a animação começar. Nada dentro de um
+  `setTimeout` de animação pode tocar `boardUnits`, `players`, `currentPhase` ou
+  `winner` — ver a separação simulação/apresentação mais abaixo.
 - **Sandbox relaxa regras montando um estado temporário** nos wrappers
   (`combatActions`), não no motor. O motor só conhece a flag `sandboxMode`.
 - **`END_PHASE` é o turno PARADO no limite de mão**, não um "fim de turno".
@@ -134,14 +136,27 @@ client/src/
   `createInitialState`). Quem adicionar etapa de início de turno põe ali, não em
   `advanceToNextPlayer` — foi essa separação que deu ao p2 um degrau de mana e
   uma carta de vantagem pela partida inteira.
-- **Os wrappers de combate NÃO aplicam o estado final na hora.** Marcam
-  `isResolving` e agendam o resultado dentro da animação (750–1250ms conforme a
-  classe; `RESOLVE_WINDOW_MS` = 1400ms cobre a mais longa). Quem chamar
-  `attemptAttack` e conferir o estado em seguida vê o tabuleiro intacto. Era
-  esse o bug que fazia a IA parecer passiva: `runAiTurn` lia "ação sem efeito",
-  encerrava o turno, e o `actionSeq++` do fim de turno ainda cancelava a
-  animação — a IA escolhia atacar e nada acontecia. Todo laço automático sobre
-  os wrappers precisa de `settleAnimations` antes de planejar e antes de julgar.
+- **SEPARAÇÃO SIMULAÇÃO / APRESENTAÇÃO.** Quando um wrapper (`attemptAttack`,
+  `attemptMove`, `attemptPlayCard`) volta, o estado de jogo JÁ É FINAL: dano,
+  morte, mana, mão e fim de partida estão aplicados. A animação que vem depois é
+  desenho, e pode ser cortada, atrasada ou cancelada sem perder nada.
+  O morto continua na tela por `dyingUnits`, estado de **vista**: o motor já o
+  tirou do tabuleiro e só o desenho (`board/HexGrid.tsx`) o segura até a
+  animação acabar. O caminho de **clique** (`board/HexMap.tsx`) não consulta
+  `dyingUnits` de propósito — corpo não se seleciona nem se ataca. `dyingUnits`
+  não entra no `GameState`, nem no `partialize` do `persist`.
+  Era o contrário antes, e foi o bug mais caro do projeto: o wrapper guardava o
+  estado final num `setTimeout` e a animação o escrevia lá na frente. Enquanto a
+  janela estava aberta o tabuleiro mentia, e qualquer ação nova cancelava a
+  escrita pelo `actionSeq++` — o golpe simplesmente não acontecia, com a ação do
+  atacante já gasta. Era assim que TODO ataque da IA sumia: `runAiTurn` lia
+  "ação sem efeito" e encerrava o turno. Trancado em
+  `client/src/store/presentation.test.ts` (9 testes; todos falham no código
+  antigo).
+  `isResolving` e `settleAnimations` sobreviveram como **ritmo**, não correção:
+  travam o clique humano e serializam o turno da IA para as animações serem
+  vistas uma a uma (daí os 12–16s de turno da IA). Encurtar isso hoje é decisão
+  de apresentação, e não arrisca mais nenhuma regra.
 - **Medição no motor NÃO cobre o caminho do cliente.** `simulateAction` chama os
   redutores direto e pula os wrappers, as animações e o `actionGuard`. Foi por
   isso que a IA mediu 67,5% em auto-jogo enquanto, na partida de verdade, não
@@ -156,14 +171,16 @@ client/src/
   para durante animação (`isResolving`) — ninguém paga pelo tempo de tela — e em
   PvP cada cliente só conta o próprio tempo, pois o do adversário chega pelos
   snapshots que ele publica.
-- **Trajetória tem DOIS regimes, e isso é de propósito.** `checkTrajectory`
-  recebe `blockers`: `'tudo'` (Lanceiro e Alquimista — qualquer unidade no
-  caminho detém) e `'estruturas'` (Arqueiro — a flecha sai em arco, passa por
-  cima de tropa e só a Muralha a detém). A auditoria tinha posto linha de visão
-  total no Arqueiro por suposição; o dono do projeto corrigiu: mirar quem está
-  atrás de outra unidade é justamente o uso do Arqueiro. O helper de UI
-  (`getValidAttackTargets`) delega a `behavior.validateAttack`, então os dois
-  lados andam juntos sem risco de divergir.
+- **Cada classe à distância tem a SUA trajetória, e isso é de propósito.**
+  `checkTrajectory` recebe `blockers`: `'tudo'` (**Lanceiro** — golpe de haste,
+  qualquer unidade detém) e `'estruturas'` (**Arqueiro** — flecha em arco, passa
+  por cima de tropa, só a Muralha detém). O **Alquimista não chama
+  `checkTrajectory`**: o Cataclismo cai do céu, nada o detém, só o alcance
+  limita. A auditoria tinha posto linha de visão total nos três por suposição e
+  documentado isso no GDD depois — o dono do projeto corrigiu Arqueiro e
+  Alquimista. O helper de UI (`getValidAttackTargets`) delega a
+  `behavior.validateAttack`, então os dois lados andam juntos sem risco de
+  divergir.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -238,6 +255,7 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | `decrementTimer` nunca era chamado: o cronômetro ficava congelado em 60s | tick real; ao zerar passa o turno no PvP e apenas para no solo |
 | `persist` guardava `currentView`, `lobbyId`, `myRole`, `isPvP`…: um reload reabria sessão PvP morta | persiste só a partida |
 | Estado final da animação sobrescrevia ações feitas durante a janela | `actionGuard` + `isResolving` |
+| A animação era dona do estado de jogo: o wrapper agendava o resultado num `setTimeout` e qualquer ação na janela o cancelava — o ataque não acontecia, com a ação do atacante já gasta | separação simulação/apresentação: o wrapper aplica o resultado na hora e a animação virou desenho puro; o morto fica na tela por `dyingUnits` |
 | Unidades do Sandbox nasciam sem `abilityCooldown` (especial sempre disponível) | descoberto ao tipar o store; corrigido |
 | `HexMap` montava um `GameState` falso com `as any`, sem `players` nem `sandboxMode` | estado de preview derivado do estado real |
 

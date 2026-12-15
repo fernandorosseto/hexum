@@ -117,14 +117,9 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
 
       const updatedTarget = newState.boardUnits[targetId];
       const damageDealt = hpBefore - (updatedTarget ? updatedTarget.hp : 0);
-      const targetDied = !updatedTarget && !!target;
 
       const animations: Record<string, AnimationType> = { [attackerId]: 'attacking' };
       if (target) animations[targetId] = 'damaged';
-
-      if (targetDied) {
-        newState.boardUnits[targetId] = { ...target, hp: 0 };
-      }
 
       const details = (newState.combatLogs && newState.combatLogs.length > 0) ? `. ${newState.combatLogs.join('. ')}` : '';
       const lang: 'en' | 'pt' = (get().language || 'pt') as 'en' | 'pt';
@@ -151,27 +146,48 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         timestamp: Date.now() 
       };
 
-      // Bloqueia a entrada enquanto a animação resolve o estado final.
-      action.set({ isResolving: true });
+      // SIMULAÇÃO: o resultado entra no estado AGORA, como já acontecia no
+      // movimento. A animação virou apresentação pura e não escreve mais nada
+      // de jogo — era ela quem perdia o ataque quando uma ação posterior a
+      // cancelava antes do `setTimeout` disparar.
+      const mortos: Record<string, Unit> = {};
+      for (const [id, u] of Object.entries(currentGameState.boardUnits)) {
+        if (!newState.boardUnits[id]) mortos[id] = u;
+      }
+
+      action.set({
+        ...newState,
+        selectedHex: null,
+        targetHex: null,
+        selectedAbility: null,
+        combatLogs: [],
+        // APRESENTAÇÃO: o motor já tirou o morto do tabuleiro; o desenho
+        // segura o corpo até a animação de morte acabar.
+        dyingUnits: mortos,
+        isResolving: true,
+      });
       setTimeout(() => action.set({ isResolving: false }), RESOLVE_WINDOW_MS);
+
+      const finalAtacante = newState.boardUnits[attackerId]?.position;
+      const andou = !!finalAtacante && (finalAtacante.q !== attacker.position.q || finalAtacante.r !== attacker.position.r);
 
       const set_ = action.set;
       if (attacker.unitClass === 'Arqueiro') {
-        scheduleProjectileAnimation(set_, get, attacker, target, newState, animations, attackMsg, targetDied);
+        scheduleProjectileAnimation(set_, get, attacker, target, animations, attackMsg);
       } else if (attacker.unitClass === 'Lanceiro') {
-        scheduleThrustAnimation(set_, get, attacker, target, newState, animations, attackMsg, targetDied);
+        scheduleThrustAnimation(set_, get, attacker, target, animations, attackMsg);
       } else if (attacker.unitClass === 'Mago' || attacker.unitClass === 'Alquimista') {
-        scheduleMageAttack(set_, get, attacker, target, newState, animations, attackMsg, targetDied);
+        scheduleMageAttack(set_, get, attacker, target, animations, attackMsg);
       } else if (attacker.unitClass === 'Assassino') {
-        scheduleAssassinAttack(set_, get, attacker, target, newState, animations, attackMsg, targetDied);
+        scheduleAssassinAttack(set_, get, attacker, target, animations, attackMsg);
       } else if (attacker.unitClass === 'Cavaleiro') {
-        scheduleHeavyMelee(set_, get, attacker, target, newState, animations, attackMsg, targetDied);
+        scheduleHeavyMelee(set_, get, attacker, target, animations, attackMsg, attacker.position, andou);
       } else if (attacker.unitClass === 'Rei') {
-        scheduleCleaveAttack(set_, get, attacker, target, newState, animations, attackMsg, targetDied, 'gold');
+        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg, 'gold');
       } else if (attacker.unitClass === 'Clerigo') {
-        scheduleCleaveAttack(set, get, attacker, target, newState, animations, attackMsg, targetDied, 'cyan');
+        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg, 'cyan');
       } else {
-        scheduleMeleeAnimation(set_, get, attacker, target, newState, animations, attackMsg, targetDied);
+        scheduleMeleeAnimation(set_, get, attacker, target, animations, attackMsg);
       }
       checkAutoPass();
     } catch (err) {
@@ -369,57 +385,64 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
           : `The sacred artifact ${cardName} was revealed.`;
       }
 
-      const applyFinalState = () => {
-        action.set({
-          ...newState,
-          isResolving: false,
-          selectedCard: null,
-          selectedHex: null,
-          activeTransfusion: null,
-          activeMeteor: null,
-          activeAuraRunica: null,
-          activeMistImpact: null,
-          activeWallFormation: null,
-          activeWindTrail: null,
-          activeDivineBlessing: null,
-          activeEarthRoots: null,
-          activeFuryPulse: null,
-          animatingUnits: {},
-          lastActionVfx: { 
-            type: 'SPELL', 
-            sourceId: cardId === 'spl_transfusao' ? boardUnitsArr.find(u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId)?.id : undefined,
-            sourcePos: cardId === 'spl_transfusao' ? boardUnitsArr.find(u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId)?.position : undefined,
-            targetPos: targetHex, 
-            abilityId: cardId, 
-            timestamp: Date.now() 
-          }
-        });
-        get().addLog(playMsg, currentGameState.currentTurnPlayerId);
-        checkAutoPass();
-      };
+      const reiConjurador = boardUnitsArr.find(
+        u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId
+      );
+
+      // Corpos que o feitiço derrubou. O motor já os tirou do tabuleiro; a
+      // camada de desenho os segura enquanto a animação toca.
+      const mortos: Record<string, Unit> = {};
+      for (const [id, u] of Object.entries(currentGameState.boardUnits)) {
+        if (!newState.boardUnits[id]) mortos[id] = u;
+      }
+
+      // SIMULAÇÃO: o efeito do feitiço entra no estado AGORA. Antes o
+      // tabuleiro era congelado (`boardUnits: currentGameState.boardUnits`) e
+      // o resultado só era aplicado dentro de um `setTimeout` — qualquer coisa
+      // que invalidasse a ação nessa janela fazia o feitiço simplesmente não
+      // acontecer, com a mana já gasta e a carta já na pilha.
+      action.set({
+        ...newState,
+        selectedCard: null,
+        selectedHex: null,
+        animatingUnits: {},
+        dyingUnits: hasCustomAnimation ? mortos : {},
+        isResolving: hasCustomAnimation,
+        lastActionVfx: {
+          type: 'SPELL',
+          sourceId: cardId === 'spl_transfusao' ? reiConjurador?.id : undefined,
+          sourcePos: cardId === 'spl_transfusao' ? reiConjurador?.position : undefined,
+          targetPos: targetHex,
+          abilityId: cardId,
+          timestamp: Date.now()
+        }
+      });
+      get().addLog(playMsg, currentGameState.currentTurnPlayerId);
 
       if (hasCustomAnimation) {
-        // Atualiza imediatamente mão e mana do jogador para responsividade na UI.
-        // O tabuleiro só muda ao final da animação, por isso a entrada fica
-        // bloqueada (isResolving) até lá — antes, um clique nessa janela era
-        // desfeito quando o timer aplicava o estado pré-calculado.
-        action.set({
-          ...newState,
-          boardUnits: currentGameState.boardUnits,
-          selectedCard: null,
-          selectedHex: null,
-          isResolving: true
-        });
-
-        // Dispara os estados de animação específicos
+        // APRESENTAÇÃO: daqui para baixo nada de jogo muda. `setupAnimations`
+        // liga os efeitos visuais e o timer só os desliga.
         setupAnimations();
 
-        // Executa a transição para o estado final após a duração
         setTimeout(() => {
-          applyFinalState();
+          action.set({
+            isResolving: false,
+            activeTransfusion: null,
+            activeMeteor: null,
+            activeAuraRunica: null,
+            activeMistImpact: null,
+            activeWallFormation: null,
+            activeWindTrail: null,
+            activeDivineBlessing: null,
+            activeEarthRoots: null,
+            activeFuryPulse: null,
+            animatingUnits: {},
+            dyingUnits: {}
+          });
+          checkAutoPass();
         }, animationDuration);
       } else {
-        applyFinalState();
+        checkAutoPass();
       }
     } catch (err) {
       // Antes isto era só console.warn e a carta ainda era DESSELECIONADA: do

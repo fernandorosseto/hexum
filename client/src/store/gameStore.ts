@@ -5,7 +5,7 @@ import {
   discardCard as discardCardRule, getPendingDiscards, HAND_LIMIT,
   consumeTime, MATCH_TIME_MS as MATCH_TIME_MS_RULE,
 } from 'shared';
-import type { GameState, HexCoordinates } from 'shared';
+import type { GameState, HexCoordinates, Unit } from 'shared';
 import { createCombatActions } from './combatActions';
 import { createSandboxActions } from './sandboxActions';
 import type { 
@@ -69,11 +69,12 @@ function aiProgressSignature(state: GameState): string {
 /**
  * Espera a animação em curso assentar.
  *
- * Os wrappers de combate NÃO aplicam o estado final na hora: marcam
- * `isResolving` e agendam o resultado dentro da animação. Emitir a próxima
- * ação nessa janela faz o `beginAction` dela cancelar a animação pendente, e
- * o efeito da anterior se perde — era por isso que o ataque da IA sumia do
- * tabuleiro. Serializar aqui é o que mantém uma ação por vez.
+ * Isto é RITMO, não correção. Desde a separação simulação/apresentação o
+ * resultado da ação já está no estado antes de a animação começar, então a IA
+ * poderia encadear tudo em milissegundos sem perder nada — só ficaria
+ * ilegível, com oito animações se atropelando. Antes era correção: os
+ * wrappers só aplicavam o resultado dentro do `setTimeout`, e a próxima ação
+ * cancelava a anterior, que era como todo ataque da IA sumia do tabuleiro.
  */
 async function settleAnimations(get: () => { isResolving: boolean }): Promise<void> {
   const limite = Date.now() + AI_EFFECT_TIMEOUT_MS;
@@ -166,8 +167,16 @@ export interface GameStore extends GameState {
   toggleAutoPlay: () => void;
   /** Contador de ações: invalida callbacks de animação de uma ação já superada. */
   actionSeq: number;
-  /** true enquanto uma animação de ação está resolvendo — a UI ignora cliques. */
+  /** true enquanto uma animação está tocando. É flag de VISTA: desde a
+   *  separação simulação/apresentação o estado de jogo já está aplicado,
+   *  então isto só pausa o relógio e segura cliques por conforto visual. */
   isResolving: boolean;
+  /**
+   * Corpos que o motor já removeu do tabuleiro mas que o desenho ainda mostra
+   * até a animação de morte acabar. É estado de VISTA: não entra em
+   * `GameState`, não é persistido e nada de regra pode lê-lo.
+   */
+  dyingUnits: Record<string, Unit>;
   isHandVisible: boolean;
   toggleHand: () => void;
   isCardDetailsVisible: boolean;
@@ -353,6 +362,7 @@ export const useGameStore = create<GameStore>()(
       },
       actionSeq: 0,
       isResolving: false,
+      dyingUnits: {},
       isAutoPlay: false,
       difficulty: 'dificil',
       setDifficulty: (d: Difficulty) => set({ difficulty: d }),
@@ -446,20 +456,21 @@ export const useGameStore = create<GameStore>()(
               unitClass: localTarget?.unitClass,
             };
             const animations: Record<string, AnimationType> = { [sourceId]: 'attacking', [targetId]: 'damaged' };
-            const dummyState = { ...state };
+            // Este caminho só repete o efeito visual da jogada do adversário:
+            // o estado vem pelo snapshot. Antes ele precisava inventar um
+            // `dummyState` só porque os agendadores exigiam um estado final —
+            // com a separação, a assinatura passou a dizer a verdade.
             const dummyMsg = "";
-            const targetDied = (localTarget?.hp ?? 0) <= 0;
-
             const uClass = attacker.unitClass;
 
-            if (uClass === 'Arqueiro') scheduleProjectileAnimation(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied);
-            else if (uClass === 'Lanceiro') scheduleThrustAnimation(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied);
-            else if (uClass === 'Mago' || uClass === 'Alquimista') scheduleMageAttack(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied);
-            else if (uClass === 'Assassino') scheduleAssassinAttack(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied);
-            else if (uClass === 'Cavaleiro') scheduleHeavyMelee(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied);
-            else if (uClass === 'Rei') scheduleCleaveAttack(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied, 'gold');
-            else if (uClass === 'Clerigo') scheduleCleaveAttack(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied, 'cyan');
-            else scheduleMeleeAnimation(set, get, attacker, target, dummyState, animations, dummyMsg, targetDied);
+            if (uClass === 'Arqueiro') scheduleProjectileAnimation(set, get, attacker, target, animations, dummyMsg);
+            else if (uClass === 'Lanceiro') scheduleThrustAnimation(set, get, attacker, target, animations, dummyMsg);
+            else if (uClass === 'Mago' || uClass === 'Alquimista') scheduleMageAttack(set, get, attacker, target, animations, dummyMsg);
+            else if (uClass === 'Assassino') scheduleAssassinAttack(set, get, attacker, target, animations, dummyMsg);
+            else if (uClass === 'Cavaleiro') scheduleHeavyMelee(set, get, attacker, target, animations, dummyMsg, attacker.position, false);
+            else if (uClass === 'Rei') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg, 'gold');
+            else if (uClass === 'Clerigo') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg, 'cyan');
+            else scheduleMeleeAnimation(set, get, attacker, target, animations, dummyMsg);
           }
         } else if (type === 'HEAL' && sourceId && targetId) {
           set({ animatingUnits: { [targetId]: 'healing' } });
@@ -595,8 +606,8 @@ export const useGameStore = create<GameStore>()(
 
         try {
           while (true) {
-            // Uma ação por vez: planejar com animação em curso faz a IA
-            // decidir sobre um tabuleiro que ainda vai mudar.
+            // Uma ação por vez, para a animação de cada uma ser vista. O
+            // tabuleiro já está correto antes da espera (ver `settleAnimations`).
             await settleAnimations(get);
 
             const before = get();
@@ -650,11 +661,10 @@ export const useGameStore = create<GameStore>()(
             }
             actionsTaken++;
 
-            // Só julgar depois da animação assentar: ação animada aplica o
-            // estado final mais tarde, e julgar na hora lia TODO ataque como
-            // "sem efeito" — a IA encerrava o turno e o `actionSeq++` ainda
-            // cancelava a animação, então o ataque nunca acontecia.
-            await settleAnimations(get);
+            // Julgar na hora agora é CORRETO: o efeito da ação já está no
+            // estado. Com a aplicação diferida, este teste lia TODO ataque
+            // como "sem efeito", a IA encerrava o turno e o `actionSeq++`
+            // ainda cancelava a animação — o ataque nunca acontecia.
             if (aiProgressSignature(get()) === signatureBefore) {
               console.warn('IA: ação sem efeito, encerrando o turno.', action.type);
               get().triggerEndTurn();
