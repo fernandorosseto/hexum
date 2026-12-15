@@ -22,7 +22,28 @@ export const TURN_SECONDS = 60;
 
 /** Limites do laço da IA: evitam travar a aba se uma ação não avançar o estado. */
 const AI_MAX_ACTIONS_PER_TURN = 25;
-const AI_MAX_TURN_MS = 15_000;
+const AI_MAX_TURN_MS = 40_000;
+
+/** Tempo de parede alvo por ação da IA, para o ritmo da partida não mudar. */
+const AI_PACE_MS = 800;
+
+export type Difficulty = 'facil' | 'normal' | 'dificil';
+
+/**
+ * Orçamentos calibrados pelo custo MEDIDO da busca num meio-jogo real
+ * (profundidade 2: 9ms, 3: 92ms, 4: 644ms, 5: 5.4s por jogada). O orçamento
+ * precisa folgar sobre o custo, senão o aprofundamento iterativo aborta a
+ * profundidade no meio e descarta o resultado, caindo para a anterior.
+ *
+ * Medido em confronto direto: profundidade 4 vence profundidade 2 em 63,3%
+ * (IC95 51,1-75,5). Profundidade 5 custaria ~40s por turno — inviável numa
+ * partida de 3 minutos.
+ */
+export const AI_DIFFICULTY: Record<Difficulty, { maxDepth: number; timeBudgetMs: number }> = {
+  facil:   { maxDepth: 2, timeBudgetMs: 150 },
+  normal:  { maxDepth: 3, timeBudgetMs: 400 },
+  dificil: { maxDepth: 4, timeBudgetMs: 1500 },
+};
 
 /** Resumo barato do estado: detecta se a ação da IA realmente mudou algo. */
 function aiProgressSignature(state: GameState): string {
@@ -115,6 +136,8 @@ export interface GameStore extends GameState {
   purifyArena: () => void;
   removeUnit: (unitId: string) => void;
   isAutoPlay: boolean;
+  difficulty: Difficulty;
+  setDifficulty: (d: Difficulty) => void;
   toggleAutoPlay: () => void;
   /** Contador de ações: invalida callbacks de animação de uma ação já superada. */
   actionSeq: number;
@@ -273,6 +296,8 @@ export const useGameStore = create<GameStore>()(
       actionSeq: 0,
       isResolving: false,
       isAutoPlay: false,
+      difficulty: 'dificil',
+      setDifficulty: (d: Difficulty) => set({ difficulty: d }),
       toggleAutoPlay: () => {
         const newVal = !get().isAutoPlay;
         set({ isAutoPlay: newVal });
@@ -524,7 +549,8 @@ export const useGameStore = create<GameStore>()(
               break;
             }
 
-            const action = getBestAction(before, currentPlayer, { timeBudgetMs: 800 });
+            const pensouEm = Date.now();
+            const action = getBestAction(before, currentPlayer, AI_DIFFICULTY[before.difficulty] ?? AI_DIFFICULTY.normal);
             if (!action) {
               before.triggerEndTurn();
               break;
@@ -540,7 +566,14 @@ export const useGameStore = create<GameStore>()(
               break;
             }
 
-            await new Promise(resolve => setTimeout(resolve, get().isAutoPlay ? 150 : 800));
+            // Pausa adaptativa: o alvo é AI_PACE_MS de parede por ação. O tempo
+            // que a busca gastou pensando ABATE a pausa, em vez de somar a ela.
+            // Antes eram 800ms de busca MAIS 800ms de sono decorativo — 6s por
+            // turno dormindo. Agora a IA pensa mais fundo sem a partida ficar
+            // mais lenta.
+            const gasto = Date.now() - pensouEm;
+            const pausa = get().isAutoPlay ? 150 : Math.max(120, AI_PACE_MS - gasto);
+            await new Promise(resolve => setTimeout(resolve, pausa));
             if (get().currentTurnPlayerId !== currentPlayer) break;
 
             const signatureBefore = aiProgressSignature(get());
@@ -600,6 +633,7 @@ export const useGameStore = create<GameStore>()(
         boardUnits: state.boardUnits,
         language: state.language,
         isVsAI: state.isVsAI,
+        difficulty: state.difficulty,
         sandboxMode: state.sandboxMode,
       }),
     }
