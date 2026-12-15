@@ -39,12 +39,20 @@ describe('surrender', () => {
 });
 
 describe('relógio de xadrez', () => {
-  /** Avança o relógio do sistema em `ms` sem esperar de verdade. */
-  const avanca = (ms: number) => {
-    const agora = Date.now();
-    vi.spyOn(Date, 'now').mockReturnValue(agora + ms);
-  };
+  // O tempo e CONTROLADO por inteiro, não lido do relógio real. A primeira
+  // versão deste bloco tirava `Date.now()` real dentro do avanço, então 1ms
+  // decorrido entre a âncora e o avanço fazia o delta ser 2501 em vez de 2500
+  // — teste instável, que passou localmente e quebrou no CI.
+  let relogio = 1_700_000_000_000;
+
+  beforeEach(() => {
+    relogio = 1_700_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => relogio);
+  });
   afterEach(() => vi.restoreAllMocks());
+
+  /** Avança o relógio controlado em `ms`, sem esperar de verdade. */
+  const avanca = (ms: number) => { relogio += ms; };
 
   it('o primeiro tick só ancora o relógio, sem cobrar nada', () => {
     useGameStore.getState().tickClock();
@@ -68,7 +76,6 @@ describe('relógio de xadrez', () => {
       useGameStore.getState().tickClock();
       expect(useGameStore.getState().players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
       expect(useGameStore.getState().clockSince).toBeNull();
-      vi.restoreAllMocks();
     }
   });
 
