@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { generateHexMap, hexToPixel, HEX_SIZE } from './HexUtils';
 import { BOARD_RADIUS, HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
+import { unidadeDesenhadaEm } from './dyingLayer';
 
 interface HexGridProps {
   validMoves: HexCoordinates[];
@@ -32,28 +33,23 @@ export const HexGrid: React.FC<HexGridProps> = ({
   const boardUnits = useGameStore(state => state.boardUnits);
   const dyingUnits = useGameStore(state => state.dyingUnits);
 
-  // Este é o caminho de DESENHO. O motor já tirou o morto de `boardUnits` no
-  // instante do golpe, então o corpo só continua na tela porque `dyingUnits`
-  // o segura até a animação de morte acabar. Unidade viva sempre ganha da
-  // defunta: o Cavaleiro e o Assassino avançam para a casa do alvo abatido.
-  // O caminho de CLIQUE (`HexMap`) não consulta `dyingUnits` de propósito —
-  // corpo não se seleciona nem se ataca.
-  const getUnitAt = (q: number, r: number) => {
-    const viva = Object.values(boardUnits).find(u => u.position.q === q && u.position.r === r);
-    if (viva) return viva;
-    return Object.values(dyingUnits).find(u => u.position.q === q && u.position.r === r);
-  };
+  // Camada de desenho: ver `dyingLayer.ts`.
+  const desenhadaEm = (q: number, r: number) => unidadeDesenhadaEm(q, r, boardUnits, dyingUnits);
 
   return (
     <g className="pointer-events-auto">
       {hexes.map((hex) => {
         const { x, y } = hexToPixel(hex);
         const isSelected = selectedHex?.q === hex.q && selectedHex?.r === hex.r;
-        const unit = getUnitAt(hex.q, hex.r);
-        const isMoveTarget = ((!selectedAbility || selectedAbility === 'salto') && validMoves.some(mv => mv.q === hex.q && mv.r === hex.r))
-                             || chargePathHexes.some(mv => mv.q === hex.q && mv.r === hex.r);
-        const isAttackTarget = validAttacks.some(at => at.q === hex.q && at.r === hex.r);
-        const isSpawnTarget = validSpawns.some(mv => mv.q === hex.q && mv.r === hex.r);
+        const { unit, ehCorpo } = desenhadaEm(hex.q, hex.r);
+        // Com um corpo em cima, a casa não acende. Para o motor ela já está
+        // livre — e está mesmo, o clique continua valendo —, mas acender por
+        // baixo de um cadáver faz o realce parecer bug. Some junto com ele.
+        const isMoveTarget = !ehCorpo
+          && (((!selectedAbility || selectedAbility === 'salto') && validMoves.some(mv => mv.q === hex.q && mv.r === hex.r))
+              || chargePathHexes.some(mv => mv.q === hex.q && mv.r === hex.r));
+        const isAttackTarget = !ehCorpo && validAttacks.some(at => at.q === hex.q && at.r === hex.r);
+        const isSpawnTarget = !ehCorpo && validSpawns.some(mv => mv.q === hex.q && mv.r === hex.r);
         const isHovered = hoveredHex?.q === hex.q && hoveredHex?.r === hex.r;
 
         const hasPoison = unit?.buffs.some(b => b.type === 'poison');

@@ -141,10 +141,13 @@ client/src/
   morte, mana, mão e fim de partida estão aplicados. A animação que vem depois é
   desenho, e pode ser cortada, atrasada ou cancelada sem perder nada.
   O morto continua na tela por `dyingUnits`, estado de **vista**: o motor já o
-  tirou do tabuleiro e só o desenho (`board/HexGrid.tsx`) o segura até a
-  animação acabar. O caminho de **clique** (`board/HexMap.tsx`) não consulta
-  `dyingUnits` de propósito — corpo não se seleciona nem se ataca. `dyingUnits`
-  não entra no `GameState`, nem no `partialize` do `persist`.
+  tirou do tabuleiro e só o desenho (`board/HexGrid.tsx`, via
+  `board/dyingLayer.ts`) o segura até a animação acabar. O caminho de **clique**
+  (`board/HexMap.tsx`) não consulta `dyingUnits` de propósito — corpo não se
+  seleciona nem se ataca. Enquanto o corpo está na casa, o realce dela fica
+  apagado (`ehCorpo`): para o motor a casa já está livre e o clique vale, mas
+  acender por baixo de um cadáver parece bug. `dyingUnits` não entra no
+  `GameState`, nem no `partialize` do `persist`.
   Era o contrário antes, e foi o bug mais caro do projeto: o wrapper guardava o
   estado final num `setTimeout` e a animação o escrevia lá na frente. Enquanto a
   janela estava aberta o tabuleiro mentia, e qualquer ação nova cancelava a
