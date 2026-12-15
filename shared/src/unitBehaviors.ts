@@ -24,13 +24,31 @@ export function checkEffectTrigger(unit: Unit): boolean {
   return rng() < chance;
 }
 
-function checkTrajectory(state: GameState, attacker: Unit, target: Unit, startIndex: number): void {
+/**
+ * O que corta a trajetória de um ataque à distância.
+ *
+ * `tudo` — qualquer unidade no caminho bloqueia. É o caso do golpe de haste do
+ *   Lanceiro, que atravessa o espaço na altura do corpo.
+ * `estruturas` — só Muralhas bloqueiam. É o caso da flecha, que é disparada em
+ *   arco e passa por cima de tropa: um Arqueiro consegue mirar o Lanceiro que
+ *   está atrás de outro Lanceiro. Decisão de design do dono do projeto.
+ */
+type TrajectoryBlockers = 'tudo' | 'estruturas';
+
+function checkTrajectory(
+  state: GameState,
+  attacker: Unit,
+  target: Unit,
+  startIndex: number,
+  blockers: TrajectoryBlockers = 'tudo',
+): void {
   const dist = getHexDistance(attacker.position, target.position);
   if (dist <= 1) return;
   const line = getLineOfSight(attacker.position, target.position);
   for (const step of line.slice(startIndex, -1)) {
     const obstacle = Object.values(state.boardUnits).find(u =>
-      u.position.q === step.q && u.position.r === step.r
+      u.position.q === step.q && u.position.r === step.r &&
+      (blockers === 'tudo' || u.unitClass === 'Estrutura')
     );
     if (obstacle) throw new Error("Trajectory blocked!");
   }
@@ -331,8 +349,10 @@ const ArqueiroBehavior: UnitBehavior = {
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (dist > 3 + rangeBonus) throw new Error("Archer: Range 3.");
-    // Tiros precisam de linha de visão livre (mesma regra do Lanceiro).
-    checkTrajectory(state, attacker, target, 1);
+    // A flecha sai em arco: passa por cima de tropa e só a Muralha a detém.
+    // Sem isso o Arqueiro não conseguia mirar quem estava atrás de outra
+    // unidade, que é justamente o uso dele.
+    checkTrajectory(state, attacker, target, 1, 'estruturas');
   },
   applyDamage(attacker, target, state) {
     checkAndConsumeInvulnerability(attacker, state);

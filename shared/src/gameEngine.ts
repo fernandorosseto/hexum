@@ -712,13 +712,25 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
     const distToKing = myKing ? getHexDistance(myKing.position, targetHex) : 999;
     const isAdjacentToKing = distToKing === 1;
 
-    if (!isInsideBoard(targetHex)) throw new Error("Cannot summon outside the board!");
-    if (!newState.sandboxMode && !isAdjacentToKing) throw new Error("Invalid placement! Units must be summoned on an adjacent hex to your King.");
+    if (!isInsideBoard(targetHex)) {
+      throw new Error(newState.language === 'pt'
+        ? "Fora do tabuleiro."
+        : "Cannot summon outside the board!");
+    }
+    if (!newState.sandboxMode && !isAdjacentToKing) {
+      throw new Error(newState.language === 'pt'
+        ? "Invocação só em casa vizinha ao seu Rei."
+        : "Units must be summoned on a hex adjacent to your King.");
+    }
 
     const collision = Object.values(newState.boardUnits).find(u =>
       u.position.q === targetHex.q && u.position.r === targetHex.r && u.position.s === targetHex.s
     );
-    if (collision) throw new Error("Hexagon already occupied.");
+    if (collision) {
+      throw new Error(newState.language === 'pt'
+        ? "Essa casa já está ocupada."
+        : "Hexagon already occupied.");
+    }
 
     const newUnitId = `u_${Math.random().toString(36).substr(2, 5)}_${unitCard.unitClass.toLowerCase()}`;
     newState.boardUnits[newUnitId] = {

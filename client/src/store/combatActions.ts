@@ -422,8 +422,14 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         applyFinalState();
       }
     } catch (err) {
-      console.warn("Erro ao jogar carta:", err instanceof Error ? err.message : err);
-      action.set({ selectedCard: null, selectedHex: null, isResolving: false });
+      // Antes isto era só console.warn e a carta ainda era DESSELECIONADA: do
+      // lado do jogador, a carta sumia da seleção e nada acontecia, sem uma
+      // palavra de explicação. Agora o motivo vai para o log de combate e a
+      // carta continua escolhida, para poder clicar em outra casa.
+      const motivo = err instanceof Error ? err.message : String(err);
+      console.warn("Erro ao jogar carta:", motivo);
+      get().addLog(motivo, get().currentTurnPlayerId);
+      action.set({ selectedHex: null, isResolving: false });
     }
   },
 

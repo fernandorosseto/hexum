@@ -156,6 +156,14 @@ client/src/
   para durante animação (`isResolving`) — ninguém paga pelo tempo de tela — e em
   PvP cada cliente só conta o próprio tempo, pois o do adversário chega pelos
   snapshots que ele publica.
+- **Trajetória tem DOIS regimes, e isso é de propósito.** `checkTrajectory`
+  recebe `blockers`: `'tudo'` (Lanceiro e Alquimista — qualquer unidade no
+  caminho detém) e `'estruturas'` (Arqueiro — a flecha sai em arco, passa por
+  cima de tropa e só a Muralha a detém). A auditoria tinha posto linha de visão
+  total no Arqueiro por suposição; o dono do projeto corrigiu: mirar quem está
+  atrás de outra unidade é justamente o uso do Arqueiro. O helper de UI
+  (`getValidAttackTargets`) delega a `behavior.validateAttack`, então os dois
+  lados andam juntos sem risco de divergir.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -189,7 +197,7 @@ Registro do que estava quebrado, para não regredir. Cada item tem teste.
 | `heal()` não validava dono, classe, turno nem enjoo — um Clérigo do p2 curava unidade do p1 no turno do p1 | validação completa |
 | Provocar existia só no helper de UI; `attack()` ignorava | `assertTauntRespected` no motor |
 | Coroa do Regente calculava raio 2, mas o ataque checava `dist === 1` | usa o raio de `getFearStatus` |
-| Arqueiro e Alquimista atiravam através de paredes e unidades | exigem linha de visão, como o Lanceiro |
+| Arqueiro e Alquimista atiravam através de paredes e unidades | passaram a exigir linha de visão, como o Lanceiro — **revertido em parte depois**: ver a armadilha da trajetória na §4 |
 | Adagas Envenenadas furavam até `invulnerable` | furam Escudo (dano real, por design), não Invulnerabilidade |
 | `isValidMovePosition` divergia de `validateMove`: o Corcel sumia dos realces de Rei e Lanceiro | ambos por `maxMoveDistFor` |
 | Artefatos empilhavam sem limite (3× Lâmina = +6 de ataque) | sem repetição, máx. `MAX_ARTIFACTS_PER_UNIT` |

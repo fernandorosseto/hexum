@@ -125,8 +125,17 @@ export const HexMap: React.FC = () => {
 
   const validSpawns = useMemo(() => {
     if (!selectedCard) return [];
-    return getValidSpawnCoordinates(useGameStore.getState(), currentTurnPlayerId, selectedCard);
-  }, [selectedCard, currentTurnPlayerId]);
+    // `boardUnits` vem da assinatura do componente, não de `getState()`: é o
+    // tabuleiro que está na tela, e entrar na lista de dependências é o que
+    // faz o realce ser recalculado. Antes o cálculo era congelado no instante
+    // em que a carta era escolhida e passava a mentir assim que uma unidade
+    // nascia, andava ou morria.
+    return getValidSpawnCoordinates(
+      { ...useGameStore.getState(), boardUnits },
+      currentTurnPlayerId,
+      selectedCard,
+    );
+  }, [selectedCard, currentTurnPlayerId, boardUnits]);
 
   const chargePathHexes = useMemo(() => {
     if ((selectedAbility !== 'choque' && selectedAbility !== 'salto') || !selectedHex) return [];
