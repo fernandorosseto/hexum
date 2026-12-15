@@ -23,10 +23,17 @@ export const MATCH_TIME_MS = MATCH_TIME_MS_RULE;
 
 /** Limites do laço da IA: evitam travar a aba se uma ação não avançar o estado. */
 const AI_MAX_ACTIONS_PER_TURN = 25;
-const AI_MAX_TURN_MS = 40_000;
+// Inclui o tempo de animação, que agora é esperado entre as ações.
+const AI_MAX_TURN_MS = 60_000;
 
 /** Tempo de parede alvo por ação da IA, para o ritmo da partida não mudar. */
 const AI_PACE_MS = 800;
+/**
+ * Quanto esperar pelo efeito de uma ação antes de concluir que o motor a
+ * recusou. Precisa cobrir a janela de animação (`RESOLVE_WINDOW_MS`), senão
+ * toda ação animada é lida como "sem efeito".
+ */
+const AI_EFFECT_TIMEOUT_MS = 2500;
 
 export type Difficulty = 'facil' | 'normal' | 'dificil';
 
@@ -58,6 +65,23 @@ function aiProgressSignature(state: GameState): string {
     .join(';');
   return `${state.currentTurnPlayerId}|${state.currentPhase}|${units}|${players}`;
 }
+
+/**
+ * Espera a animação em curso assentar.
+ *
+ * Os wrappers de combate NÃO aplicam o estado final na hora: marcam
+ * `isResolving` e agendam o resultado dentro da animação. Emitir a próxima
+ * ação nessa janela faz o `beginAction` dela cancelar a animação pendente, e
+ * o efeito da anterior se perde — era por isso que o ataque da IA sumia do
+ * tabuleiro. Serializar aqui é o que mantém uma ação por vez.
+ */
+async function settleAnimations(get: () => { isResolving: boolean }): Promise<void> {
+  const limite = Date.now() + AI_EFFECT_TIMEOUT_MS;
+  while (get().isResolving && Date.now() < limite) {
+    await new Promise(resolve => setTimeout(resolve, 60));
+  }
+}
+
 
 interface GameLog {
   id: string;
@@ -571,6 +595,10 @@ export const useGameStore = create<GameStore>()(
 
         try {
           while (true) {
+            // Uma ação por vez: planejar com animação em curso faz a IA
+            // decidir sobre um tabuleiro que ainda vai mudar.
+            await settleAnimations(get);
+
             const before = get();
             if (before.currentPhase === 'GAME_OVER') break;
             if (before.currentTurnPlayerId !== currentPlayer) break;
@@ -622,7 +650,11 @@ export const useGameStore = create<GameStore>()(
             }
             actionsTaken++;
 
-            // A ação não mudou nada? O motor a recusou — não insistir nela.
+            // Só julgar depois da animação assentar: ação animada aplica o
+            // estado final mais tarde, e julgar na hora lia TODO ataque como
+            // "sem efeito" — a IA encerrava o turno e o `actionSeq++` ainda
+            // cancelava a animação, então o ataque nunca acontecia.
+            await settleAnimations(get);
             if (aiProgressSignature(get()) === signatureBefore) {
               console.warn('IA: ação sem efeito, encerrando o turno.', action.type);
               get().triggerEndTurn();
