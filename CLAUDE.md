@@ -399,9 +399,11 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
      oculta vale `EXPECTED_CARD_COST` na eval (a média do baralho, que é
      receita pública) — valê-la zero faria a IA se achar à frente em toda
      posição e quebraria a soma-zero. Medido: espiar valia pouco (ver §6).
-     Continua aberto que a IA conhece a ORDEM do PRÓPRIO baralho, então sabe
-     o que vai comprar; esconder isso exige embaralhar a visão dela do
-     próprio deck dentro da busca.
+     A ORDEM do próprio baralho também some: `shuffleOwnDeck` reembaralha a
+     visão que a busca tem do deck dela. A receita é pública, a ordem não — e
+     com a ordem real no estado ela sabia o que ia comprar no fim do turno.
+     O embaralhamento fica na RAIZ da busca, fora do `withoutChance()`: lá
+     dentro `rng()` é constante e o Fisher-Yates vira identidade.
    - Fator de ramificação ~7× por ply quando alfa-beta bem ordenada deveria dar
      ~4×. Pode haver mais um ply de graça em killer moves e heurística de
      história.

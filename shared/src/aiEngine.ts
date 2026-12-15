@@ -3,7 +3,7 @@ import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS, type HexC
 import {
   moveTo, attack, playCard, offerCard, heal, endTurn, discardCard,
   getValidSpawnCoordinates, getValidMoveCoordinates, getCardManaCost,
-  redactStateFor, HIDDEN_CARD, EXPECTED_CARD_COST,
+  redactStateFor, shuffleOwnDeck, HIDDEN_CARD, EXPECTED_CARD_COST,
 } from './gameEngine';
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { withoutChance } from './rng';
@@ -23,11 +23,12 @@ export interface SearchOptions {
   /** Orçamento de tempo em ms. A busca devolve o melhor resultado já obtido. */
   timeBudgetMs?: number;
   /**
-   * Deixa a busca enxergar a mão e o baralho do adversário.
+   * Deixa a busca enxergar o que um jogador não enxergaria: a mão e o baralho
+   * do adversário, e a ordem real do próprio baralho.
    *
-   * O padrão é `false`: a IA planeja sobre `redactStateFor`, igual a um
-   * jogador. Existe só para MEDIR o que a informação oculta custa em força —
-   * nunca ligue isto numa partida de verdade.
+   * O padrão é `false`: a IA planeja sobre `redactStateFor` + `shuffleOwnDeck`,
+   * igual a um jogador. Existe só para MEDIR o que a informação oculta custa em
+   * força — nunca ligue isto numa partida de verdade.
    */
   omniscient?: boolean;
 }
@@ -531,15 +532,25 @@ export function getBestAction(trueState: GameState, playerId: string, options: S
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
   const ctx = new SearchContext(options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS);
 
-  // A IA planeja sobre o que PODE ver. Antes a busca lia a mão e o baralho do
-  // adversário: num jogo solo isso é trapaça, e era a única razão de ela
-  // "adivinhar" o feitiço que vinha. Só o conteúdo some — as contagens ficam,
-  // porque mão cheia e baralho curto são informação pública.
+  // A IA planeja sobre o que PODE ver. São duas coisas diferentes:
   //
-  // Nada da raiz referencia carta do adversário (as ações falam de unidades,
-  // posições e cartas da própria mão), então a jogada escolhida continua
-  // válida contra o estado real.
-  const state = options.omniscient ? trueState : redactStateFor(trueState, playerId);
+  // `redactStateFor` apaga o CONTEÚDO da mão e do baralho do adversário (as
+  // contagens ficam — mão cheia e baralho curto são informação pública).
+  //
+  // `shuffleOwnDeck` apaga a ORDEM do próprio baralho. A receita dele é
+  // pública, mas a ordem não: com a ordem real no estado, a busca sabia
+  // exatamente qual carta ia comprar no fim do turno. Reembaralhar troca isso
+  // por uma amostra sorteada — a IA continua planejando contra uma ordem
+  // concreta, só que uma que não acerta mais que o acaso. Fica na RAIZ, fora
+  // do `withoutChance()`: lá dentro `rng()` é constante e o Fisher-Yates
+  // viraria identidade, sem esconder nada.
+  //
+  // Nada da raiz referencia carta do adversário nem posição de baralho (as
+  // ações falam de unidades, posições e cartas da própria mão), então a jogada
+  // escolhida continua válida contra o estado real.
+  const state = options.omniscient
+    ? trueState
+    : shuffleOwnDeck(redactStateFor(trueState, playerId), playerId);
 
   const rootOc = makeOrderCtx(state, playerId);
   const rootActions = getPossibleActions(state, playerId)
