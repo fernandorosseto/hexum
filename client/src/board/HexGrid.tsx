@@ -30,9 +30,18 @@ export const HexGrid: React.FC<HexGridProps> = ({
   const selectedHex = useGameStore(state => state.selectedHex);
   const selectedAbility = useGameStore(state => state.selectedAbility);
   const boardUnits = useGameStore(state => state.boardUnits);
+  const dyingUnits = useGameStore(state => state.dyingUnits);
 
+  // Este é o caminho de DESENHO. O motor já tirou o morto de `boardUnits` no
+  // instante do golpe, então o corpo só continua na tela porque `dyingUnits`
+  // o segura até a animação de morte acabar. Unidade viva sempre ganha da
+  // defunta: o Cavaleiro e o Assassino avançam para a casa do alvo abatido.
+  // O caminho de CLIQUE (`HexMap`) não consulta `dyingUnits` de propósito —
+  // corpo não se seleciona nem se ataca.
   const getUnitAt = (q: number, r: number) => {
-    return Object.values(boardUnits).find(u => u.position.q === q && u.position.r === r);
+    const viva = Object.values(boardUnits).find(u => u.position.q === q && u.position.r === r);
+    if (viva) return viva;
+    return Object.values(dyingUnits).find(u => u.position.q === q && u.position.r === r);
   };
 
   return (
