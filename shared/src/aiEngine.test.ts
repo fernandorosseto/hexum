@@ -2,8 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { evaluateState, getPossibleActions, simulateAction, getBestAction } from './aiEngine';
 import { createInitialState, endTurn } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
+import { setRng, resetRng } from './rng';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); resetRng(); });
 
 describe('evaluateState', () => {
   it('é soma-zero — requisito do alfa-beta', () => {
@@ -99,6 +100,7 @@ describe('simulateAction', () => {
 describe('getBestAction', () => {
   it('enxerga o mate em 1 e ataca o Rei inimigo', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999); // sem medo, sem procs
+    setRng(() => 0.999);
     const state = makeState([
       makeUnit({ id: 'k1', unitClass: 'Rei', position: hex(-3, 3) }),
       makeUnit({ id: 'hero', unitClass: 'Cavaleiro', attack: 5, position: hex(1, 0) }),

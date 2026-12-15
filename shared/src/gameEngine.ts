@@ -6,6 +6,7 @@ import { UNIT_BEHAVIORS, checkEffectTrigger, handleUnitDeath, addCombatLog } fro
 import { SPELL_REGISTRY } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
 import { getValidAttackTargets } from './getValidAttackTargets';
+import { rng } from './rng';
 
 // ══════════════════════════════════════════════
 //  Utilitários
@@ -609,7 +610,7 @@ export function attack(state: GameState, attackerId: string, targetId: string, u
   // Coroa do Regente ele é 2, e antes esta checagem fixava dist === 1.
   const fearInfo = getFearStatus(attacker, newState);
   if (fearInfo.inRange) {
-    if (Math.random() < fearInfo.chance) {
+    if (rng() < fearInfo.chance) {
       const fearMsg = newState.language === 'pt'
         ? `😱 ${attacker.unitClass} sucumbiu ao Medo do Rei inimigo e hesitou em atacar!`
         : `😱 ${attacker.unitClass} succumbed to the enemy King's Fear and hesitated to attack!`;
@@ -789,7 +790,7 @@ export function convert(state: GameState, healerId: string, targetId: string): G
   if (dist > 1 + rangeBonus) throw new Error(newState.language === 'en' ? "Conversion: Target must be in range." : "Conversão: Alvo deve estar ao alcance.");
 
   const successChance = (1 + healer.roundsInField) / 100;
-  if (Math.random() < successChance) {
+  if (rng() < successChance) {
     target.playerId = healer.playerId;
   }
 

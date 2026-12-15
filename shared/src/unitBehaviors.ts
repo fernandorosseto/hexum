@@ -2,6 +2,7 @@ import type { GameState, Unit, UnitClass } from './types';
 import { getHexDistance, getHexNeighbors, isLine, getLineOfSight, isDiagonal, isInsideBoard } from './hexMath';
 import { getClassDisplayName } from './cardLibrary';
 import type { HexCoordinates } from './hexMath';
+import { rng } from './rng';
 
 // ══════════════════════════════════════════════
 //  Utilitários Compartilhados
@@ -20,7 +21,7 @@ export function isPathBlocked(state: GameState, start: HexCoordinates, end: HexC
 
 export function checkEffectTrigger(unit: Unit): boolean {
   const chance = (1 + unit.roundsInField) / 100;
-  return Math.random() < chance;
+  return rng() < chance;
 }
 
 function checkTrajectory(state: GameState, attacker: Unit, target: Unit, startIndex: number): void {
@@ -458,7 +459,7 @@ const AlquimistaBehavior: UnitBehavior = {
       } else {
         addCombatLog(state, `AoE Damage on ${u.unitClass}: ${attacker.attack}`, `Dano em Área em ${u.unitClass}: ${attacker.attack}`);
       }
-      if (Math.random() < 0.3) {
+      if (rng() < 0.3) {
         applyDoT(u, 'burn', 2, 1);
         addCombatLog(state, `🔥 Alchemical Fire: Ignited the ${u.unitClass}!`, `🔥 Fogo Alquímico: Incendiou o ${u.unitClass}!`);
       }

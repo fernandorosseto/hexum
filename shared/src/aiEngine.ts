@@ -1,10 +1,11 @@
-import type { GameState } from './types';
+import type { GameState, Unit } from './types';
 import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS, type HexCoordinates } from './hexMath';
 import {
   moveTo, attack, playCard, offerCard, heal, endTurn, discardCard,
   getValidSpawnCoordinates, getValidMoveCoordinates, getCardManaCost,
 } from './gameEngine';
 import { getValidAttackTargets } from './getValidAttackTargets';
+import { withoutChance } from './rng';
 
 export type AIAction =
   | { type: 'MOVE'; unitId: string; target: HexCoordinates }
@@ -125,7 +126,15 @@ function calculateSideValue(
   // Economia: mana parada é recurso desperdiçado; mana máxima e cartas são potencial.
   if (player) {
     value -= player.mana * 100;
-    value += player.maxMana * 100 + player.hand.length * 10;
+    value += player.maxMana * 100;
+    // A mão era `hand.length * 10`: meteoro e lanceiro básico valiam 10 cada, e a
+    // IA não sabia reconhecer mão forte nem segurar carta boa. Custo de mana é o
+    // melhor proxy barato de poder. Fica abaixo de uma peça: mão é potencial,
+    // tabuleiro é real.
+    for (const cardId of player.hand) {
+      const custo = getCardManaCost(cardId);
+      value += 10 + (Number.isFinite(custo) ? custo * 25 : 0);
+    }
   }
 
   for (const unit of myUnits) {
@@ -260,8 +269,10 @@ export function getPossibleActions(state: GameState, playerId: string): AIAction
     }
   }
 
+  // Oferendar era sempre `hand[0]`: qual carta sacrificar nunca era decidido,
+  // numa mecânica que é o land-drop do jogo.
   if (player.canOfferCard && player.hand.length > 0) {
-    actions.push({ type: 'OFFER', cardId: player.hand[0] });
+    for (const cardId of dedupe(player.hand)) actions.push({ type: 'OFFER', cardId });
   }
 
   // Passar a vez é sempre legal — e é o que faz o turno trocar dentro da busca.
@@ -287,12 +298,51 @@ export function simulateAction(state: GameState, playerId: string, action: AIAct
 }
 
 /** Ordenação barata para a poda alfa-beta ver primeiro as jogadas promissoras. */
-function scoreAction(state: GameState, action: AIAction): number {
+/** Contexto de ordenação, calculado uma vez por nó em vez de por comparação. */
+interface OrderCtx {
+  oppKing?: Unit;
+  enemies: Unit[];
+}
+
+function makeOrderCtx(state: GameState, playerId: string): OrderCtx {
+  const enemies = Object.values(state.boardUnits).filter(u => u.playerId !== playerId);
+  return { oppKing: enemies.find(u => u.unitClass === 'Rei'), enemies };
+}
+
+/** Identidade de uma ação, para killer moves. */
+function actionKey(a: AIAction): string {
+  switch (a.type) {
+    case 'MOVE':      return `M${a.unitId}:${a.target.q},${a.target.r}`;
+    case 'ATTACK':    return `A${a.attackerId}:${a.targetId}:${a.special ? 1 : 0}`;
+    case 'PLAY_CARD': return `P${a.cardId}:${a.target.q},${a.target.r}`;
+    case 'OFFER':     return `O${a.cardId}`;
+    case 'HEAL':      return `H${a.healerId}:${a.targetId}`;
+    case 'DISCARD':   return `D${a.cardId}`;
+    case 'END_TURN':  return 'E';
+  }
+}
+
+/**
+ * Ordenação de jogadas. É CORRETUDE, não só velocidade: `INNER_BREADTH` corta a
+ * lista depois de ordenar, então o que fica mal ordenado é simplesmente
+ * descartado e a busca nunca o considera.
+ *
+ * Antes: `MOVE` devolvia 1000 fixo — todos os movimentos empatavam e o corte
+ * escolhia por ordem de geração. `ATTACK` devolvia `5000 + ataque * 100`, sem
+ * distinguir o golpe que ABATE do que arranha.
+ */
+function scoreAction(state: GameState, action: AIAction, ctx: OrderCtx): number {
   switch (action.type) {
     case 'ATTACK': {
       const target = state.boardUnits[action.targetId];
-      if (target?.unitClass === 'Rei') return 20_000;
-      return 5000 + (target?.attack ?? 0) * 100;
+      if (!target) return 6000;
+      if (target.unitClass === 'Rei') return 30_000;
+      const attacker = state.boardUnits[action.attackerId];
+      const dano = attacker?.attack ?? 1;
+      const abate = dano >= target.hp;
+      const valorAlvo = CLASS_WEIGHTS[target.unitClass] ?? 600;
+      // Abater tira a peça do tabuleiro; arranhar devolve o troco no turno seguinte.
+      return (abate ? 18_000 : 6000) + valorAlvo / 10 + dano * 100;
     }
     case 'PLAY_CARD': {
       const cost = getCardManaCost(action.cardId);
@@ -303,14 +353,37 @@ function scoreAction(state: GameState, action: AIAction): number {
       if (action.cardId.startsWith('art_')) return 9000;
       return 8000;
     }
-    case 'HEAL':     return 4000;
-    case 'MOVE':     return 1000;
+    case 'HEAL': return 4000;
+    case 'MOVE': {
+      const unit = state.boardUnits[action.unitId];
+      if (!unit) return 1000;
+      let score = 1000;
+
+      if (ctx.oppKing) {
+        const antes = getHexDistance(unit.position, ctx.oppKing.position);
+        const depois = getHexDistance(action.target, ctx.oppKing.position);
+        score += (antes - depois) * 400;
+      }
+
+      // Entrar no alcance de um inimigo é jogada com consequência; ficar vagando
+      // no vazio não é. Isso separa movimentos que antes eram todos iguais.
+      for (const e of ctx.enemies) {
+        if (getHexDistance(action.target, e.position) === 1) {
+          score += 300 + (CLASS_WEIGHTS[e.unitClass] ?? 600) / 20;
+        }
+      }
+      return score;
+    }
     case 'DISCARD': {
       // Descarta o que está mais fora de alcance: carta cara vale menos agora.
       const cost = getCardManaCost(action.cardId);
       return Number.isFinite(cost) ? 500 + cost * 50 : 900;
     }
-    case 'OFFER':    return 200;
+    // Sacrificar a carta mais barata primeiro: a cara tende a valer mais em jogo.
+    case 'OFFER': {
+      const cost = getCardManaCost(action.cardId);
+      return 300 - (Number.isFinite(cost) ? cost * 30 : 0);
+    }
     case 'END_TURN': return 0;
   }
 }
@@ -354,6 +427,8 @@ function stateKey(state: GameState): string {
 
 class SearchContext {
   readonly table = new Map<string, CacheEntry>();
+  /** Killer moves por profundidade: a jogada que cortou aqui antes tende a cortar de novo. */
+  readonly killers = new Map<number, string>();
   readonly deadline: number;
   aborted = false;
 
@@ -394,8 +469,11 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
   }
 
   const alphaOrig = alpha;
+  const oc = makeOrderCtx(state, me);
+  const killer = ctx.killers.get(depth);
+  const ordena = (a: AIAction) => scoreAction(state, a, oc) + (actionKey(a) === killer ? 50_000 : 0);
   const actions = getPossibleActions(state, me)
-    .sort((a, b) => scoreAction(state, b) - scoreAction(state, a))
+    .sort((a, b) => ordena(b) - ordena(a))
     .slice(0, INNER_BREADTH);
 
   if (actions.length === 0) return evaluateState(state, me);
@@ -403,7 +481,10 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
   let best = -Infinity;
   for (const action of actions) {
     if (ctx.outOfTime()) break;
-    const next = simulateAction(state, me, action);
+    // Sorteios desligados: a mesma ação precisa avaliar igual todas as vezes,
+    // senão a tabela de transposição guarda notas de desfechos diferentes sob a
+    // mesma chave. Quem aplica a ação de verdade continua sorteando.
+    const next = withoutChance(() => simulateAction(state, me, action));
     if (!next) continue;
 
     // A negação depende SÓ de quem passa a jogar. Um estado terminal mantém o
@@ -414,7 +495,10 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
 
     if (score > best) best = score;
     if (best > alpha) alpha = best;
-    if (alpha >= beta) break;
+    if (alpha >= beta) {
+      ctx.killers.set(depth, actionKey(action));
+      break;
+    }
   }
 
   if (best === -Infinity) return evaluateState(state, me);
@@ -435,12 +519,13 @@ export function getBestAction(state: GameState, playerId: string, options: Searc
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
   const ctx = new SearchContext(options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS);
 
+  const rootOc = makeOrderCtx(state, playerId);
   const rootActions = getPossibleActions(state, playerId)
-    .sort((a, b) => scoreAction(state, b) - scoreAction(state, a))
+    .sort((a, b) => scoreAction(state, b, rootOc) - scoreAction(state, a, rootOc))
     .slice(0, ROOT_BREADTH);
 
   const legal = rootActions
-    .map(action => ({ action, next: simulateAction(state, playerId, action) }))
+    .map(action => ({ action, next: withoutChance(() => simulateAction(state, playerId, action)) }))
     .filter((entry): entry is { action: AIAction; next: GameState } => entry.next !== null);
 
   if (legal.length === 0) return null;

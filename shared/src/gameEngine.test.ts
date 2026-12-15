@@ -6,12 +6,14 @@ import {
   redactStateFor, HIDDEN_CARD,
 } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
+import { setRng, resetRng } from './rng';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); resetRng(); });
 
 /** Trava o RNG para que efeitos probabilísticos não tornem o teste instável. */
 function noProcs() {
   vi.spyOn(Math, 'random').mockReturnValue(0.999);
+  setRng(() => 0.999); // efeitos probabilísticos passam por rng(), não por Math.random
 }
 
 describe('cloneGameState', () => {
@@ -201,6 +203,7 @@ describe('Aura de Medo', () => {
 
   it('o medo impede o ataque e não vaza log entre turnos', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
+    setRng(() => 0); // força o proc do medo
     const state = makeState([
       makeUnit({ id: 'k2', playerId: 'p2', unitClass: 'Rei', position: hex(0, 0) }),
       makeUnit({ id: 'me', unitClass: 'Cavaleiro', position: hex(1, 0) }),
