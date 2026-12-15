@@ -120,6 +120,20 @@ client/src/
   `endTurn` devolve o estado sem passar a vez e só `discardCard` retoma a
   transição. Quem adicionar fluxo de turno precisa tratar essa fase: chamar
   `endTurn` de novo nela é no-op de propósito (senão os DoTs reaplicariam).
+- **Ordenação de jogadas é CORRETUDE, não velocidade.** `search` corta a lista em
+  `INNER_BREADTH` **depois** de ordenar por `scoreAction`. Jogada mal ordenada não
+  é avaliada por último — é descartada, e a busca nunca a considera. Com ~18
+  opções e corte em 12, seis somem. Era exatamente o bug: `MOVE` devolvia 1000
+  fixo para todo movimento, e o corte escolhia por ordem de geração.
+- **Nunca use `Math.random()` dentro de um redutor.** Use `rng()` de
+  `shared/src/rng.ts`. `simulateAction` chama os redutores de verdade, então
+  sorteio direto faz a MESMA ação avaliar diferente a cada simulação, e a tabela
+  de transposição passa a guardar notas de desfechos distintos sob a mesma chave.
+  A busca roda dentro de `withoutChance()`.
+- **Todo turno passa por `beginTurnFor`**, inclusive o primeiro do p1 (chamado em
+  `createInitialState`). Quem adicionar etapa de início de turno põe ali, não em
+  `advanceToNextPlayer` — foi essa separação que deu ao p2 um degrau de mana e
+  uma carta de vantagem pela partida inteira.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -232,6 +246,22 @@ do ambiente — não é do projeto.
 
 ---
 
+### Medido depois, em auto-jogo (e o que isso desmentiu)
+
+A suíte de auto-jogo virou instrumento de medição. O que ela mostrou:
+
+| Afirmação | Veredito |
+| --- | --- |
+| O reequilíbrio da eval "conserta o adversário solo" | **Falso.** Confronto direto: 45,5% (IC95 38,6–52,4), empate. O ganho foi de bancada — a eval antiga fazia toda partida acabar por rei morto em 12–16 turnos, escondendo o relógio do baralho |
+| Buscar por ply de ação é a arquitetura errada | **Falso.** Profundidade 4 vence profundidade 2 em 63,3% (IC95 51,1–75,5). Profundidade converte em força |
+| Ordenação de jogadas e determinismo valem pouco | **Falso.** Mesma profundidade, IA nova vence a antiga em 58,3% (n=300) e 59,2% (n=120) |
+
+Ganho total do cliente, ponta a ponta: **67,5%** (IC95 57,2–77,8) — nova em
+profundidade 4 contra antiga em profundidade 3.
+
+Custo medido da busca num meio-jogo real, que é o que calibra `AI_DIFFICULTY`:
+profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
+
 ## 7. Dívidas em aberto (conhecidas e deliberadas)
 
 1. **Sem servidor autoritativo.** O cliente resolve a própria jogada e publica o
@@ -268,3 +298,38 @@ do ambiente — não é do projeto.
    estão cobertas por testes, incluindo o emulador. O que continua sem
    verificação é a ida e volta real: latência, reconexão e `onSnapshot` contra o
    serviço de produção.
+
+5. **A derrota por baralho vazio é inerentemente assimétrica.** Com baralhos
+   iguais e compra alternada, quem compra primeiro esgota primeiro e perde — e
+   alguém tem que comprar primeiro. Não existe arranjo simétrico: antes do
+   `beginTurnFor` o p2 perdia esse relógio (p1 vencia 74,8% em 3000 partidas
+   aleatórias), depois dele o p1 passou a perder (23,5%). No regime competitivo
+   quase não dispara (3 em 200 partidas), mas em ranqueado arrastar a partida é
+   estratégia válida e vira exploit. Exige **mudança de regra**, não de ordem:
+   desempate por posição (HP de rei, depois material), dano por fadiga, ou
+   empate. Em discussão também um **relógio tipo xadrez** (3/5/10 min por
+   jogador), que substituiria o baralho como garantia de término de forma
+   simétrica — ninguém zera por ter sido sorteado primeiro — e mataria o
+   stalling de graça; o custo é inviabilizar partida assíncrona.
+6. **Vantagem residual de ~57% para quem joga primeiro** (quem joga em segundo
+   vence 43,0%, IC95 36,1–49,9). É a mesma ordem das brancas no xadrez e se
+   resolve do mesmo jeito: alternar quem começa, série de 2 partidas.
+7. **O limite de mão passou a morder cedo.** Com os dois jogadores comprando
+   desde o próprio turno 1, a mão chega a 5 no segundo turno — primeiro descarte
+   forçado no turno 5, contra nenhum em nove partidas antes. Falta decidir se o
+   limite sobe para 6 ou 7, e isso se mede (vitória com 5 contra 6 contra 7).
+8. **Dívidas técnicas da IA**, nenhuma exigindo reescrita:
+   - Ids de unidade invocada usam `Math.random`, então o mesmo `PLAY_CARD` gera
+     chaves diferentes e a tabela de transposição não reaproveita esses ramos.
+     Consertar dá mais poda de graça, que vira mais profundidade.
+   - A busca enxerga a mão e o baralho do adversário. `redactStateFor` já existe
+     no motor para resolver — num produto single-player, a IA está trapaceando.
+   - Fator de ramificação ~7× por ply quando alfa-beta bem ordenada deveria dar
+     ~4×. Pode haver mais um ply de graça em killer moves e heurística de
+     história.
+
+   **MCTS está descartado**: avaliar posição aqui é fácil (material e HP dizem
+   quase tudo), e trocar um eval bom por milhares de jogadas aleatórias
+   desperdiça a melhor informação disponível. Se um dia precisar de reescrita, o
+   candidato é busca em nível de turno — beam search dentro do turno, alfa-beta
+   sobre turnos.
