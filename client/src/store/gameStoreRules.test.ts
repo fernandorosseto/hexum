@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
-import { describe, it, expect, beforeEach } from 'vitest';
-import { useGameStore, TURN_SECONDS } from './gameStore';
-import { createInitialState } from 'shared';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { useGameStore } from './gameStore';
+import { createInitialState, MATCH_TIME_MS } from 'shared';
 
 beforeEach(() => {
   useGameStore.setState({
@@ -11,7 +11,7 @@ beforeEach(() => {
     currentPhase: 'MAIN_PHASE',
     winner: undefined,
     isTimerRunning: true,
-    turnTimer: TURN_SECONDS,
+    clockSince: null,
     sandboxMode: false,
     actionSeq: 0,
     isResolving: false,
@@ -38,33 +38,64 @@ describe('surrender', () => {
   });
 });
 
-describe('cronômetro de turno', () => {
-  it('decrementa a cada tick', () => {
-    useGameStore.getState().decrementTimer();
-    expect(useGameStore.getState().turnTimer).toBe(TURN_SECONDS - 1);
+describe('relógio de xadrez', () => {
+  /** Avança o relógio do sistema em `ms` sem esperar de verdade. */
+  const avanca = (ms: number) => {
+    const agora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(agora + ms);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('o primeiro tick só ancora o relógio, sem cobrar nada', () => {
+    useGameStore.getState().tickClock();
+    expect(useGameStore.getState().clockSince).not.toBeNull();
+    expect(useGameStore.getState().players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
   });
 
-  it('não corre com o timer parado nem no sandbox', () => {
-    useGameStore.setState({ isTimerRunning: false, turnTimer: 30 });
-    useGameStore.getState().decrementTimer();
-    expect(useGameStore.getState().turnTimer).toBe(30);
-
-    useGameStore.setState({ isTimerRunning: true, sandboxMode: true, turnTimer: 30 });
-    useGameStore.getState().decrementTimer();
-    expect(useGameStore.getState().turnTimer).toBe(30);
+  it('cobra o tempo real decorrido, não um tick fixo', () => {
+    useGameStore.getState().tickClock(); // ancora
+    avanca(2500);
+    useGameStore.getState().tickClock();
+    expect(useGameStore.getState().players.p1.timeRemainingMs).toBe(MATCH_TIME_MS - 2500);
+    // o adversário não paga pelo turno alheio
+    expect(useGameStore.getState().players.p2.timeRemainingMs).toBe(MATCH_TIME_MS);
   });
 
-  it('ao zerar em PvP passa o turno sozinho', () => {
-    useGameStore.setState({ isPvP: true, myRole: 'p1', currentTurnPlayerId: 'p1', turnTimer: 0 });
-    useGameStore.getState().decrementTimer();
-    expect(useGameStore.getState().currentTurnPlayerId).toBe('p2');
+  it('não corre parado, no sandbox, nem durante animação', () => {
+    for (const patch of [{ isTimerRunning: false }, { sandboxMode: true }, { isResolving: true }]) {
+      useGameStore.setState({ isTimerRunning: true, sandboxMode: false, isResolving: false, clockSince: Date.now(), ...patch });
+      avanca(3000);
+      useGameStore.getState().tickClock();
+      expect(useGameStore.getState().players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
+      expect(useGameStore.getState().clockSince).toBeNull();
+      vi.restoreAllMocks();
+    }
   });
 
-  it('ao zerar fora do PvP apenas para, sem punir o jogador', () => {
-    useGameStore.setState({ turnTimer: 0, currentTurnPlayerId: 'p1' });
-    useGameStore.getState().decrementTimer();
-    expect(useGameStore.getState().currentTurnPlayerId).toBe('p1');
-    expect(useGameStore.getState().isTimerRunning).toBe(false);
+  it('em PvP só conta o próprio tempo — o do adversário vem por snapshot', () => {
+    useGameStore.setState({ isPvP: true, myRole: 'p2', currentTurnPlayerId: 'p1', clockSince: Date.now() });
+    avanca(3000);
+    useGameStore.getState().tickClock();
+    expect(useGameStore.getState().players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
+  });
+
+  it('zerar o relógio perde a partida', () => {
+    useGameStore.setState({
+      players: {
+        ...useGameStore.getState().players,
+        p1: { ...useGameStore.getState().players.p1, timeRemainingMs: 1000 },
+      },
+      currentTurnPlayerId: 'p1',
+      clockSince: Date.now(),
+    });
+    avanca(1500);
+    useGameStore.getState().tickClock();
+
+    const state = useGameStore.getState();
+    expect(state.players.p1.timeRemainingMs).toBe(0);
+    expect(state.currentPhase).toBe('GAME_OVER');
+    expect(state.winner).toBe('p2');
+    expect(state.winReason).toBe('timeout');
   });
 });
 
@@ -117,12 +148,12 @@ describe('limite de mão (store)', () => {
 
 describe('triggerEndTurn', () => {
   it('invalida animações pendentes e reinicia o cronômetro', () => {
-    useGameStore.setState({ actionSeq: 7, isResolving: true, turnTimer: 3 });
+    useGameStore.setState({ actionSeq: 7, isResolving: true, clockSince: Date.now() - 5000 });
     useGameStore.getState().triggerEndTurn();
     const state = useGameStore.getState();
     expect(state.actionSeq).toBe(8);
     expect(state.isResolving).toBe(false);
-    expect(state.turnTimer).toBe(TURN_SECONDS);
+    expect(state.clockSince).toBeNull(); // o próximo tick reancora para o novo jogador
     expect(state.currentTurnPlayerId).toBe('p2');
   });
 });

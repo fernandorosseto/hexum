@@ -6,6 +6,7 @@ import { UNIT_BEHAVIORS, checkEffectTrigger, handleUnitDeath, addCombatLog } fro
 import { SPELL_REGISTRY } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
 import { getValidAttackTargets } from './getValidAttackTargets';
+import { rng } from './rng';
 
 // ══════════════════════════════════════════════
 //  Utilitários
@@ -161,6 +162,11 @@ export function createInitialState(): GameState {
   drawInitialHand(state, p1Id);
   drawInitialHand(state, p2Id);
 
+  // O primeiro turno do p1 é um turno como qualquer outro: passa pelo mesmo
+  // início de turno que todos os demais, senão ele abre a partida um degrau de
+  // mana e uma carta atrás do p2.
+  beginTurnFor(state, p1Id);
+
   return state;
 }
 
@@ -180,8 +186,9 @@ function createInitialPlayer(id: string) {
   shuffle(SPELLS).slice(0, 4).forEach(s => deck.push(s.id));
 
   return {
-    id, mana: 1, maxMana: 1, canOfferCard: true,
-    hand: [] as string[], deck: shuffle(deck), graveyard: [] as string[]
+    id, mana: 0, maxMana: 0, canOfferCard: true,
+    hand: [] as string[], deck: shuffle(deck), graveyard: [] as string[],
+    timeRemainingMs: MATCH_TIME_MS
   };
 }
 
@@ -369,21 +376,103 @@ export function getPendingDiscards(state: GameState, playerId: string): number {
 }
 
 /** Passa a vez: mana, compra, reset de fadiga das tropas do próximo jogador. */
+/**
+ * Início de turno: mana, compra e fadiga do jogador que vai jogar.
+ *
+ * TODO turno passa por aqui, inclusive o primeiro do p1. Antes esta etapa vivia
+ * dentro de `advanceToNextPlayer`, e o primeiro turno da partida era o único do
+ * jogo que a pulava: o p1 abria com a mana e a mão iniciais enquanto o p2
+ * entrava já incrementado. O p2 ficava um degrau de mana e uma carta à frente
+ * pelo resto da partida — medido em auto-jogo, 25 pontos percentuais de viés no
+ * regime longo (quem compra primeiro esgota o baralho primeiro).
+ *
+ * Devolve false quando não havia carta para comprar; o chamador encerra a
+ * partida por baralho vazio.
+ */
+function beginTurnFor(state: GameState, playerId: string): boolean {
+  const player = state.players[playerId];
+
+  // `?? 0` e não `|| 0`: jogador novo começa em 0 e `0 || 1` daria 1, fazendo o
+  // primeiro turno abrir com 2 de mana.
+  player.maxMana = Math.min((player.maxMana ?? 0) + 1, 6);
+  player.mana = player.maxMana;
+  player.canOfferCard = true;
+
+  // Derrota por baralho vazio. No Sandbox a regra não vale, para não
+  // interromper testes.
+  const drew = drawCard(state, playerId);
+  if (!drew && !state.sandboxMode) return false;
+
+  // Zera estados de invocação / fadiga das tropas de quem vai jogar.
+  for (const unitId in state.boardUnits) {
+    const unit = state.boardUnits[unitId];
+    if (unit.playerId !== playerId) continue;
+
+    unit.roundsInField += 1;
+    unit.summoningSickness = false;
+
+    const isStunned = unit.buffs.some(b => b.type === 'stun');
+    const isRooted = unit.buffs.some(b => b.type === 'rooted');
+
+    unit.canMove = !isStunned && !isRooted;
+    unit.canAttack = !isStunned;
+  }
+
+  return true;
+}
+
+/**
+ * Relógio de xadrez: orçamento de tempo de cada jogador para a partida inteira.
+ * Cinco minutos por jogador — partida de ~10 min no pior caso.
+ */
+export const MATCH_TIME_MS = 5 * 60 * 1000;
+
+/**
+ * Desconta `elapsedMs` do relógio do jogador da vez.
+ *
+ * É relógio de xadrez, não cronômetro de turno: o tempo é da partida inteira e
+ * só corre para quem está jogando. Quem zera perde — é a quarta condição de
+ * derrota, ao lado de rei morto, baralho vazio e desistência.
+ *
+ * Fica no motor, e não no cliente, porque derrota é regra de jogo: a IA, o PvP
+ * e os testes precisam enxergar o mesmo fim de partida.
+ */
+export function consumeTime(state: GameState, playerId: string, elapsedMs: number): GameState {
+  // Sandbox não tem relógio — é bancada de teste, não partida.
+  if (state.sandboxMode) return state;
+  if (state.currentPhase === 'GAME_OVER') return state;
+  if (state.currentTurnPlayerId !== playerId) return state;
+  const atual = state.players[playerId];
+  if (!atual) return state;
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return state;
+
+  const newState = cloneGameState(state);
+  const player = newState.players[playerId];
+  player.timeRemainingMs = Math.max(0, player.timeRemainingMs - elapsedMs);
+
+  if (player.timeRemainingMs === 0) {
+    const adversario = Object.keys(newState.players).find(id => id !== playerId);
+    newState.currentPhase = 'GAME_OVER';
+    newState.winner = adversario;
+    newState.winReason = 'timeout';
+    newState.combatLogs = [];
+    addCombatLog(
+      newState,
+      `⏱️ ${playerId === 'p1' ? 'Blue' : 'Purple'} ran out of time and was defeated.`,
+      `⏱️ ${playerId === 'p1' ? 'Azul' : 'Roxo'} ficou sem tempo e foi derrotado.`,
+    );
+  }
+
+  return newState;
+}
+
 function advanceToNextPlayer(newState: GameState): GameState {
   newState.turnNumber += 1;
   const endingPlayerId = newState.currentTurnPlayerId;
   const nextPlayerId = endingPlayerId === 'p1' ? 'p2' : 'p1';
   newState.currentTurnPlayerId = nextPlayerId;
-  const nextPlayer = newState.players[nextPlayerId];
 
-  nextPlayer.maxMana = Math.min((nextPlayer.maxMana || 1) + 1, 6);
-  nextPlayer.mana = nextPlayer.maxMana;
-  nextPlayer.canOfferCard = true;
-
-  // Derrota por baralho vazio: quem precisa comprar e não tem carta perde.
-  // No Sandbox a regra não vale, para não interromper testes.
-  const drew = drawCard(newState, nextPlayerId);
-  if (!drew && !newState.sandboxMode) {
+  if (!beginTurnFor(newState, nextPlayerId)) {
     newState.currentPhase = 'GAME_OVER';
     newState.winner = nextPlayerId === 'p1' ? 'p2' : 'p1';
     newState.winReason = 'deckout';
@@ -393,21 +482,6 @@ function advanceToNextPlayer(newState: GameState): GameState {
       `📜 ${nextPlayerId === 'p1' ? 'Azul' : 'Roxo'} ficou sem cartas para comprar e foi derrotado.`,
     );
     return newState;
-  }
-
-  // Zera estados de invocação / fadiga das tropas inimigas
-  for (const unitId in newState.boardUnits) {
-    const unit = newState.boardUnits[unitId];
-    if (unit.playerId === nextPlayerId) {
-      unit.roundsInField += 1;
-      unit.summoningSickness = false;
-      
-      const isStunned = unit.buffs.some(b => b.type === 'stun');
-      const isRooted = unit.buffs.some(b => b.type === 'rooted');
-
-      unit.canMove = !isStunned && !isRooted;
-      unit.canAttack = !isStunned;
-    }
   }
 
   return cleanupDeaths(newState);
@@ -582,7 +656,7 @@ export function attack(state: GameState, attackerId: string, targetId: string, u
   // Coroa do Regente ele é 2, e antes esta checagem fixava dist === 1.
   const fearInfo = getFearStatus(attacker, newState);
   if (fearInfo.inRange) {
-    if (Math.random() < fearInfo.chance) {
+    if (rng() < fearInfo.chance) {
       const fearMsg = newState.language === 'pt'
         ? `😱 ${attacker.unitClass} sucumbiu ao Medo do Rei inimigo e hesitou em atacar!`
         : `😱 ${attacker.unitClass} succumbed to the enemy King's Fear and hesitated to attack!`;
@@ -762,7 +836,7 @@ export function convert(state: GameState, healerId: string, targetId: string): G
   if (dist > 1 + rangeBonus) throw new Error(newState.language === 'en' ? "Conversion: Target must be in range." : "Conversão: Alvo deve estar ao alcance.");
 
   const successChance = (1 + healer.roundsInField) / 100;
-  if (Math.random() < successChance) {
+  if (rng() < successChance) {
     target.playerId = healer.playerId;
   }
 

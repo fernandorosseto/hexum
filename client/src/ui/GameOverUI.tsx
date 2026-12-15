@@ -46,6 +46,7 @@ export const GameOverUI: React.FC = () => {
   // — especialmente na derrota por baralho vazio, que não tem nada no tabuleiro.
   const subtitle =
     winReason === 'deckout'   ? (isVictory ? t.enemyDeckedOut : t.youDeckedOut)
+    : winReason === 'timeout'   ? (isVictory ? t.enemyRanOutOfTime : t.youRanOutOfTime)
     : winReason === 'surrender' ? (isVictory ? t.enemySurrendered : t.youSurrendered)
     : (isVictory ? t.enemyKingDefeated : t.kingFell);
 

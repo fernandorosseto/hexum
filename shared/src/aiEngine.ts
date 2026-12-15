@@ -1,10 +1,11 @@
-import type { GameState } from './types';
+import type { GameState, Unit } from './types';
 import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS, type HexCoordinates } from './hexMath';
 import {
   moveTo, attack, playCard, offerCard, heal, endTurn, discardCard,
   getValidSpawnCoordinates, getValidMoveCoordinates, getCardManaCost,
 } from './gameEngine';
 import { getValidAttackTargets } from './getValidAttackTargets';
+import { withoutChance } from './rng';
 
 export type AIAction =
   | { type: 'MOVE'; unitId: string; target: HexCoordinates }
@@ -53,7 +54,9 @@ export function evaluateState(state: GameState, playerId: string): number {
     if (!state.winner) return 0;
     return state.winner === playerId ? WIN_SCORE : -WIN_SCORE;
   }
-  return calculateSideValue(state, playerId, opponentId) - calculateSideValue(state, opponentId, playerId);
+  const occupied = occupiedKeys(state);
+  return calculateSideValue(state, playerId, opponentId, occupied)
+       - calculateSideValue(state, opponentId, playerId, occupied);
 }
 
 const CLASS_WEIGHTS: Record<string, number> = {
@@ -61,20 +64,77 @@ const CLASS_WEIGHTS: Record<string, number> = {
   Clerigo: 1100, Arqueiro: 1000, Lanceiro: 800, Estrutura: 400,
 };
 
-function calculateSideValue(state: GameState, playerId: string, opponentId: string): number {
+/**
+ * Pesos posicionais. Todos deliberadamente ABAIXO do valor de um Lanceiro (800):
+ * a posição orienta a busca, o material decide a partida.
+ *
+ * A versão anterior dava +10.000 por encostar no rei inimigo — 12,5× uma peça
+ * inteira — e pontuava posição com `(10 - dKing) * 200`, um DEGRAU sobre a
+ * distância inteira. O resultado eram duas patologias medidas em auto-jogo:
+ * a IA trocava material de graça para correr ao rei, e metade das jogadas
+ * recebia nota idêntica (mediana do vão entre 1ª e 2ª opção = 0), porque
+ * qualquer movimento que preservasse a distância valia exatamente o mesmo.
+ */
+const KING_DAMAGE_WEIGHT = 6000; // dano já aplicado no rei: progresso real rumo à vitória
+const KING_PRESSURE = 220;       // gradiente de aproximação até a distância de ataque
+const MOBILITY_WEIGHT = 25;      // liberdade de movimento — desempata posições equidistantes
+const THREAT_WEIGHT = 320;       // inimigo rondando o meu rei
+const ADVANCE_WEIGHT = 12;       // avanço territorial
+
+/** Chave de ocupação. Em coordenada cúbica, (q,r) já determina s. */
+function hexKey(hex: HexCoordinates): string {
+  return `${hex.q},${hex.r}`;
+}
+
+function occupiedKeys(state: GameState): Set<string> {
+  const keys = new Set<string>();
+  for (const u of Object.values(state.boardUnits)) keys.add(hexKey(u.position));
+  return keys;
+}
+
+/** Distância de ataque que a classe quer manter do alvo. */
+function idealRange(unitClass: string): number {
+  return unitClass === 'Arqueiro' || unitClass === 'Alquimista' ? 3 : 1;
+}
+
+/** Vizinhas livres dentro do tabuleiro. Varia finamente com a posição. */
+function countFreedom(position: HexCoordinates, occupied: Set<string>): number {
+  let freedom = 0;
+  for (const n of getHexNeighbors(position)) {
+    if (!isInsideBoard(n)) continue;
+    if (!occupied.has(hexKey(n))) freedom++;
+  }
+  return freedom;
+}
+
+function calculateSideValue(
+  state: GameState,
+  playerId: string,
+  opponentId: string,
+  occupied: Set<string>,
+): number {
   const player = state.players[playerId];
   const boardUnits = Object.values(state.boardUnits);
   const myUnits = boardUnits.filter(u => u.playerId === playerId);
   const oppUnits = boardUnits.filter(u => u.playerId === opponentId);
   const oppKing = oppUnits.find(u => u.unitClass === 'Rei');
   const myKing = myUnits.find(u => u.unitClass === 'Rei');
+  const span = BOARD_RADIUS * 2; // maior distância possível entre dois hexes
 
   let value = 0;
 
   // Economia: mana parada é recurso desperdiçado; mana máxima e cartas são potencial.
   if (player) {
     value -= player.mana * 100;
-    value += player.maxMana * 100 + player.hand.length * 10;
+    value += player.maxMana * 100;
+    // A mão era `hand.length * 10`: meteoro e lanceiro básico valiam 10 cada, e a
+    // IA não sabia reconhecer mão forte nem segurar carta boa. Custo de mana é o
+    // melhor proxy barato de poder. Fica abaixo de uma peça: mão é potencial,
+    // tabuleiro é real.
+    for (const cardId of player.hand) {
+      const custo = getCardManaCost(cardId);
+      value += 10 + (Number.isFinite(custo) ? custo * 25 : 0);
+    }
   }
 
   for (const unit of myUnits) {
@@ -82,21 +142,30 @@ function calculateSideValue(state: GameState, playerId: string, opponentId: stri
     const hpFactor = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
     value += baseVal * (0.3 + 0.7 * hpFactor);
 
+    value += countFreedom(unit.position, occupied) * MOBILITY_WEIGHT;
+
     if (oppKing) {
       const dKing = getHexDistance(unit.position, oppKing.position);
-      if (unit.unitClass === 'Arqueiro' || unit.unitClass === 'Alquimista') {
-        // Atiradores querem alcance máximo útil, não o corpo a corpo.
-        if (dKing === 3) value += 1500;
-      } else {
-        value += (10 - dKing) * 200;
-        if (dKing === 1) value += 10_000;
-      }
+      // Gradiente contínuo até a distância de ataque da classe, no lugar do degrau.
+      const off = Math.abs(dKing - idealRange(unit.unitClass));
+      value += KING_PRESSURE * Math.max(0, 1 - off / span);
+      value += ADVANCE_WEIGHT * (span - dKing);
     }
   }
 
+  // Progresso rumo à vitória é DANO no rei inimigo, não proximidade dele.
+  if (oppKing && oppKing.maxHp > 0) {
+    value += KING_DAMAGE_WEIGHT * (1 - oppKing.hp / oppKing.maxHp);
+  }
+
   if (myKing) {
-    const threats = oppUnits.filter(u => getHexDistance(u.position, myKing.position) < 3);
-    value -= threats.length * 2000;
+    // Ameaça graduada pela distância, não contagem binária dentro de um raio.
+    for (const u of oppUnits) {
+      const d = getHexDistance(u.position, myKing.position);
+      if (d < 3) value -= THREAT_WEIGHT * (3 - d);
+    }
+    // Rei cercado por casas livres é rei com rota de fuga.
+    value += countFreedom(myKing.position, occupied) * MOBILITY_WEIGHT;
   }
 
   // Derrota por baralho vazio: a busca é rasa demais para enxergar o deck-out,
@@ -105,26 +174,7 @@ function calculateSideValue(state: GameState, playerId: string, opponentId: stri
     value -= (4 - player.deck.length) * 1500;
   }
 
-  value += calculateInfluenceBonus(state, playerId, opponentId);
   return value;
-}
-
-function calculateInfluenceBonus(state: GameState, playerId: string, opponentId: string): number {
-  const boardUnits = Object.values(state.boardUnits);
-  const oppKing = boardUnits.find(u => u.playerId === opponentId && u.unitClass === 'Rei');
-  let bonus = 0;
-
-  for (const unit of boardUnits) {
-    if (unit.playerId !== playerId) continue;
-    for (const n of getHexNeighbors(unit.position)) {
-      if (!isInsideBoard(n)) continue;
-      if (oppKing && getHexDistance(n, oppKing.position) === 1) bonus += 200;
-      // p1 avança para -r, p2 para +r. BOARD_RADIUS mantém a escala colada ao tabuleiro.
-      const progress = playerId === 'p1' ? (BOARD_RADIUS - n.r) : (BOARD_RADIUS + n.r);
-      bonus += progress * 20;
-    }
-  }
-  return bonus;
 }
 
 // ══════════════════════════════════════════════
@@ -219,8 +269,10 @@ export function getPossibleActions(state: GameState, playerId: string): AIAction
     }
   }
 
+  // Oferendar era sempre `hand[0]`: qual carta sacrificar nunca era decidido,
+  // numa mecânica que é o land-drop do jogo.
   if (player.canOfferCard && player.hand.length > 0) {
-    actions.push({ type: 'OFFER', cardId: player.hand[0] });
+    for (const cardId of dedupe(player.hand)) actions.push({ type: 'OFFER', cardId });
   }
 
   // Passar a vez é sempre legal — e é o que faz o turno trocar dentro da busca.
@@ -246,12 +298,51 @@ export function simulateAction(state: GameState, playerId: string, action: AIAct
 }
 
 /** Ordenação barata para a poda alfa-beta ver primeiro as jogadas promissoras. */
-function scoreAction(state: GameState, action: AIAction): number {
+/** Contexto de ordenação, calculado uma vez por nó em vez de por comparação. */
+interface OrderCtx {
+  oppKing?: Unit;
+  enemies: Unit[];
+}
+
+function makeOrderCtx(state: GameState, playerId: string): OrderCtx {
+  const enemies = Object.values(state.boardUnits).filter(u => u.playerId !== playerId);
+  return { oppKing: enemies.find(u => u.unitClass === 'Rei'), enemies };
+}
+
+/** Identidade de uma ação, para killer moves. */
+function actionKey(a: AIAction): string {
+  switch (a.type) {
+    case 'MOVE':      return `M${a.unitId}:${a.target.q},${a.target.r}`;
+    case 'ATTACK':    return `A${a.attackerId}:${a.targetId}:${a.special ? 1 : 0}`;
+    case 'PLAY_CARD': return `P${a.cardId}:${a.target.q},${a.target.r}`;
+    case 'OFFER':     return `O${a.cardId}`;
+    case 'HEAL':      return `H${a.healerId}:${a.targetId}`;
+    case 'DISCARD':   return `D${a.cardId}`;
+    case 'END_TURN':  return 'E';
+  }
+}
+
+/**
+ * Ordenação de jogadas. É CORRETUDE, não só velocidade: `INNER_BREADTH` corta a
+ * lista depois de ordenar, então o que fica mal ordenado é simplesmente
+ * descartado e a busca nunca o considera.
+ *
+ * Antes: `MOVE` devolvia 1000 fixo — todos os movimentos empatavam e o corte
+ * escolhia por ordem de geração. `ATTACK` devolvia `5000 + ataque * 100`, sem
+ * distinguir o golpe que ABATE do que arranha.
+ */
+function scoreAction(state: GameState, action: AIAction, ctx: OrderCtx): number {
   switch (action.type) {
     case 'ATTACK': {
       const target = state.boardUnits[action.targetId];
-      if (target?.unitClass === 'Rei') return 20_000;
-      return 5000 + (target?.attack ?? 0) * 100;
+      if (!target) return 6000;
+      if (target.unitClass === 'Rei') return 30_000;
+      const attacker = state.boardUnits[action.attackerId];
+      const dano = attacker?.attack ?? 1;
+      const abate = dano >= target.hp;
+      const valorAlvo = CLASS_WEIGHTS[target.unitClass] ?? 600;
+      // Abater tira a peça do tabuleiro; arranhar devolve o troco no turno seguinte.
+      return (abate ? 18_000 : 6000) + valorAlvo / 10 + dano * 100;
     }
     case 'PLAY_CARD': {
       const cost = getCardManaCost(action.cardId);
@@ -262,14 +353,37 @@ function scoreAction(state: GameState, action: AIAction): number {
       if (action.cardId.startsWith('art_')) return 9000;
       return 8000;
     }
-    case 'HEAL':     return 4000;
-    case 'MOVE':     return 1000;
+    case 'HEAL': return 4000;
+    case 'MOVE': {
+      const unit = state.boardUnits[action.unitId];
+      if (!unit) return 1000;
+      let score = 1000;
+
+      if (ctx.oppKing) {
+        const antes = getHexDistance(unit.position, ctx.oppKing.position);
+        const depois = getHexDistance(action.target, ctx.oppKing.position);
+        score += (antes - depois) * 400;
+      }
+
+      // Entrar no alcance de um inimigo é jogada com consequência; ficar vagando
+      // no vazio não é. Isso separa movimentos que antes eram todos iguais.
+      for (const e of ctx.enemies) {
+        if (getHexDistance(action.target, e.position) === 1) {
+          score += 300 + (CLASS_WEIGHTS[e.unitClass] ?? 600) / 20;
+        }
+      }
+      return score;
+    }
     case 'DISCARD': {
       // Descarta o que está mais fora de alcance: carta cara vale menos agora.
       const cost = getCardManaCost(action.cardId);
       return Number.isFinite(cost) ? 500 + cost * 50 : 900;
     }
-    case 'OFFER':    return 200;
+    // Sacrificar a carta mais barata primeiro: a cara tende a valer mais em jogo.
+    case 'OFFER': {
+      const cost = getCardManaCost(action.cardId);
+      return 300 - (Number.isFinite(cost) ? cost * 30 : 0);
+    }
     case 'END_TURN': return 0;
   }
 }
@@ -313,6 +427,8 @@ function stateKey(state: GameState): string {
 
 class SearchContext {
   readonly table = new Map<string, CacheEntry>();
+  /** Killer moves por profundidade: a jogada que cortou aqui antes tende a cortar de novo. */
+  readonly killers = new Map<number, string>();
   readonly deadline: number;
   aborted = false;
 
@@ -353,8 +469,11 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
   }
 
   const alphaOrig = alpha;
+  const oc = makeOrderCtx(state, me);
+  const killer = ctx.killers.get(depth);
+  const ordena = (a: AIAction) => scoreAction(state, a, oc) + (actionKey(a) === killer ? 50_000 : 0);
   const actions = getPossibleActions(state, me)
-    .sort((a, b) => scoreAction(state, b) - scoreAction(state, a))
+    .sort((a, b) => ordena(b) - ordena(a))
     .slice(0, INNER_BREADTH);
 
   if (actions.length === 0) return evaluateState(state, me);
@@ -362,7 +481,10 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
   let best = -Infinity;
   for (const action of actions) {
     if (ctx.outOfTime()) break;
-    const next = simulateAction(state, me, action);
+    // Sorteios desligados: a mesma ação precisa avaliar igual todas as vezes,
+    // senão a tabela de transposição guarda notas de desfechos diferentes sob a
+    // mesma chave. Quem aplica a ação de verdade continua sorteando.
+    const next = withoutChance(() => simulateAction(state, me, action));
     if (!next) continue;
 
     // A negação depende SÓ de quem passa a jogar. Um estado terminal mantém o
@@ -373,7 +495,10 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
 
     if (score > best) best = score;
     if (best > alpha) alpha = best;
-    if (alpha >= beta) break;
+    if (alpha >= beta) {
+      ctx.killers.set(depth, actionKey(action));
+      break;
+    }
   }
 
   if (best === -Infinity) return evaluateState(state, me);
@@ -394,12 +519,13 @@ export function getBestAction(state: GameState, playerId: string, options: Searc
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
   const ctx = new SearchContext(options.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS);
 
+  const rootOc = makeOrderCtx(state, playerId);
   const rootActions = getPossibleActions(state, playerId)
-    .sort((a, b) => scoreAction(state, b) - scoreAction(state, a))
+    .sort((a, b) => scoreAction(state, b, rootOc) - scoreAction(state, a, rootOc))
     .slice(0, ROOT_BREADTH);
 
   const legal = rootActions
-    .map(action => ({ action, next: simulateAction(state, playerId, action) }))
+    .map(action => ({ action, next: withoutChance(() => simulateAction(state, playerId, action)) }))
     .filter((entry): entry is { action: AIAction; next: GameState } => entry.next !== null);
 
   if (legal.length === 0) return null;
