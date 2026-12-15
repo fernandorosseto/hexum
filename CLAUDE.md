@@ -307,6 +307,7 @@ A suíte de auto-jogo virou instrumento de medição. O que ela mostrou:
 | O reequilíbrio da eval "conserta o adversário solo" | **Falso.** Confronto direto: 45,5% (IC95 38,6–52,4), empate. O ganho foi de bancada — a eval antiga fazia toda partida acabar por rei morto em 12–16 turnos, escondendo o relógio do baralho |
 | Buscar por ply de ação é a arquitetura errada | **Falso.** Profundidade 4 vence profundidade 2 em 63,3% (IC95 51,1–75,5). Profundidade converte em força |
 | Ordenação de jogadas e determinismo valem pouco | **Falso.** Mesma profundidade, IA nova vence a antiga em 58,3% (n=300) e 59,2% (n=120) |
+| Tirar a trapaça (a busca enxergar a mão e o baralho do adversário) enfraquece a IA | **Falso.** Quem espia vence 46,0% (IC95 39,1–52,9) em 200 partidas, profundidade 3, lado alternado: empate. A informação oculta não valia nada de força — entrava na eval só pelo termo de economia, e nos nós do adversário a busca raramente chega fundo o bastante para a carta importar. A IA ficou honesta de graça |
 
 Ganho total do cliente, ponta a ponta: **67,5%** (IC95 57,2–77,8) — nova em
 profundidade 4 contra antiga em profundidade 3.
@@ -392,8 +393,15 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    - Ids de unidade invocada usam `Math.random`, então o mesmo `PLAY_CARD` gera
      chaves diferentes e a tabela de transposição não reaproveita esses ramos.
      Consertar dá mais poda de graça, que vira mais profundidade.
-   - A busca enxerga a mão e o baralho do adversário. `redactStateFor` já existe
-     no motor para resolver — num produto single-player, a IA está trapaceando.
+   - ~~A busca enxerga a mão e o baralho do adversário.~~ **Resolvido:**
+     `getBestAction` planeja sobre `redactStateFor(state, playerId)`. A opção
+     `omniscient` existe só para medir e nunca é ligada em produção. Carta
+     oculta vale `EXPECTED_CARD_COST` na eval (a média do baralho, que é
+     receita pública) — valê-la zero faria a IA se achar à frente em toda
+     posição e quebraria a soma-zero. Medido: espiar valia pouco (ver §6).
+     Continua aberto que a IA conhece a ORDEM do PRÓPRIO baralho, então sabe
+     o que vai comprar; esconder isso exige embaralhar a visão dela do
+     próprio deck dentro da busca.
    - Fator de ramificação ~7× por ply quando alfa-beta bem ordenada deveria dar
      ~4×. Pode haver mais um ply de graça em killer moves e heurística de
      história.

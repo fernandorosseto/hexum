@@ -170,20 +170,43 @@ export function createInitialState(): GameState {
   return state;
 }
 
+/** Os heróis que todo baralho carrega. A receita é pública; a ORDEM não é. */
+export const DECK_HEROES = [
+  'hero_elcid', 'hero_elcid', 'hero_landsknecht', 'hero_landsknecht', // 4 Lanceiros
+  'hero_joana', 'hero_marshall', // 2 Cavaleiros
+  'hero_robin', 'hero_nasu', 'hero_robin', // 3 Arqueiros
+  'hero_richelieu', // 1 Clerigo
+  'hero_bacon', // 1 Alquimista
+  'hero_hassan' // 1 Assassino
+];
+
+/** Quantos artefatos e feitiços cada baralho sorteia além dos heróis. */
+export const DECK_ARTIFACTS = 4;
+export const DECK_SPELLS = 4;
+
+/**
+ * Custo de mana ESPERADO de uma carta que ainda não se viu.
+ *
+ * A receita do baralho é informação pública (todo mundo joga com a mesma), e é
+ * exatamente o que um jogador honesto sabe sobre a mão do adversário: quantas
+ * cartas ele tem e de que baralho elas saíram — nunca quais. Serve para avaliar
+ * uma mão oculta sem precisar espiá-la.
+ */
+export const EXPECTED_CARD_COST = (() => {
+  const media = (custos: number[]) => custos.reduce((a, b) => a + b, 0) / custos.length;
+  const heroi = media(DECK_HEROES.map(h => getUnitCard(h).manaCost));
+  const artefato = media(ARTIFACTS.map(a => a.manaCost));
+  const feitico = media(SPELLS.map(sp => sp.manaCost));
+  const total = DECK_HEROES.length + DECK_ARTIFACTS + DECK_SPELLS;
+  return (heroi * DECK_HEROES.length + artefato * DECK_ARTIFACTS + feitico * DECK_SPELLS) / total;
+})();
+
 function createInitialPlayer(id: string) {
   const deck: string[] = [];
-  const heroes = [
-    'hero_elcid', 'hero_elcid', 'hero_landsknecht', 'hero_landsknecht', // 4 Lanceiros
-    'hero_joana', 'hero_marshall', // 2 Cavaleiros
-    'hero_robin', 'hero_nasu', 'hero_robin', // 3 Arqueiros
-    'hero_richelieu', // 1 Clerigo
-    'hero_bacon', // 1 Alquimista
-    'hero_hassan' // 1 Assassino
-  ];
-  heroes.forEach(h => deck.push(h));
+  DECK_HEROES.forEach(h => deck.push(h));
 
-  shuffle(ARTIFACTS).slice(0, 4).forEach(a => deck.push(a.id));
-  shuffle(SPELLS).slice(0, 4).forEach(s => deck.push(s.id));
+  shuffle(ARTIFACTS).slice(0, DECK_ARTIFACTS).forEach(a => deck.push(a.id));
+  shuffle(SPELLS).slice(0, DECK_SPELLS).forEach(s => deck.push(s.id));
 
   return {
     id, mana: 0, maxMana: 0, canOfferCard: true,
