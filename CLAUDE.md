@@ -134,6 +134,19 @@ client/src/
   `createInitialState`). Quem adicionar etapa de início de turno põe ali, não em
   `advanceToNextPlayer` — foi essa separação que deu ao p2 um degrau de mana e
   uma carta de vantagem pela partida inteira.
+- **Os wrappers de combate NÃO aplicam o estado final na hora.** Marcam
+  `isResolving` e agendam o resultado dentro da animação (750–1250ms conforme a
+  classe; `RESOLVE_WINDOW_MS` = 1400ms cobre a mais longa). Quem chamar
+  `attemptAttack` e conferir o estado em seguida vê o tabuleiro intacto. Era
+  esse o bug que fazia a IA parecer passiva: `runAiTurn` lia "ação sem efeito",
+  encerrava o turno, e o `actionSeq++` do fim de turno ainda cancelava a
+  animação — a IA escolhia atacar e nada acontecia. Todo laço automático sobre
+  os wrappers precisa de `settleAnimations` antes de planejar e antes de julgar.
+- **Medição no motor NÃO cobre o caminho do cliente.** `simulateAction` chama os
+  redutores direto e pula os wrappers, as animações e o `actionGuard`. Foi por
+  isso que a IA mediu 67,5% em auto-jogo enquanto, na partida de verdade, não
+  conseguia dar um golpe. Ganho de IA só vale medido com `runAiTurn`
+  (`client/src/store/aiTurn.test.ts`) ou no navegador.
 - **O relógio é de XADREZ, não cronômetro de turno.** `consumeTime` (motor) só
   desconta de `currentTurnPlayerId`, o orçamento é da partida inteira
   (`MATCH_TIME_MS`, 5 min) e zerar é derrota (`winReason: 'timeout'`) — a quarta,
@@ -268,6 +281,14 @@ A suíte de auto-jogo virou instrumento de medição. O que ela mostrou:
 
 Ganho total do cliente, ponta a ponta: **67,5%** (IC95 57,2–77,8) — nova em
 profundidade 4 contra antiga em profundidade 3.
+
+> **Ressalva importante:** esses números são todos de `simulateAction`, ou seja,
+> do motor. Eles **não** mediam o jogo jogado: no cliente, todo ataque da IA era
+> descartado antes de chegar ao tabuleiro (ver a armadilha dos wrappers na §4),
+> então nada dessa força era perceptível jogando. Corrigido; medido no navegador
+> depois da correção: contra um p1 que só passa a vez, a IA varre o tabuleiro
+> até o turno 10. Custo: o turno da IA passou a levar 12–16s de parede, que é o
+> tempo das animações das ~8 ações que ela de fato executa.
 
 Custo medido da busca num meio-jogo real, que é o que calibra `AI_DIFFICULTY`:
 profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
