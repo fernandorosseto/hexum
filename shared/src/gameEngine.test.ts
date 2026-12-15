@@ -3,7 +3,7 @@ import {
   createInitialState, cloneGameState, hasAnyValidAction, playCard, attack, heal,
   offerCard, endTurn, moveTo, getFearStatus, getCardManaCost, getValidSpawnCoordinates,
   discardCard, getPendingDiscards, HAND_LIMIT, MAX_ARTIFACTS_PER_UNIT,
-  redactStateFor, HIDDEN_CARD,
+  redactStateFor, HIDDEN_CARD, consumeTime, MATCH_TIME_MS,
 } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
 import { setRng, resetRng } from './rng';
@@ -494,5 +494,75 @@ describe('endTurn', () => {
     expect(out.players.p2.mana).toBe(4);
     expect(out.boardUnits.u2.canMove).toBe(true);
     expect(out.boardUnits.u2.canAttack).toBe(true);
+  });
+});
+
+describe('relógio de xadrez', () => {
+  it('cada jogador começa com o orçamento cheio da partida', () => {
+    const state = createInitialState();
+    expect(state.players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
+    expect(state.players.p2.timeRemainingMs).toBe(MATCH_TIME_MS);
+  });
+
+  // Regra de ouro nº 3: campo novo tem que sobreviver ao clone, senão some no
+  // primeiro reducer — foi o que aconteceu com `language`.
+  it('cloneGameState preserva o relógio', () => {
+    const state = createInitialState();
+    state.players.p1.timeRemainingMs = 1234;
+    expect(cloneGameState(state).players.p1.timeRemainingMs).toBe(1234);
+  });
+
+  it('só desconta de quem está na vez', () => {
+    const state = makeState([]);
+    state.currentTurnPlayerId = 'p1';
+    const out = consumeTime(state, 'p2', 5000);
+    expect(out.players.p2.timeRemainingMs).toBe(MATCH_TIME_MS);
+    expect(out).toBe(state); // no-op devolve o mesmo objeto
+  });
+
+  it('desconta do jogador da vez', () => {
+    const state = makeState([]);
+    state.currentTurnPlayerId = 'p1';
+    const out = consumeTime(state, 'p1', 1500);
+    expect(out.players.p1.timeRemainingMs).toBe(MATCH_TIME_MS - 1500);
+    expect(out.players.p2.timeRemainingMs).toBe(MATCH_TIME_MS);
+    expect(out.currentPhase).not.toBe('GAME_OVER');
+  });
+
+  it('zerar o relógio entrega a vitória ao adversário', () => {
+    const state = makeState([]);
+    state.currentTurnPlayerId = 'p1';
+    state.players.p1.timeRemainingMs = 800;
+    const out = consumeTime(state, 'p1', 5000);
+    expect(out.players.p1.timeRemainingMs).toBe(0); // nunca negativo
+    expect(out.currentPhase).toBe('GAME_OVER');
+    expect(out.winner).toBe('p2');
+    expect(out.winReason).toBe('timeout');
+    expect(out.combatLogs?.join(' ')).toMatch(/time/i);
+  });
+
+  it('não mexe em partida encerrada nem no sandbox', () => {
+    const base = makeState([]);
+    base.currentTurnPlayerId = 'p1';
+
+    const acabou = { ...cloneGameState(base), currentPhase: 'GAME_OVER' as const, winner: 'p2' };
+    expect(consumeTime(acabou, 'p1', 9999).players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
+
+    const sandbox = { ...cloneGameState(base), sandboxMode: true };
+    expect(consumeTime(sandbox, 'p1', 9999).players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
+  });
+
+  it('ignora delta inválido ou não positivo', () => {
+    const state = makeState([]);
+    state.currentTurnPlayerId = 'p1';
+    for (const delta of [0, -100, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(consumeTime(state, 'p1', delta).players.p1.timeRemainingMs).toBe(MATCH_TIME_MS);
+    }
+  });
+
+  it('o relógio do adversário é público — redactStateFor não esconde', () => {
+    const state = createInitialState();
+    state.players.p2.timeRemainingMs = 4242;
+    expect(redactStateFor(state, 'p1').players.p2.timeRemainingMs).toBe(4242);
   });
 });

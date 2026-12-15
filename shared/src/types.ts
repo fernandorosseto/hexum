@@ -45,7 +45,7 @@ export interface Unit {
 export type Phase = 'DRAW_PHASE' | 'MAIN_PHASE' | 'END_PHASE' | 'GAME_OVER';
 
 /** Motivo do fim da partida. */
-export type WinReason = 'king' | 'deckout' | 'surrender';
+export type WinReason = 'king' | 'deckout' | 'surrender' | 'timeout';
 
 export interface PlayerState {
   id: string;
@@ -55,6 +55,11 @@ export interface PlayerState {
   hand: string[];
   deck: string[];
   graveyard: string[];
+  /**
+   * Relógio de xadrez: milissegundos restantes deste jogador na partida
+   * inteira (não por turno). Só corre no próprio turno; zerou, perde.
+   */
+  timeRemainingMs: number;
 }
 
 export const buffLabels: Record<string, {label: Record<'en' | 'pt', string>, color: string}> = {

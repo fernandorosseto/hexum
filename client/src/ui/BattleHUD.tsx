@@ -1,10 +1,18 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useGameStore } from '../store/gameStore';
+import { useGameStore, MATCH_TIME_MS } from '../store/gameStore';
 import { BattleLog } from './BattleLog';
 import { closeLobby } from '../firebase/firestore';
 import { translations } from './translations';
+
+/** mm:ss — abaixo de 10s mostra décimos, que é quando o relógio vira o jogo. */
+const formatClock = (ms: number) => {
+  const total = Math.max(0, ms);
+  if (total < 10_000) return (total / 1000).toFixed(1);
+  const s = Math.ceil(total / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 export const BattleHUD: React.FC = () => {
   const currentTurnPlayerId = useGameStore(state => state.currentTurnPlayerId);
@@ -17,7 +25,6 @@ export const BattleHUD: React.FC = () => {
   const isAiThinking = useGameStore(state => state.isAiThinking);
   const isLogVisible = useGameStore(state => state.isLogVisible);
   const toggleLog = useGameStore(state => state.toggleLog);
-  const turnTimer = useGameStore(state => state.turnTimer);
   const isTimerRunning = useGameStore(state => state.isTimerRunning);
   const resetGame = useGameStore(state => state.resetGame);
   const language = useGameStore(state => state.language);
@@ -38,6 +45,17 @@ export const BattleHUD: React.FC = () => {
   const myRole = useGameStore(state => state.myRole);
   const isPvP = useGameStore(state => state.isPvP);
   const lobbyCode = useGameStore(state => state.lobbyCode);
+
+  // No PvP o convidado joga como p2 — fixar 'p1' mostraria o relógio trocado.
+  const localPlayerId = isPvP ? (myRole ?? 'p1') : 'p1';
+  const foePlayerId = localPlayerId === 'p1' ? 'p2' : 'p1';
+  const myTimeMs = players[localPlayerId]?.timeRemainingMs ?? MATCH_TIME_MS;
+  const foeTimeMs = players[foePlayerId]?.timeRemainingMs ?? MATCH_TIME_MS;
+  const activeTimeMs = currentTurnPlayerId === localPlayerId ? myTimeMs : foeTimeMs;
+  const clockClass = (ms: number, ativo: boolean) =>
+    ms <= 30_000
+      ? (ativo ? 'text-red-500 animate-pulse' : 'text-red-500/60')
+      : (ativo ? 'text-blue-400' : 'text-slate-500');
   const p1Name = useGameStore(state => state.p1Name);
   const p2Name = useGameStore(state => state.p2Name);
   const surrender = useGameStore(state => state.surrender);
@@ -154,8 +172,14 @@ export const BattleHUD: React.FC = () => {
               </span>
             )}
             {!sandboxMode && isTimerRunning && (
-              <span className={`ml-1.5 md:ml-2 ${turnTimer <= 10 ? 'text-red-500 animate-pulse' : 'text-blue-400'}`}>
-                ⏳ {turnTimer}s
+              <span className="ml-1.5 md:ml-2 inline-flex items-center gap-1 font-mono tabular-nums">
+                <span className={clockClass(myTimeMs, currentTurnPlayerId === localPlayerId)}>
+                  ⏱ {formatClock(myTimeMs)}
+                </span>
+                <span className="text-slate-600">/</span>
+                <span className={clockClass(foeTimeMs, currentTurnPlayerId !== localPlayerId)}>
+                  {formatClock(foeTimeMs)}
+                </span>
               </span>
             )}
           </span>
@@ -240,10 +264,10 @@ export const BattleHUD: React.FC = () => {
       {!sandboxMode && isTimerRunning && (
         <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-slate-800 overflow-hidden">
           <div 
-            className={`h-full transition-all duration-1000 ease-linear ${
-              turnTimer <= 10 ? 'bg-gradient-to-r from-red-600 via-orange-500 to-red-600 shadow-[0_0_8px_rgba(239,68,68,0.8)]' : 'bg-blue-500'
+            className={`h-full transition-all duration-500 ease-linear ${
+              activeTimeMs <= 30_000 ? 'bg-gradient-to-r from-red-600 via-orange-500 to-red-600 shadow-[0_0_8px_rgba(239,68,68,0.8)]' : 'bg-blue-500'
             }`}
-            style={{ width: `${(turnTimer / 60) * 100}%` }}
+            style={{ width: `${Math.max(0, Math.min(1, activeTimeMs / MATCH_TIME_MS)) * 100}%` }}
           />
         </div>
       )}

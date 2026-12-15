@@ -134,6 +134,15 @@ client/src/
   `createInitialState`). Quem adicionar etapa de início de turno põe ali, não em
   `advanceToNextPlayer` — foi essa separação que deu ao p2 um degrau de mana e
   uma carta de vantagem pela partida inteira.
+- **O relógio é de XADREZ, não cronômetro de turno.** `consumeTime` (motor) só
+  desconta de `currentTurnPlayerId`, o orçamento é da partida inteira
+  (`MATCH_TIME_MS`, 5 min) e zerar é derrota (`winReason: 'timeout'`) — a quarta,
+  ao lado de rei, baralho e desistência. O cliente **mede delta de `Date.now()`**,
+  não conta ticks: a busca da IA bloqueia a thread por centenas de ms e aba em
+  segundo plano é throttled, então contar `setInterval` perderia tempo. O relógio
+  para durante animação (`isResolving`) — ninguém paga pelo tempo de tela — e em
+  PvP cada cliente só conta o próprio tempo, pois o do adversário chega pelos
+  snapshots que ele publica.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -145,6 +154,7 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 
 - **Stats de unidade:** `UNIT_STATS` em `shared/src/cardLibrary.ts`.
 - **Tamanho do tabuleiro:** `BOARD_RADIUS` em `shared/src/hexMath.ts` (3).
+- **Tempo de partida:** `MATCH_TIME_MS` em `shared/src/gameEngine.ts` (5 min por jogador).
 - **Regras e cartas:** [`GDD_Mecanicas.md`](./GDD_Mecanicas.md).
 - **Arquitetura:** [`TDD_Arquitetura.md`](./TDD_Arquitetura.md).
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
@@ -311,6 +321,16 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    jogador), que substituiria o baralho como garantia de término de forma
    simétrica — ninguém zera por ter sido sorteado primeiro — e mataria o
    stalling de graça; o custo é inviabilizar partida assíncrona.
+
+   **O relógio de xadrez foi implementado** (5 min por jogador, derrota por
+   `timeout`) — mata o stalling e garante término simétrico. A derrota por
+   baralho vazio **foi mantida de propósito**, por decisão do dono do projeto: a
+   assimetria segue aberta, mas agora quase não decide partida, porque o relógio
+   estoura antes em jogo arrastado. O que o relógio **não** resolve é PvP: cada
+   cliente conta o próprio tempo e publica, então um cliente adulterado mente
+   sobre o relógio como já mente sobre o resto do estado. A correção é a mesma
+   da dívida 1 — ou, sem servidor, derivar o tempo de `serverTimestamp()` do
+   Firestore, que não exige plano Blaze.
 6. **Vantagem residual de ~57% para quem joga primeiro** (quem joga em segundo
    vence 43,0%, IC95 36,1–49,9). É a mesma ordem das brancas no xadrez e se
    resolve do mesmo jeito: alternar quem começa, série de 2 partidas.

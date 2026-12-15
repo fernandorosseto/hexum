@@ -187,7 +187,8 @@ function createInitialPlayer(id: string) {
 
   return {
     id, mana: 0, maxMana: 0, canOfferCard: true,
-    hand: [] as string[], deck: shuffle(deck), graveyard: [] as string[]
+    hand: [] as string[], deck: shuffle(deck), graveyard: [] as string[],
+    timeRemainingMs: MATCH_TIME_MS
   };
 }
 
@@ -418,6 +419,51 @@ function beginTurnFor(state: GameState, playerId: string): boolean {
   }
 
   return true;
+}
+
+/**
+ * Relógio de xadrez: orçamento de tempo de cada jogador para a partida inteira.
+ * Cinco minutos por jogador — partida de ~10 min no pior caso.
+ */
+export const MATCH_TIME_MS = 5 * 60 * 1000;
+
+/**
+ * Desconta `elapsedMs` do relógio do jogador da vez.
+ *
+ * É relógio de xadrez, não cronômetro de turno: o tempo é da partida inteira e
+ * só corre para quem está jogando. Quem zera perde — é a quarta condição de
+ * derrota, ao lado de rei morto, baralho vazio e desistência.
+ *
+ * Fica no motor, e não no cliente, porque derrota é regra de jogo: a IA, o PvP
+ * e os testes precisam enxergar o mesmo fim de partida.
+ */
+export function consumeTime(state: GameState, playerId: string, elapsedMs: number): GameState {
+  // Sandbox não tem relógio — é bancada de teste, não partida.
+  if (state.sandboxMode) return state;
+  if (state.currentPhase === 'GAME_OVER') return state;
+  if (state.currentTurnPlayerId !== playerId) return state;
+  const atual = state.players[playerId];
+  if (!atual) return state;
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return state;
+
+  const newState = cloneGameState(state);
+  const player = newState.players[playerId];
+  player.timeRemainingMs = Math.max(0, player.timeRemainingMs - elapsedMs);
+
+  if (player.timeRemainingMs === 0) {
+    const adversario = Object.keys(newState.players).find(id => id !== playerId);
+    newState.currentPhase = 'GAME_OVER';
+    newState.winner = adversario;
+    newState.winReason = 'timeout';
+    newState.combatLogs = [];
+    addCombatLog(
+      newState,
+      `⏱️ ${playerId === 'p1' ? 'Blue' : 'Purple'} ran out of time and was defeated.`,
+      `⏱️ ${playerId === 'p1' ? 'Azul' : 'Roxo'} ficou sem tempo e foi derrotado.`,
+    );
+  }
+
+  return newState;
 }
 
 function advanceToNextPlayer(newState: GameState): GameState {

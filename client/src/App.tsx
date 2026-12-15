@@ -41,11 +41,12 @@ function App() {
   const isMatchStarted = useGameStore(s => s.isMatchStarted);
   const language = useGameStore(s => s.language);
 
-  // Cronômetro de turno: `decrementTimer` existia no store mas nunca era
-  // chamado, então o HUD ficava congelado em 60s para sempre.
+  // Relógio de xadrez. O tick é só uma amostragem: quem conta o tempo é o
+  // delta de Date.now() dentro de `tickClock`, então um intervalo atrasado
+  // (aba em segundo plano, busca da IA bloqueando a thread) não perde tempo.
   useEffect(() => {
     if (currentView === 'MENU' || sandboxMode) return;
-    const ticker = setInterval(() => useGameStore.getState().decrementTimer(), 1000);
+    const ticker = setInterval(() => useGameStore.getState().tickClock(), 500);
     return () => clearInterval(ticker);
   }, [currentView, sandboxMode]);
 
