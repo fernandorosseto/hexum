@@ -27,11 +27,14 @@ export function checkEffectTrigger(unit: Unit): boolean {
 /**
  * O que corta a trajetória de um ataque à distância.
  *
- * `tudo` — qualquer unidade no caminho bloqueia. É o caso do golpe de haste do
+ * `tudo` — qualquer unidade no caminho bloqueia. É o golpe de haste do
  *   Lanceiro, que atravessa o espaço na altura do corpo.
- * `estruturas` — só Muralhas bloqueiam. É o caso da flecha, que é disparada em
- *   arco e passa por cima de tropa: um Arqueiro consegue mirar o Lanceiro que
- *   está atrás de outro Lanceiro. Decisão de design do dono do projeto.
+ * `estruturas` — só Muralhas bloqueiam. É a flecha, disparada em arco: passa
+ *   por cima de tropa, então o Arqueiro mira quem está atrás de outra unidade.
+ *
+ * O Alquimista não usa nenhum dos dois: o Cataclismo cai do céu e só o alcance
+ * o limita. Ambas as decisões são do dono do projeto — a auditoria tinha posto
+ * linha de visão total nos dois por suposição.
  */
 type TrajectoryBlockers = 'tudo' | 'estruturas';
 
@@ -455,8 +458,9 @@ const AlquimistaBehavior: UnitBehavior = {
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (dist > 3 + rangeBonus) throw new Error("Alchemist: Range 3.");
-    // O frasco também precisa de linha de visão livre até o alvo.
-    checkTrajectory(state, attacker, target, 1);
+    // Nada detém o Cataclismo: o feitiço cai do céu, como o trovão. Nem tropa
+    // nem Muralha bloqueiam — só o alcance limita. Decisão de design do dono
+    // do projeto; a auditoria tinha posto linha de visão aqui por suposição.
   },
   applyDamage(attacker, target, state) {
     checkAndConsumeInvulnerability(attacker, state);

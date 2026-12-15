@@ -187,13 +187,29 @@ describe('linha de visão', () => {
     expect(() => attack(state, 'archer', 'foe')).toThrow(/Trajectory/i);
   });
 
-  it('o Alquimista continua exigindo caminho livre, inclusive de tropa', () => {
-    const state = makeState([
+  // O Cataclismo cai do céu: nada no caminho o detém, nem tropa nem Muralha.
+  it('nada detém o Alquimista — nem tropa nem Muralha, só o alcance', () => {
+    noProcs();
+    const comTropa = makeState([
       makeUnit({ id: 'alq', unitClass: 'Alquimista', position: hex(-2, 0) }),
-      makeUnit({ id: 'frente', playerId: 'p2', unitClass: 'Lanceiro', position: hex(-1, 0) }),
-      makeUnit({ id: 'atras', playerId: 'p2', unitClass: 'Lanceiro', position: hex(0, 0) }),
+      makeUnit({ id: 'frente', playerId: 'p2', unitClass: 'Lanceiro', hp: 4, position: hex(-1, 0) }),
+      makeUnit({ id: 'atras', playerId: 'p2', unitClass: 'Lanceiro', hp: 4, position: hex(0, 0) }),
     ]);
-    expect(() => attack(state, 'alq', 'atras')).toThrow(/Trajectory/i);
+    expect(attack(comTropa, 'alq', 'atras').boardUnits.atras.hp).toBeLessThan(4);
+
+    const comMuralha = makeState([
+      makeUnit({ id: 'alq', unitClass: 'Alquimista', position: hex(-2, 0) }),
+      makeUnit({ id: 'wall', unitClass: 'Estrutura', hp: 6, position: hex(-1, 0) }),
+      makeUnit({ id: 'foe', playerId: 'p2', hp: 4, position: hex(0, 0) }),
+    ]);
+    expect(attack(comMuralha, 'alq', 'foe').boardUnits.foe.hp).toBeLessThan(4);
+
+    // O alcance continua valendo: 4 casas é longe demais.
+    const longe = makeState([
+      makeUnit({ id: 'alq', unitClass: 'Alquimista', position: hex(-2, 0) }),
+      makeUnit({ id: 'foe', playerId: 'p2', position: hex(2, 0) }),
+    ]);
+    expect(() => attack(longe, 'alq', 'foe')).toThrow(/Range 3/i);
   });
 
   it('mantém o tiro válido com o caminho livre', () => {

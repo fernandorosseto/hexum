@@ -156,14 +156,16 @@ client/src/
   para durante animação (`isResolving`) — ninguém paga pelo tempo de tela — e em
   PvP cada cliente só conta o próprio tempo, pois o do adversário chega pelos
   snapshots que ele publica.
-- **Trajetória tem DOIS regimes, e isso é de propósito.** `checkTrajectory`
-  recebe `blockers`: `'tudo'` (Lanceiro e Alquimista — qualquer unidade no
-  caminho detém) e `'estruturas'` (Arqueiro — a flecha sai em arco, passa por
-  cima de tropa e só a Muralha a detém). A auditoria tinha posto linha de visão
-  total no Arqueiro por suposição; o dono do projeto corrigiu: mirar quem está
-  atrás de outra unidade é justamente o uso do Arqueiro. O helper de UI
-  (`getValidAttackTargets`) delega a `behavior.validateAttack`, então os dois
-  lados andam juntos sem risco de divergir.
+- **Cada classe à distância tem a SUA trajetória, e isso é de propósito.**
+  `checkTrajectory` recebe `blockers`: `'tudo'` (**Lanceiro** — golpe de haste,
+  qualquer unidade detém) e `'estruturas'` (**Arqueiro** — flecha em arco, passa
+  por cima de tropa, só a Muralha detém). O **Alquimista não chama
+  `checkTrajectory`**: o Cataclismo cai do céu, nada o detém, só o alcance
+  limita. A auditoria tinha posto linha de visão total nos três por suposição e
+  documentado isso no GDD depois — o dono do projeto corrigiu Arqueiro e
+  Alquimista. O helper de UI (`getValidAttackTargets`) delega a
+  `behavior.validateAttack`, então os dois lados andam juntos sem risco de
+  divergir.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
