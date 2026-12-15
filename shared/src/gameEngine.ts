@@ -161,6 +161,11 @@ export function createInitialState(): GameState {
   drawInitialHand(state, p1Id);
   drawInitialHand(state, p2Id);
 
+  // O primeiro turno do p1 é um turno como qualquer outro: passa pelo mesmo
+  // início de turno que todos os demais, senão ele abre a partida um degrau de
+  // mana e uma carta atrás do p2.
+  beginTurnFor(state, p1Id);
+
   return state;
 }
 
@@ -180,7 +185,7 @@ function createInitialPlayer(id: string) {
   shuffle(SPELLS).slice(0, 4).forEach(s => deck.push(s.id));
 
   return {
-    id, mana: 1, maxMana: 1, canOfferCard: true,
+    id, mana: 0, maxMana: 0, canOfferCard: true,
     hand: [] as string[], deck: shuffle(deck), graveyard: [] as string[]
   };
 }
@@ -369,21 +374,58 @@ export function getPendingDiscards(state: GameState, playerId: string): number {
 }
 
 /** Passa a vez: mana, compra, reset de fadiga das tropas do próximo jogador. */
+/**
+ * Início de turno: mana, compra e fadiga do jogador que vai jogar.
+ *
+ * TODO turno passa por aqui, inclusive o primeiro do p1. Antes esta etapa vivia
+ * dentro de `advanceToNextPlayer`, e o primeiro turno da partida era o único do
+ * jogo que a pulava: o p1 abria com a mana e a mão iniciais enquanto o p2
+ * entrava já incrementado. O p2 ficava um degrau de mana e uma carta à frente
+ * pelo resto da partida — medido em auto-jogo, 25 pontos percentuais de viés no
+ * regime longo (quem compra primeiro esgota o baralho primeiro).
+ *
+ * Devolve false quando não havia carta para comprar; o chamador encerra a
+ * partida por baralho vazio.
+ */
+function beginTurnFor(state: GameState, playerId: string): boolean {
+  const player = state.players[playerId];
+
+  // `?? 0` e não `|| 0`: jogador novo começa em 0 e `0 || 1` daria 1, fazendo o
+  // primeiro turno abrir com 2 de mana.
+  player.maxMana = Math.min((player.maxMana ?? 0) + 1, 6);
+  player.mana = player.maxMana;
+  player.canOfferCard = true;
+
+  // Derrota por baralho vazio. No Sandbox a regra não vale, para não
+  // interromper testes.
+  const drew = drawCard(state, playerId);
+  if (!drew && !state.sandboxMode) return false;
+
+  // Zera estados de invocação / fadiga das tropas de quem vai jogar.
+  for (const unitId in state.boardUnits) {
+    const unit = state.boardUnits[unitId];
+    if (unit.playerId !== playerId) continue;
+
+    unit.roundsInField += 1;
+    unit.summoningSickness = false;
+
+    const isStunned = unit.buffs.some(b => b.type === 'stun');
+    const isRooted = unit.buffs.some(b => b.type === 'rooted');
+
+    unit.canMove = !isStunned && !isRooted;
+    unit.canAttack = !isStunned;
+  }
+
+  return true;
+}
+
 function advanceToNextPlayer(newState: GameState): GameState {
   newState.turnNumber += 1;
   const endingPlayerId = newState.currentTurnPlayerId;
   const nextPlayerId = endingPlayerId === 'p1' ? 'p2' : 'p1';
   newState.currentTurnPlayerId = nextPlayerId;
-  const nextPlayer = newState.players[nextPlayerId];
 
-  nextPlayer.maxMana = Math.min((nextPlayer.maxMana || 1) + 1, 6);
-  nextPlayer.mana = nextPlayer.maxMana;
-  nextPlayer.canOfferCard = true;
-
-  // Derrota por baralho vazio: quem precisa comprar e não tem carta perde.
-  // No Sandbox a regra não vale, para não interromper testes.
-  const drew = drawCard(newState, nextPlayerId);
-  if (!drew && !newState.sandboxMode) {
+  if (!beginTurnFor(newState, nextPlayerId)) {
     newState.currentPhase = 'GAME_OVER';
     newState.winner = nextPlayerId === 'p1' ? 'p2' : 'p1';
     newState.winReason = 'deckout';
@@ -393,21 +435,6 @@ function advanceToNextPlayer(newState: GameState): GameState {
       `📜 ${nextPlayerId === 'p1' ? 'Azul' : 'Roxo'} ficou sem cartas para comprar e foi derrotado.`,
     );
     return newState;
-  }
-
-  // Zera estados de invocação / fadiga das tropas inimigas
-  for (const unitId in newState.boardUnits) {
-    const unit = newState.boardUnits[unitId];
-    if (unit.playerId === nextPlayerId) {
-      unit.roundsInField += 1;
-      unit.summoningSickness = false;
-      
-      const isStunned = unit.buffs.some(b => b.type === 'stun');
-      const isRooted = unit.buffs.some(b => b.type === 'rooted');
-
-      unit.canMove = !isStunned && !isRooted;
-      unit.canAttack = !isStunned;
-    }
   }
 
   return cleanupDeaths(newState);
