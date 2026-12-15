@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { evaluateState, getPossibleActions, simulateAction, getBestAction } from './aiEngine';
-import { createInitialState, endTurn, redactStateFor, HIDDEN_CARD, EXPECTED_CARD_COST } from './gameEngine';
+import { createInitialState, endTurn, redactStateFor, shuffleOwnDeck, HIDDEN_CARD, EXPECTED_CARD_COST } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
 import { setRng, resetRng } from './rng';
 
@@ -204,5 +204,40 @@ describe('informação oculta — a IA não vê a mão do adversário', () => {
     expect(evaluateState(redigido, 'p1') + evaluateState(redigido, 'p2')).toBe(0);
     expect(EXPECTED_CARD_COST).toBeGreaterThan(0);
     expect(Number.isFinite(EXPECTED_CARD_COST)).toBe(true);
+  });
+});
+
+describe('informação oculta — a IA não sabe o que vai comprar', () => {
+  it('a ordem muda, a receita não: embaralhar não inventa nem perde carta', () => {
+    // Sorteio VARIADO de propósito. Com `rng()` constante o Fisher-Yates
+    // troca toda carta consigo mesma e devolve a mesma ordem — foi o que este
+    // teste pegou na primeira versão. É também por isso que o embaralhamento
+    // fica na RAIZ da busca, fora do `withoutChance()`: lá dentro ele seria
+    // identidade e não esconderia nada.
+    const sorteios = [0.1, 0.9, 0.4, 0.75, 0.2, 0.6];
+    let i = 0;
+    setRng(() => sorteios[i++ % sorteios.length]);
+    const state = makeState();
+    state.players.p1 = { ...state.players.p1, deck: ['a', 'b', 'c', 'd', 'e', 'f'] };
+
+    const embaralhado = shuffleOwnDeck(state, 'p1').players.p1.deck;
+
+    expect([...embaralhado].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(embaralhado).not.toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+  });
+
+  it('não mexe no baralho de quem não está pensando', () => {
+    setRng(() => 0.99);
+    const state = makeState();
+    state.players.p1 = { ...state.players.p1, deck: ['a', 'b', 'c'] };
+    state.players.p2 = { ...state.players.p2, deck: ['x', 'y', 'z'] };
+
+    expect(shuffleOwnDeck(state, 'p1').players.p2.deck).toEqual(['x', 'y', 'z']);
+  });
+
+  it('baralho de 0 ou 1 carta não tem ordem para esconder', () => {
+    const state = makeState();
+    state.players.p1 = { ...state.players.p1, deck: ['unica'] };
+    expect(shuffleOwnDeck(state, 'p1')).toBe(state);
   });
 });

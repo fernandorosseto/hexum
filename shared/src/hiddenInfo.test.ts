@@ -18,11 +18,15 @@ import { resetRng } from './rng';
  */
 vi.mock('./gameEngine', async (importOriginal) => {
   const real = await importOriginal<typeof import('./gameEngine')>();
-  return { ...real, redactStateFor: vi.fn(real.redactStateFor) };
+  return {
+    ...real,
+    redactStateFor: vi.fn(real.redactStateFor),
+    shuffleOwnDeck: vi.fn(real.shuffleOwnDeck),
+  };
 });
 
 const { getBestAction } = await import('./aiEngine');
-const { redactStateFor } = await import('./gameEngine');
+const { redactStateFor, shuffleOwnDeck } = await import('./gameEngine');
 
 afterEach(() => { vi.clearAllMocks(); resetRng(); });
 
@@ -45,8 +49,16 @@ describe('a busca da IA planeja sobre o estado redigido', () => {
     expect(vi.mocked(redactStateFor).mock.calls[0][1]).toBe('p2');
   });
 
-  it('não redige quando a medição pede o estado aberto', () => {
+  it('embaralha o próprio baralho: não pode saber o que vai comprar', () => {
+    getBestAction(posicao(), 'p2', { maxDepth: 1, timeBudgetMs: 500 });
+
+    expect(shuffleOwnDeck).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(shuffleOwnDeck).mock.calls[0][1]).toBe('p2');
+  });
+
+  it('não esconde nada quando a medição pede o estado aberto', () => {
     getBestAction(posicao(), 'p2', { maxDepth: 1, timeBudgetMs: 500, omniscient: true });
     expect(redactStateFor).not.toHaveBeenCalled();
+    expect(shuffleOwnDeck).not.toHaveBeenCalled();
   });
 });

@@ -1004,6 +1004,34 @@ export const HIDDEN_CARD = 'hidden';
  * ⚠️ O resultado é para EXIBIÇÃO, não para simulação: comprar uma carta a
  * partir de um estado redigido devolveria `HIDDEN_CARD`.
  */
+/**
+ * Devolve o estado com o baralho de `viewerId` reembaralhado.
+ *
+ * O dono do baralho conhece a RECEITA dele — é pública, todo mundo joga com a
+ * mesma —, mas não a ORDEM. Guardar a ordem real no estado é conveniente para
+ * o motor e vira informação privilegiada para quem simula: a busca da IA
+ * sabia, dentro do seu próprio planejamento, exatamente qual carta ia comprar
+ * no fim do turno.
+ *
+ * Reembaralhar é uma amostra: a IA segue planejando contra UMA ordem concreta,
+ * só que uma ordem sorteada, que não tem nenhuma relação com a de verdade. Ela
+ * não acerta mais que o acaso, que é tudo o que um jogador tem.
+ *
+ * Usa `rng()`, não `Math.random()`: assim `setRng` controla isto nos testes.
+ */
+export function shuffleOwnDeck(state: GameState, viewerId: string): GameState {
+  const player = state.players[viewerId];
+  if (!player || player.deck.length < 2) return state;
+
+  const deck = [...player.deck];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+
+  return { ...state, players: { ...state.players, [viewerId]: { ...player, deck } } };
+}
+
 export function redactStateFor(state: GameState, viewerId: string): GameState {
   const redacted = cloneGameState(state);
 
