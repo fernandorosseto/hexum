@@ -42,7 +42,7 @@ Esta seção define as peças medievais do jogo e suas identidades semânticas.
 * **Lanceiro:**
   * **Impacto de Falange:** Ataca em linha vertical (alcance 2). Chance de **Empurrar** o alvo 1 casa para trás.
 * **Arqueiro:**
-  * **Tiro Preciso:** Ataca a distância (alcance 3), **com linha de visão livre** — qualquer unidade ou estrutura no caminho bloqueia o tiro. Chance de **Atordoar**.
+  * **Tiro Preciso:** Ataca a distância (alcance 3). A flecha sai **em arco**: passa por cima de tropa, então dá para mirar quem está atrás de outra unidade. Só **Muralha** (Estrutura) detém o tiro. Chance de **Atordoar**.
 * **Alquimista:**
   * **Cataclismo Arcano (AoE):** Explosão rúnica em um alvo (alcance 3, **exige linha de visão livre**) com splash em raio 1. Chance de **Queimadura**.
   * ⚠️ O splash acerta **aliados** e pode atingir o próprio Alquimista quando ele ataca a 1 casa.

@@ -163,13 +163,37 @@ describe('Provocar (taunt)', () => {
 });
 
 describe('linha de visão', () => {
-  it('bloqueia o tiro do Arqueiro quando há unidade no caminho', () => {
+  // A flecha sai em arco: passa por cima de tropa, só a Muralha a detém.
+  // Antes havia só o teste da Muralha, então a regra que impedia o Arqueiro de
+  // mirar quem estava atrás de outra unidade nunca foi exercitada.
+  it('o Arqueiro acerta o alvo que está atrás de outra unidade', () => {
+    noProcs();
+    const state = makeState([
+      makeUnit({ id: 'archer', unitClass: 'Arqueiro', position: hex(-2, 0) }),
+      makeUnit({ id: 'frente', playerId: 'p2', unitClass: 'Lanceiro', hp: 4, position: hex(-1, 0) }),
+      makeUnit({ id: 'atras', playerId: 'p2', unitClass: 'Lanceiro', hp: 4, position: hex(0, 0) }),
+    ]);
+    const out = attack(state, 'archer', 'atras');
+    expect(out.boardUnits.atras.hp).toBeLessThan(4);
+    expect(out.boardUnits.frente.hp).toBe(4); // quem está na frente não é atingido
+  });
+
+  it('a Muralha continua detendo a flecha', () => {
     const state = makeState([
       makeUnit({ id: 'archer', unitClass: 'Arqueiro', position: hex(-2, 0) }),
       makeUnit({ id: 'wall', unitClass: 'Estrutura', hp: 6, position: hex(-1, 0) }),
       makeUnit({ id: 'foe', playerId: 'p2', position: hex(1, 0) }),
     ]);
     expect(() => attack(state, 'archer', 'foe')).toThrow(/Trajectory/i);
+  });
+
+  it('o Alquimista continua exigindo caminho livre, inclusive de tropa', () => {
+    const state = makeState([
+      makeUnit({ id: 'alq', unitClass: 'Alquimista', position: hex(-2, 0) }),
+      makeUnit({ id: 'frente', playerId: 'p2', unitClass: 'Lanceiro', position: hex(-1, 0) }),
+      makeUnit({ id: 'atras', playerId: 'p2', unitClass: 'Lanceiro', position: hex(0, 0) }),
+    ]);
+    expect(() => attack(state, 'alq', 'atras')).toThrow(/Trajectory/i);
   });
 
   it('mantém o tiro válido com o caminho livre', () => {
@@ -564,5 +588,43 @@ describe('relógio de xadrez', () => {
     const state = createInitialState();
     state.players.p2.timeRemainingMs = 4242;
     expect(redactStateFor(state, 'p1').players.p2.timeRemainingMs).toBe(4242);
+  });
+});
+
+describe('recusa de invocação', () => {
+  /** Rei do p1 na borda, com as vizinhas conhecidas. */
+  const comRei = () => {
+    const state = makeState([
+      makeUnit({ id: 'k1', playerId: 'p1', unitClass: 'Rei', position: hex(-2, 3) }),
+      makeUnit({ id: 'k2', playerId: 'p2', unitClass: 'Rei', position: hex(2, -3) }),
+    ]);
+    state.currentTurnPlayerId = 'p1';
+    state.players.p1 = { ...state.players.p1, mana: 99, maxMana: 99, hand: ['hero_landsknecht'] };
+    return state;
+  };
+
+  it('explica em português por que recusou, para a mensagem servir ao jogador', () => {
+    const state = { ...comRei(), language: 'pt' as const };
+
+    // Longe do rei.
+    expect(() => playCard(state, 'p1', 'hero_landsknecht', hex(0, 0)))
+      .toThrow(/vizinha ao seu Rei/);
+
+    // Casa vizinha, mas ocupada.
+    const ocupada = cloneGameState(state);
+    ocupada.boardUnits.bloqueio = makeUnit({ id: 'bloqueio', playerId: 'p1', position: hex(-1, 3) });
+    expect(() => playCard(ocupada, 'p1', 'hero_landsknecht', hex(-1, 3)))
+      .toThrow(/já está ocupada/);
+  });
+
+  it('o rei na borda ainda aceita as vizinhas que existem', () => {
+    const state = comRei();
+    const validas = getValidSpawnCoordinates(state, 'p1', 'hero_landsknecht');
+    // (-2,3) é borda: tem 4 vizinhas no tabuleiro, não 6.
+    expect(validas).toHaveLength(4);
+    // e o motor aceita todas elas
+    for (const alvo of validas) {
+      expect(() => playCard(state, 'p1', 'hero_landsknecht', alvo)).not.toThrow();
+    }
   });
 });

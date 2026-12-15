@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameStore } from './gameStore';
-import { createInitialState, MATCH_TIME_MS } from 'shared';
+import { createInitialState, MATCH_TIME_MS, getHexDistance } from 'shared';
 
 beforeEach(() => {
   useGameStore.setState({
@@ -155,5 +155,33 @@ describe('triggerEndTurn', () => {
     expect(state.isResolving).toBe(false);
     expect(state.clockSince).toBeNull(); // o próximo tick reancora para o novo jogador
     expect(state.currentTurnPlayerId).toBe('p2');
+  });
+});
+
+describe('recusa de invocação na interface', () => {
+  it('diz o motivo no log e mantém a carta escolhida para outra tentativa', () => {
+    const base = createInitialState();
+    const rei = Object.values(base.boardUnits).find(u => u.playerId === 'p1' && u.unitClass === 'Rei')!;
+    useGameStore.setState({
+      ...base,
+      language: 'pt',
+      currentTurnPlayerId: 'p1',
+      isPvP: false, myRole: null, sandboxMode: false,
+      players: { ...base.players, p1: { ...base.players.p1, mana: 99, maxMana: 99, hand: ['hero_landsknecht'] } },
+      logs: [],
+      selectedCard: 'hero_landsknecht',
+    });
+
+    // Vizinha do rei, mas ocupada por um lanceiro seu — exatamente o caso
+    // que o jogador relatou: "a casa adjacente onde quero colocar está ocupada".
+    const vizinhaOcupada = Object.values(base.boardUnits)
+      .find(u => u.id !== rei.id && getHexDistance(u.position, rei.position) === 1)!;
+    expect(vizinhaOcupada).toBeDefined();
+    useGameStore.getState().attemptPlayCard('hero_landsknecht', vizinhaOcupada.position);
+
+    const depois = useGameStore.getState();
+    expect(depois.logs.map(l => l.message).join(' ')).toMatch(/ocupada/i);
+    // A carta continua escolhida: antes ela era desselecionada em silêncio.
+    expect(depois.selectedCard).toBe('hero_landsknecht');
   });
 });
