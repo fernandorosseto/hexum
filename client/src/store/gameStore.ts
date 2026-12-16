@@ -8,6 +8,7 @@ import {
 import type { GameState, HexCoordinates, Unit } from 'shared';
 import { createCombatActions } from './combatActions';
 import { createSandboxActions } from './sandboxActions';
+import { jaViuTutorial } from './firstRun';
 import type { 
   AnimationActor, AnimationType, TransfusionAnimation, ProjectileAnimation, ThrustAnimation,
   CleaveAnimation, OverheadSlashAnimationData, ShadowSlashAnimation, ArcaneExplosionAnimation,
@@ -106,6 +107,11 @@ export interface GameStore extends GameState {
   setMatchStarted: (started: boolean) => void;
   clearLobbySession: () => void;
   selectedHex: HexCoordinates | null;
+  /**
+   * Casa sob o cursor de TECLADO. Estado de vista, como `dyingUnits`: o motor
+   * não sabe que existe, e ele não entra no `partialize` do `persist`.
+   */
+  cursorHex: HexCoordinates | null;
   selectedCard: string | null;
   targetHex: HexCoordinates | null;
   selectedAbility: string | null;
@@ -117,9 +123,17 @@ export interface GameStore extends GameState {
   isAiThinking: boolean;
   isInspectMode: boolean;
   toggleInspectMode: () => void;
+  /** Painel com a lista de atalhos. Vista pura, fora do `persist`. */
+  showShortcutHelp: boolean;
+  toggleShortcutHelp: () => void;
+  /** Painel "Como Jogar". Vista pura, fora do `persist` (ver `firstRun.ts`). */
+  showHowToPlay: boolean;
+  openHowToPlay: () => void;
+  closeHowToPlay: () => void;
   isHandExpanded: boolean;
   toggleHandExpanded: () => void;
   setSelectedHex: (hex: HexCoordinates | null) => void;
+  setCursorHex: (hex: HexCoordinates | null) => void;
   setSelectedCard: (cardId: string | null) => void;
   setTargetHex: (hex: HexCoordinates | null) => void;
   setSelectedAbility: (ability: string | null) => void;
@@ -364,7 +378,10 @@ export const useGameStore = create<GameStore>()(
       isResolving: false,
       dyingUnits: {},
       isAutoPlay: false,
-      difficulty: 'dificil',
+      // `normal` (profundidade 3) e o padrao: `dificil` so se o jogador escolher.
+      // Enquanto nao havia seletor na UI, todo mundo pegava profundidade 4 na
+      // primeira partida e era varrido do tabuleiro ate o turno 5.
+      difficulty: 'normal',
       setDifficulty: (d: Difficulty) => set({ difficulty: d }),
       toggleAutoPlay: () => {
         const newVal = !get().isAutoPlay;
@@ -380,6 +397,14 @@ export const useGameStore = create<GameStore>()(
 
       isInspectMode: false,
       toggleInspectMode: () => set(state => ({ isInspectMode: !state.isInspectMode })),
+      showShortcutHelp: false,
+      toggleShortcutHelp: () => set(state => ({ showShortcutHelp: !state.showShortcutHelp })),
+      // Abre sozinho na PRIMEIRA visita: quem chega não tem de onde saber o
+      // que um Lanceiro faz — não há manual nem tooltip de regra. Lido no
+      // estado inicial, e não num efeito, para não disparar render em cascata.
+      showHowToPlay: !jaViuTutorial(),
+      openHowToPlay: () => set({ showHowToPlay: true }),
+      closeHowToPlay: () => set({ showHowToPlay: false }),
 
       isHandExpanded: false,
       toggleHandExpanded: () => set(state => ({ isHandExpanded: !state.isHandExpanded })),
@@ -393,6 +418,8 @@ export const useGameStore = create<GameStore>()(
       setSandboxMode: (enabled) => set({ sandboxMode: enabled }),
 
       setSelectedHex: (hex) => set({ selectedHex: hex, targetHex: null, selectedAbility: null }),
+      cursorHex: null,
+      setCursorHex: (hex) => set({ cursorHex: hex }),
       setSelectedCard: (cardId) => set({ selectedCard: cardId, selectedHex: null, targetHex: null, selectedAbility: null }),
       setTargetHex: (hex) => set({ targetHex: hex }),
       setSelectedAbility: (ability) => set({ selectedAbility: ability }),

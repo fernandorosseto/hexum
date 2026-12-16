@@ -199,6 +199,7 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 - **Regras e cartas:** [`GDD_Mecanicas.md`](./GDD_Mecanicas.md).
 - **Arquitetura:** [`TDD_Arquitetura.md`](./TDD_Arquitetura.md).
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
+- **Progressão single-player:** [`Progressao_SinglePlayer.md`](./Progressao_SinglePlayer.md).
 
 ---
 

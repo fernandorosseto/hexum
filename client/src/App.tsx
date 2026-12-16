@@ -3,6 +3,8 @@ import { BattleHUD } from './ui/BattleHUD';
 import { HandUI } from './ui/HandUI';
 import { BattleLog } from './ui/BattleLog';
 import { CardDetailsUI } from './ui/CardDetailsUI';
+import { ShortcutHelp } from './ui/ShortcutHelp';
+import { HowToPlay } from './ui/HowToPlay';
 import { SandboxUI } from './ui/SandboxUI';
 import { MainMenu } from './ui/MainMenu';
 import { GameOverUI } from './ui/GameOverUI';
@@ -10,6 +12,7 @@ import { LobbyPage } from './ui/LobbyPage';
 import { useBot } from './hooks/useBot';
 import { useMultiplayer } from './hooks/useMultiplayer';
 import { useGameStore } from './store/gameStore';
+import { translations } from './ui/translations';
 import { useAuth } from './hooks/useAuth';
 import { LoginPage } from './ui/LoginPage';
 import { useEffect } from 'react';
@@ -41,6 +44,7 @@ function App() {
   const isMatchStarted = useGameStore(s => s.isMatchStarted);
   const language = useGameStore(s => s.language);
 
+
   // Relógio de xadrez. O tick é só uma amostragem: quem conta o tempo é o
   // delta de Date.now() dentro de `tickClock`, então um intervalo atrasado
   // (aba em segundo plano, busca da IA bloqueando a thread) não perde tempo.
@@ -61,7 +65,7 @@ function App() {
           <div className="absolute inset-0 border-4 border-amber-500/20 rounded-full" />
           <div className="absolute inset-0 border-4 border-t-amber-500 rounded-full animate-spin" />
         </div>
-        <p className="text-amber-500/80 font-black text-xs uppercase tracking-widest animate-pulse">Carregando...</p>
+        <p className="text-amber-500/80 font-black text-xs uppercase tracking-widest animate-pulse">{translations[language].loading}</p>
       </div>
     );
   }
@@ -72,9 +76,12 @@ function App() {
 
   const isMyTurn = isPvP ? (currentTurnPlayerId === myRole) : (currentTurnPlayerId === 'p1');
 
-  // Se estiver no MENU, renderiza apenas o MainMenu
+  // Se estiver no MENU, renderiza apenas o MainMenu — mais o "Como Jogar",
+  // que é JUSTAMENTE a tela em que ele precisa aparecer na primeira visita.
+  // Ele morava abaixo, junto do tabuleiro, e este `return` cedo o levava
+  // embora: o painel só existia depois de a partida começar.
   if (currentView === 'MENU') {
-    return <MainMenu />;
+    return <><MainMenu /><HowToPlay /></>;
   }
 
   // Se estiver no modo PVP mas a partida ainda não começou, mostra o Lobby
@@ -96,6 +103,8 @@ function App() {
 
       {/* CAMADA 0: Tabuleiro fullscreen (ocupa TODA a tela) */}
       <HexMap />
+      <ShortcutHelp />
+      <HowToPlay />
 
       {/* CAMADA 1: HUD Compacto (topo, sobreposto) */}
       <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none">
@@ -143,7 +152,7 @@ function App() {
             <button 
               onClick={triggerEndTurn}
               className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 border-2 border-blue-400/60 text-white shadow-[0_4px_20px_rgba(59,130,246,0.5)] active:scale-90 transition-all flex items-center justify-center"
-              title="Passar Turno"
+              title={translations[language].passTurnTitle}
             >
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
@@ -154,7 +163,7 @@ function App() {
           <button 
             onClick={toggleHand}
             className={`w-11 h-11 rounded-full border-2 shadow-[0_4px_15px_rgba(0,0,0,0.8)] transition-all flex items-center justify-center ${isHandVisible ? 'bg-blue-600 border-blue-400 text-white' : 'bg-slate-900/90 border-slate-700 text-slate-400'}`}
-            title="Mostrar/Ocultar Cartas"
+            title={translations[language].toggleCards}
           >
             <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
@@ -164,7 +173,7 @@ function App() {
           <button 
             onClick={toggleCardDetails}
             className={`w-11 h-11 rounded-full border-2 shadow-[0_4px_15px_rgba(0,0,0,0.8)] transition-all flex items-center justify-center ${isCardDetailsVisible ? 'bg-purple-600 border-purple-400 text-white' : 'bg-slate-900/90 border-slate-700 text-slate-400'}`}
-            title="Mostrar/Ocultar Inspeção"
+            title={translations[language].toggleInspect}
           >
             <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -172,6 +181,25 @@ function App() {
           </button>
         </div>
       )}
+
+      {/* Atalhos: sem um botão, só quem já sabe que existem os descobre. */}
+      <motion.button
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 0.5 }}
+        whileHover={{ opacity: 1, scale: 1.05 }}
+        onClick={() => useGameStore.getState().toggleShortcutHelp()}
+        title={translations[language].shortcuts}
+        aria-label={translations[language].shortcuts}
+        // Canto inferior ESQUERDO, empilhado acima do botão de feedback: à
+        // direita ele caía em cima da última carta da mão, que ocupa toda a
+        // faixa de baixo a partir do meio da tela.
+        className="fixed bottom-16 left-4 z-50 p-2 bg-black/50 backdrop-blur-md border border-white/10 rounded-lg shadow-xl pointer-events-auto items-center gap-2 group transition-all hidden md:flex"
+      >
+        <span className="text-lg">⌨️</span>
+        <span className="text-[10px] text-white/70 group-hover:text-white font-bold tracking-widest uppercase">
+          {translations[language].shortcuts}
+        </span>
+      </motion.button>
 
       {/* Botão de Feedback Flutuante (Beta - Desktop only) */}
       <motion.button

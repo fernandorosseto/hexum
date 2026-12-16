@@ -1,4 +1,4 @@
-import type { GameState, Unit, Card, UnitCard } from './types';
+import type { GameState, Unit, Card, UnitCard, PlayerState } from './types';
 import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS } from './hexMath';
 import type { HexCoordinates } from './hexMath';
 import { ARTIFACTS, SPELLS, getUnitCard, tryGetUnitCard } from './cardLibrary';
@@ -7,7 +7,9 @@ import { SPELL_REGISTRY, RAIO_MAX_DIST_FROM_KING } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { rng } from './rng';
+import { RuleError } from './ruleErrors';
 import { nextUnitId } from './unitIds';
+import { type DeckRecipe, DEFAULT_RECIPE, buildDeck, expectedCardCost } from './deckRecipe';
 
 // ══════════════════════════════════════════════
 //  Utilitários
@@ -150,7 +152,7 @@ function getAllHexes(range: number): HexCoordinates[] {
 //  Estado Inicial
 // ══════════════════════════════════════════════
 
-export function createInitialState(): GameState {
+export function createInitialState(recipes?: { p1?: DeckRecipe; p2?: DeckRecipe }): GameState {
   const p1Id = 'p1';
   const p2Id = 'p2';
 
@@ -160,8 +162,8 @@ export function createInitialState(): GameState {
     currentPhase: 'MAIN_PHASE',
     currentTurnPlayerId: p1Id,
     players: {
-      [p1Id]: createInitialPlayer(p1Id),
-      [p2Id]: createInitialPlayer(p2Id)
+      [p1Id]: createInitialPlayer(p1Id, recipes?.p1 ?? DEFAULT_RECIPE),
+      [p2Id]: createInitialPlayer(p2Id, recipes?.p2 ?? DEFAULT_RECIPE)
     },
     boardUnits: {}
   };
@@ -185,19 +187,15 @@ export function createInitialState(): GameState {
   return state;
 }
 
-/** Os heróis que todo baralho carrega. A receita é pública; a ORDEM não é. */
-export const DECK_HEROES = [
-  'hero_elcid', 'hero_elcid', 'hero_landsknecht', 'hero_landsknecht', // 4 Lanceiros
-  'hero_joana', 'hero_marshall', // 2 Cavaleiros
-  'hero_robin', 'hero_nasu', 'hero_robin', // 3 Arqueiros
-  'hero_richelieu', // 1 Clerigo
-  'hero_bacon', // 1 Alquimista
-  'hero_hassan' // 1 Assassino
-];
-
-/** Quantos artefatos e feitiços cada baralho sorteia além dos heróis. */
-export const DECK_ARTIFACTS = 4;
-export const DECK_SPELLS = 4;
+/**
+ * O baralho padrão, desdobrado para quem só quer a lista.
+ *
+ * A receita mora em `deckRecipe.ts` e é parâmetro de `createInitialState`:
+ * campanha e construção de deck entram por ali, sem tocar no motor.
+ */
+export const DECK_HEROES = DEFAULT_RECIPE.heroes;
+export const DECK_ARTIFACTS = DEFAULT_RECIPE.artifactCount;
+export const DECK_SPELLS = DEFAULT_RECIPE.spellCount;
 
 /**
  * Custo de mana ESPERADO de uma carta que ainda não se viu.
@@ -207,26 +205,24 @@ export const DECK_SPELLS = 4;
  * cartas ele tem e de que baralho elas saíram — nunca quais. Serve para avaliar
  * uma mão oculta sem precisar espiá-la.
  */
-export const EXPECTED_CARD_COST = (() => {
-  const media = (custos: number[]) => custos.reduce((a, b) => a + b, 0) / custos.length;
-  const heroi = media(DECK_HEROES.map(h => getUnitCard(h).manaCost));
-  const artefato = media(ARTIFACTS.map(a => a.manaCost));
-  const feitico = media(SPELLS.map(sp => sp.manaCost));
-  const total = DECK_HEROES.length + DECK_ARTIFACTS + DECK_SPELLS;
-  return (heroi * DECK_HEROES.length + artefato * DECK_ARTIFACTS + feitico * DECK_SPELLS) / total;
-})();
+export const EXPECTED_CARD_COST = expectedCardCost(DEFAULT_RECIPE);
 
-function createInitialPlayer(id: string) {
-  const deck: string[] = [];
-  DECK_HEROES.forEach(h => deck.push(h));
+/**
+ * Custo esperado de carta oculta NA MÃO DESTE JOGADOR.
+ *
+ * A eval precisa da média do baralho de quem segura a carta, não da média do
+ * baralho de quem está avaliando: com decks diferentes, as duas divergem e usar
+ * a própria média para julgar a mão alheia é erro, não aproximação.
+ */
+export function expectedCardCostFor(player: PlayerState | undefined): number {
+  return expectedCardCost(player?.deckRecipe ?? DEFAULT_RECIPE);
+}
 
-  shuffle(ARTIFACTS).slice(0, DECK_ARTIFACTS).forEach(a => deck.push(a.id));
-  shuffle(SPELLS).slice(0, DECK_SPELLS).forEach(s => deck.push(s.id));
-
+function createInitialPlayer(id: string, recipe: DeckRecipe) {
   return {
     id, mana: 0, maxMana: 0, canOfferCard: true,
-    hand: [] as string[], deck: shuffle(deck), graveyard: [] as string[],
-    timeRemainingMs: MATCH_TIME_MS
+    hand: [] as string[], deck: buildDeck(recipe), graveyard: [] as string[],
+    timeRemainingMs: MATCH_TIME_MS, deckRecipe: recipe
   };
 }
 
@@ -386,14 +382,14 @@ export function endTurn(state: GameState): GameState {
 export function discardCard(state: GameState, playerId: string, cardId: string): GameState {
   const newState = cloneGameState(state);
 
-  if (newState.currentPhase !== 'END_PHASE') throw new Error("Nothing to discard right now.");
+  if (newState.currentPhase !== 'END_PHASE') throw new RuleError('nothing_to_discard');
   if (playerId !== newState.currentTurnPlayerId) {
-    throw new Error(newState.language === 'pt' ? "Não é o seu turno." : "Not your turn.");
+    throw new RuleError('not_your_turn');
   }
 
   const player = newState.players[playerId];
   const index = player.hand.indexOf(cardId);
-  if (index === -1) throw new Error("Card not in hand.");
+  if (index === -1) throw new RuleError('card_not_in_hand');
 
   player.hand.splice(index, 1);
   player.graveyard.push(cardId);
@@ -534,24 +530,24 @@ export function moveTo(state: GameState, unitId: string, targetPosition: HexCoor
   const newState = cloneGameState(state);
   const unit = newState.boardUnits[unitId];
 
-  if (!unit || unit.playerId !== newState.currentTurnPlayerId) throw new Error("Invalid unit or not your turn.");
-  if (unit.summoningSickness) throw new Error(newState.language === 'en' ? "Unit has summoning sickness." : "Unidade está com enjoo de invocação.");
-  if (!unit.canMove) throw new Error("This unit already moved this turn.");
-  if (!isInsideBoard(targetPosition)) throw new Error("Destination out of board bounds!");
+  if (!unit || unit.playerId !== newState.currentTurnPlayerId) throw new RuleError('invalid_unit_or_turn');
+  if (unit.summoningSickness) throw new RuleError('summoning_sickness');
+  if (!unit.canMove) throw new RuleError('already_moved');
+  if (!isInsideBoard(targetPosition)) throw new RuleError('out_of_board');
 
   if (useSpecial) {
-    if (unit.abilityCooldown > 0) throw new Error("Ability on cooldown.");
-    if (unit.buffs.some(b => b.type === 'rooted')) throw new Error("Rooted unit: Cannot use impact abilities.");
+    if (unit.abilityCooldown > 0) throw new RuleError('ability_on_cooldown');
+    if (unit.buffs.some(b => b.type === 'rooted')) throw new RuleError('rooted_no_impact');
     
     const cost = unit.unitClass === 'Cavaleiro' ? 3 : (unit.unitClass === 'Assassino' ? 3 : 0);
     const player = newState.players[unit.playerId];
-    if (player.mana < cost) throw new Error("Not enough mana for special ability.");
+    if (player.mana < cost) throw new RuleError('not_enough_mana_ability');
     player.mana -= cost;
     unit.abilityCooldown = 2; // Inicia cooldown (pulará o próximo turno do dono)
   }
 
-  if (unit.buffs.some(b => b.type === 'stun')) throw new Error("Unit is stunned!");
-  if (unit.buffs.some(b => b.type === 'rooted')) throw new Error("Unit is rooted!");
+  if (unit.buffs.some(b => b.type === 'stun')) throw new RuleError('stunned');
+  if (unit.buffs.some(b => b.type === 'rooted')) throw new RuleError('rooted');
 
   const dist = getHexDistance(unit.position, targetPosition);
   
@@ -571,7 +567,7 @@ export function moveTo(state: GameState, unitId: string, targetPosition: HexCoor
   const collision = Object.values(newState.boardUnits).some(u =>
     u.position.q === targetPosition.q && u.position.r === targetPosition.r && u.position.s === targetPosition.s
   );
-  if (collision) throw new Error(newState.language === 'en' ? "Hexagon occupied!" : "Hexágono ocupado!");
+  if (collision) throw new RuleError('hex_occupied');
 
   unit.position = targetPosition;
   unit.canMove = false;
@@ -648,9 +644,7 @@ function assertTauntRespected(state: GameState, attacker: Unit, target: Unit): v
   const taunting = getTauntingEnemies(state, attacker);
   if (taunting.length === 0) return;
   if (taunting.some(u => u.id === target.id)) return;
-  throw new Error(state.language === 'pt'
-    ? 'Provocar: você deve atacar a unidade que está provocando.'
-    : 'Taunt: you must attack the taunting unit.');
+  throw new RuleError('taunt_must_attack');
 }
 
 export function attack(state: GameState, attackerId: string, targetId: string, useSpecial: boolean = false): GameState {
@@ -658,28 +652,28 @@ export function attack(state: GameState, attackerId: string, targetId: string, u
   const attacker = newState.boardUnits[attackerId];
   const target = newState.boardUnits[targetId];
 
-  if (!attacker || !target) throw new Error("Invalid attack action.");
-  if (attacker.playerId !== newState.currentTurnPlayerId) throw new Error("Not your turn.");
-  if (attacker.summoningSickness) throw new Error(newState.language === 'en' ? "Unit has summoning sickness." : "Unidade está com enjoo de invocação.");
-  if (!attacker.canAttack) throw new Error("This unit already attacked.");
+  if (!attacker || !target) throw new RuleError('invalid_attack');
+  if (attacker.playerId !== newState.currentTurnPlayerId) throw new RuleError('not_your_turn');
+  if (attacker.summoningSickness) throw new RuleError('summoning_sickness');
+  if (!attacker.canAttack) throw new RuleError('already_attacked');
 
   if (useSpecial) {
-    if (attacker.abilityCooldown > 0) throw new Error("Ability on cooldown.");
-    if (attacker.buffs.some(b => b.type === 'rooted')) throw new Error("Rooted unit: Cannot use impact abilities.");
+    if (attacker.abilityCooldown > 0) throw new RuleError('ability_on_cooldown');
+    if (attacker.buffs.some(b => b.type === 'rooted')) throw new RuleError('rooted_no_impact');
 
     const cost = attacker.unitClass === 'Cavaleiro' ? 3 : (attacker.unitClass === 'Assassino' ? 3 : 0);
     const player = newState.players[attacker.playerId];
-    if (player.mana < cost) throw new Error("Not enough mana for special ability.");
+    if (player.mana < cost) throw new RuleError('not_enough_mana_ability');
     player.mana -= cost;
     attacker.abilityCooldown = 2;
   }
 
-  if (attacker.buffs.some(b => b.type === 'stun')) throw new Error("Unit is stunned!");
+  if (attacker.buffs.some(b => b.type === 'stun')) throw new RuleError('stunned');
 
   const dist = getHexDistance(attacker.position, target.position);
 
   if (target.buffs.some(b => b.type === 'immune_ranged') && dist > 1) {
-    throw new Error(newState.language === 'en' ? "Target immune to ranged attacks (Fog)." : "Alvo imune a ataques à distância (Névoa).");
+    throw new RuleError('immune_ranged_fog');
   }
 
   // Bônus de Alcance (Artefatos)
@@ -735,12 +729,12 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
   const newState = cloneGameState(state);
   const player = newState.players[playerId];
 
-  if (!player) throw new Error("Unknown player.");
+  if (!player) throw new RuleError('unknown_player');
   // Sandbox permite montar o tabuleiro dos dois lados; a partida real, não.
   if (!newState.sandboxMode && playerId !== newState.currentTurnPlayerId) {
-    throw new Error(newState.language === 'pt' ? "Não é o seu turno." : "Not your turn.");
+    throw new RuleError('not_your_turn');
   }
-  if (!player.hand.includes(cardId)) throw new Error("Card not in hand.");
+  if (!player.hand.includes(cardId)) throw new RuleError('card_not_in_hand');
 
   let card: Card | UnitCard | undefined;
   if (cardId.startsWith('unit_') || cardId.startsWith('hero_')) {
@@ -748,8 +742,8 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
   } else {
     card = ARTIFACTS.find(a => a.id === cardId) || SPELLS.find(s => s.id === cardId);
   }
-  if (!card) throw new Error("Invalid card.");
-  if (player.mana < card.manaCost) throw new Error(newState.language === 'pt' ? "Mana insuficiente." : "Not enough mana.");
+  if (!card) throw new RuleError('invalid_card');
+  if (player.mana < card.manaCost) throw new RuleError('not_enough_mana');
 
   // ── Unidade ──
   if (card.type === 'Unit') {
@@ -759,23 +753,17 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
     const isAdjacentToKing = distToKing === 1;
 
     if (!isInsideBoard(targetHex)) {
-      throw new Error(newState.language === 'pt'
-        ? "Fora do tabuleiro."
-        : "Cannot summon outside the board!");
+      throw new RuleError('summon_outside_board');
     }
     if (!newState.sandboxMode && !isAdjacentToKing) {
-      throw new Error(newState.language === 'pt'
-        ? "Invocação só em casa vizinha ao seu Rei."
-        : "Units must be summoned on a hex adjacent to your King.");
+      throw new RuleError('summon_near_king');
     }
 
     const collision = Object.values(newState.boardUnits).find(u =>
       u.position.q === targetHex.q && u.position.r === targetHex.r && u.position.s === targetHex.s
     );
     if (collision) {
-      throw new Error(newState.language === 'pt'
-        ? "Essa casa já está ocupada."
-        : "Hexagon already occupied.");
+      throw new RuleError('summon_hex_occupied');
     }
 
     const newUnitId = nextUnitId(newState, unitCard.unitClass.toLowerCase());
@@ -793,11 +781,11 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
     const isValidTarget = validCoords.some(c => c.q === targetHex.q && c.r === targetHex.r);
     
     if (!isValidTarget) {
-      throw new Error("Invalid target for this spell.");
+      throw new RuleError('spell_invalid_target');
     }
 
     const handler = SPELL_REGISTRY[card.id];
-    if (!handler) throw new Error(`Unknown spell: ${card.id}`);
+    if (!handler) throw new RuleError('spell_unknown', { id: card.id });
     handler.execute(newState, playerId, targetHex);
 
     // Cleanup de mortes após feitiço. Usa handleUnitDeath para que o vencedor seja
@@ -810,17 +798,13 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
     const targetUnit = Object.values(newState.boardUnits).find(u =>
       u.position.q === targetHex.q && u.position.r === targetHex.r && u.position.s === targetHex.s
     );
-    if (!targetUnit) throw new Error("Select a unit to equip.");
-    if (!newState.sandboxMode && targetUnit.playerId !== playerId) throw new Error("Must equip on an allied unit.");
+    if (!targetUnit) throw new RuleError('artifact_select_unit');
+    if (!newState.sandboxMode && targetUnit.playerId !== playerId) throw new RuleError('artifact_ally_only');
     if ((targetUnit.equippedArtifacts || []).includes(card.id)) {
-      throw new Error(newState.language === 'pt'
-        ? "Esta unidade já está equipada com este artefato."
-        : "This unit already carries this artifact.");
+      throw new RuleError('artifact_duplicate');
     }
     if ((targetUnit.equippedArtifacts || []).length >= MAX_ARTIFACTS_PER_UNIT) {
-      throw new Error(newState.language === 'pt'
-        ? `Limite de ${MAX_ARTIFACTS_PER_UNIT} artefatos por unidade atingido.`
-        : `Limit of ${MAX_ARTIFACTS_PER_UNIT} artifacts per unit reached.`);
+      throw new RuleError('artifact_limit', { n: MAX_ARTIFACTS_PER_UNIT });
     }
 
     if (!targetUnit.equippedArtifacts) targetUnit.equippedArtifacts = [];
@@ -847,26 +831,26 @@ export function heal(state: GameState, healerId: string, targetId: string): Game
   const healer = newState.boardUnits[healerId];
   const target = newState.boardUnits[targetId];
 
-  if (!healer || !target) throw new Error("Invalid units.");
-  if (healer.unitClass !== 'Clerigo') throw new Error("Only Clerics can heal.");
-  if (healer.id === target.id) throw new Error("The Cleric cannot heal itself.");
+  if (!healer || !target) throw new RuleError('invalid_units');
+  if (healer.unitClass !== 'Clerigo') throw new RuleError('only_cleric_heals');
+  if (healer.id === target.id) throw new RuleError('cleric_self_heal');
   if (!newState.sandboxMode) {
     if (healer.playerId !== newState.currentTurnPlayerId) {
-      throw new Error(newState.language === 'pt' ? "Não é o seu turno." : "Not your turn.");
+      throw new RuleError('not_your_turn');
     }
     if (healer.summoningSickness) {
-      throw new Error(newState.language === 'pt' ? "Unidade está com enjoo de invocação." : "Unit has summoning sickness.");
+      throw new RuleError('summoning_sickness');
     }
   }
-  if (target.playerId !== healer.playerId) throw new Error("You can only heal allied units.");
-  if (!healer.canAttack) throw new Error("This unit already acted this turn.");
-  if (healer.buffs.some(b => b.type === 'stun')) throw new Error("Unit is stunned!");
+  if (target.playerId !== healer.playerId) throw new RuleError('heal_allies_only');
+  if (!healer.canAttack) throw new RuleError('already_acted');
+  if (healer.buffs.some(b => b.type === 'stun')) throw new RuleError('stunned');
 
   let healAmount = 2;
   if ((healer.equippedArtifacts || []).includes('art_tomo')) healAmount += 1;
 
   const rangeBonus = (healer.equippedArtifacts || []).includes('art_anel') ? 1 : 0;
-  if (getHexDistance(healer.position, target.position) > 1 + rangeBonus) throw new Error("Target out of range to heal.");
+  if (getHexDistance(healer.position, target.position) > 1 + rangeBonus) throw new RuleError('heal_out_of_range');
 
   target.hp = Math.min(target.maxHp, target.hp + healAmount);
   if (checkEffectTrigger(healer)) target.buffs.push({ type: 'shield', duration: 1 });
@@ -880,18 +864,18 @@ export function convert(state: GameState, healerId: string, targetId: string): G
   const healer = newState.boardUnits[healerId];
   const target = newState.boardUnits[targetId];
 
-  if (!healer || !target) throw new Error("Invalid units.");
-  if (healer.unitClass !== 'Clerigo') throw new Error("Only Clerics can convert.");
-  if (healer.playerId !== newState.currentTurnPlayerId) throw new Error("Not your turn.");
-  if (healer.summoningSickness) throw new Error("Unit has summoning sickness.");
-  if (!healer.canAttack) throw new Error("This unit already acted.");
-  if (target.playerId === healer.playerId) throw new Error("Cannot convert allies.");
-  if (target.unitClass === 'Rei') throw new Error("The King cannot be converted.");
-  if ((target.equippedArtifacts || []).includes('art_corcel') && target.unitClass === 'Cavaleiro') throw new Error("Knight with Steed is immune to conversion.");
+  if (!healer || !target) throw new RuleError('invalid_units');
+  if (healer.unitClass !== 'Clerigo') throw new RuleError('only_cleric_converts');
+  if (healer.playerId !== newState.currentTurnPlayerId) throw new RuleError('not_your_turn');
+  if (healer.summoningSickness) throw new RuleError('summoning_sickness');
+  if (!healer.canAttack) throw new RuleError('already_acted');
+  if (target.playerId === healer.playerId) throw new RuleError('convert_allies');
+  if (target.unitClass === 'Rei') throw new RuleError('convert_king');
+  if ((target.equippedArtifacts || []).includes('art_corcel') && target.unitClass === 'Cavaleiro') throw new RuleError('convert_steed_immune');
 
   const rangeBonus = (healer.equippedArtifacts || []).includes('art_anel') ? 1 : 0;
   const dist = getHexDistance(healer.position, target.position);
-  if (dist > 1 + rangeBonus) throw new Error(newState.language === 'en' ? "Conversion: Target must be in range." : "Conversão: Alvo deve estar ao alcance.");
+  if (dist > 1 + rangeBonus) throw new RuleError('convert_out_of_range');
 
   const successChance = (1 + healer.roundsInField) / 100;
   if (rng() < successChance) {
@@ -910,9 +894,9 @@ export function offerCard(state: GameState, playerId: string, cardId: string): G
   const newState = cloneGameState(state);
   const player = newState.players[playerId];
 
-  if (playerId !== newState.currentTurnPlayerId) throw new Error("Not your turn.");
-  if (!player.canOfferCard) throw new Error("You already made an offering this turn.");
-  if (!player.hand.includes(cardId)) throw new Error("Card not in hand.");
+  if (playerId !== newState.currentTurnPlayerId) throw new RuleError('not_your_turn');
+  if (!player.canOfferCard) throw new RuleError('already_offered');
+  if (!player.hand.includes(cardId)) throw new RuleError('card_not_in_hand');
 
   player.hand = player.hand.filter(id => id !== cardId);
   player.maxMana = Math.min(player.maxMana + 1, 6);

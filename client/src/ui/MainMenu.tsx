@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useGameStore } from '../store/gameStore';
+import { useGameStore, type Difficulty } from '../store/gameStore';
 import { useAuth } from '../hooks/useAuth';
 import { logout } from '../firebase/auth';
 import { translations } from './translations';
@@ -29,7 +29,7 @@ const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ us
       <button
         onClick={() => setOpen(v => !v)}
         className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-black text-white text-sm shadow-[0_2px_12px_rgba(0,0,0,0.5)] hover:shadow-[0_0_0_3px_rgba(245,158,11,0.35)] transition-all duration-200 select-none"
-        aria-label="Perfil"
+        aria-label={t.profile}
       >
         {initial}
       </button>
@@ -80,6 +80,64 @@ const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ us
 };
 
 // ── MainMenu ───────────────────────────────────────────────
+/**
+ * Seletor de dificuldade.
+ *
+ * `AI_DIFFICULTY` tinha os tres niveis desde a calibragem, `setDifficulty`
+ * existia no store e entrava no `persist` — mas nenhum componente chamava, e o
+ * valor inicial era `'dificil'`. Todo jogador, no primeiro contato, pegava a IA
+ * mais forte: contra um p1 que so passa a vez ela varre o tabuleiro ate o turno
+ * 5. Nivel e escolha do jogador, nao constante de codigo.
+ */
+const DifficultyPicker: React.FC = () => {
+  const difficulty = useGameStore(s => s.difficulty);
+  const setDifficulty = useGameStore(s => s.setDifficulty);
+  const language = useGameStore(s => s.language);
+  const t = translations[language];
+
+  const niveis: { id: Difficulty; label: string; hint: string }[] = [
+    { id: 'facil', label: t.diffEasy, hint: t.diffEasyHint },
+    { id: 'normal', label: t.diffNormal, hint: t.diffNormalHint },
+    { id: 'dificil', label: t.diffHard, hint: t.diffHardHint },
+  ];
+  const atual = niveis.find(n => n.id === difficulty) ?? niveis[1];
+
+  return (
+    <div className="w-full">
+      <p className="text-white/25 text-[10px] font-black tracking-[0.3em] uppercase mb-2 px-1">
+        {t.difficulty}
+      </p>
+      <div
+        role="radiogroup"
+        aria-label={t.difficulty}
+        className="flex gap-1 p-1 bg-black/30 border border-white/8 rounded-xl"
+      >
+        {niveis.map(nivel => {
+          const ativo = nivel.id === difficulty;
+          return (
+            <button
+              key={nivel.id}
+              role="radio"
+              aria-checked={ativo}
+              onClick={() => setDifficulty(nivel.id)}
+              className={`flex-1 px-2 py-2 rounded-lg text-[11px] font-bold tracking-wide transition-all duration-200 ${
+                ativo
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 shadow-[0_0_16px_rgba(245,158,11,0.15)]'
+                  : 'text-slate-500 hover:text-slate-300 border border-transparent hover:bg-white/5'
+              }`}
+            >
+              {nivel.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-slate-600 text-[11px] mt-1.5 px-1 leading-snug min-h-[2.2em]">
+        {atual.hint}
+      </p>
+    </div>
+  );
+};
+
 export const MainMenu: React.FC = () => {
   const { setCurrentView, language, setLanguage } = useGameStore();
   const { user } = useAuth();
@@ -168,6 +226,9 @@ export const MainMenu: React.FC = () => {
             </div>
           </button>
 
+          {/* Difficulty */}
+          <DifficultyPicker />
+
           {/* Divider */}
           <div className="flex items-center gap-3">
             <div className="flex-1 h-px bg-white/6" />
@@ -196,6 +257,19 @@ export const MainMenu: React.FC = () => {
             <div className="text-left">
               <p className="text-emerald-300 group-hover:text-emerald-200 font-bold text-sm transition-colors">{t.playVsFriend}</p>
               <p className="text-emerald-800 text-[11px] group-hover:text-emerald-600 transition-colors">{t.privateRoom}</p>
+            </div>
+          </button>
+
+          {/* Como Jogar — permanente, para quem volta depois de um mês. A
+              primeira visita abre o painel sozinho (ver App.tsx). */}
+          <button
+            onClick={() => useGameStore.getState().openHowToPlay()}
+            className="group w-full flex items-center gap-4 px-5 py-3.5 bg-slate-900/30 hover:bg-slate-800/50 border border-white/8 hover:border-white/20 rounded-2xl transition-all duration-250 active:scale-[0.98]"
+          >
+            <span className="text-xl opacity-60 group-hover:opacity-100 transition-opacity">📖</span>
+            <div className="text-left">
+              <p className="text-slate-300 group-hover:text-white font-bold text-sm transition-colors">{t.howToPlay}</p>
+              <p className="text-slate-600 text-[11px] group-hover:text-slate-500 transition-colors">{t.howToPlaySub}</p>
             </div>
           </button>
 

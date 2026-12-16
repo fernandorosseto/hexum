@@ -4,8 +4,16 @@ import {
   offerCard, endTurn, moveTo, getFearStatus, getCardManaCost, getValidSpawnCoordinates,
   discardCard, getPendingDiscards, HAND_LIMIT, MAX_ARTIFACTS_PER_UNIT,
   redactStateFor, HIDDEN_CARD, consumeTime, MATCH_TIME_MS,
+  expectedCardCostFor, EXPECTED_CARD_COST
 } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
+import { RuleError, translateRuleError } from './ruleErrors';
+
+/** Devolve o erro que `fn` lançou, para inspecionar código e tradução. */
+function capturaRecusa(fn: () => unknown): unknown {
+  try { fn(); } catch (err) { return err; }
+  throw new Error('a chamada deveria ter sido recusada');
+}
 import { setRng, resetRng } from './rng';
 
 afterEach(() => { vi.restoreAllMocks(); resetRng(); });
@@ -401,11 +409,24 @@ describe('redactStateFor (visão pública)', () => {
 
   it('nenhum id real do adversário sobrevive na serialização', () => {
     const state = createInitialState();
-    const serialized = JSON.stringify(redactStateFor(state, 'p1').players.p2);
+    // A RECEITA fica de fora da busca de propósito: ela é pública (era
+    // `DECK_HEROES`, constante exportada que o cliente sempre pôde ler) e a
+    // eval precisa dela para avaliar carta oculta. O que a redação esconde não
+    // é a composição do baralho — é QUAL carta está ONDE.
+    const { deckRecipe: _receita, ...visto } = redactStateFor(state, 'p1').players.p2;
+    const serialized = JSON.stringify(visto);
 
     for (const cardId of [...state.players.p2.hand, ...state.players.p2.deck]) {
       expect(serialized).not.toContain(cardId);
     }
+  });
+
+  it('preserva a receita do adversário: é dela que sai o valor da carta oculta', () => {
+    const state = createInitialState();
+    const view = redactStateFor(state, 'p1');
+
+    expect(view.players.p2.deckRecipe).toBe(state.players.p2.deckRecipe);
+    expect(expectedCardCostFor(view.players.p2)).toBe(EXPECTED_CARD_COST);
   });
 
   it('mantém tabuleiro, mana e cemitério visíveis para os dois', () => {
@@ -619,18 +640,25 @@ describe('recusa de invocação', () => {
     return state;
   };
 
-  it('explica em português por que recusou, para a mensagem servir ao jogador', () => {
+  it('diz por CÓDIGO por que recusou, e o código vira frase em português', () => {
+    // O motor não fala mais o idioma da sessão: ele emite código, e quem mostra
+    // traduz. É o que deixa a mesma recusa servir no navegador, no Node e num
+    // servidor que ainda não existe (dívida 1).
     const state = { ...comRei(), language: 'pt' as const };
 
     // Longe do rei.
-    expect(() => playCard(state, 'p1', 'hero_landsknecht', hex(0, 0)))
-      .toThrow(/vizinha ao seu Rei/);
+    const longe = capturaRecusa(() => playCard(state, 'p1', 'hero_landsknecht', hex(0, 0)));
+    expect(longe).toBeInstanceOf(RuleError);
+    expect((longe as RuleError).code).toBe('summon_near_king');
+    expect(translateRuleError(longe, 'pt')).toMatch(/vizinha ao seu Rei/);
+    expect(translateRuleError(longe, 'en')).toMatch(/adjacent to your King/);
 
     // Casa vizinha, mas ocupada.
     const ocupada = cloneGameState(state);
     ocupada.boardUnits.bloqueio = makeUnit({ id: 'bloqueio', playerId: 'p1', position: hex(-1, 3) });
-    expect(() => playCard(ocupada, 'p1', 'hero_landsknecht', hex(-1, 3)))
-      .toThrow(/já está ocupada/);
+    const colisao = capturaRecusa(() => playCard(ocupada, 'p1', 'hero_landsknecht', hex(-1, 3)));
+    expect((colisao as RuleError).code).toBe('summon_hex_occupied');
+    expect(translateRuleError(colisao, 'pt')).toMatch(/já está ocupada/);
   });
 
   it('o rei na borda ainda aceita as vizinhas que existem', () => {

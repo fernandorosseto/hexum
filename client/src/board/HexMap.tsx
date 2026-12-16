@@ -30,6 +30,7 @@ import {
   MistImpactAnimation,
   WindTrailAnimation
 } from '../animations';
+import { useKeyboardControls } from '../hooks/useKeyboardControls';
 
 export const HexMap: React.FC = () => {
   const { springScale, handlers } = useZoomPan();
@@ -149,7 +150,15 @@ export const HexMap: React.FC = () => {
     return paths;
   }, [selectedAbility, selectedHex, validAttacks]);
 
+  // Teclado: o cursor anda e o Enter chama ESTE mesmo handler. Nenhuma regra
+  // de jogo mora no atalho — ver `useKeyboardControls`.
+  useKeyboardControls((hex) => handleHexClick(hex));
+
   const handleHexClick = (hex: HexCoordinates) => {
+    // O mouse leva o cursor junto, para que trocar de mão não teletransporte
+    // o foco do teclado de volta para onde ele estava.
+    useGameStore.getState().setCursorHex(hex);
+
     // Se o modo de inspeção estiver ativo, ignoramos a lógica de combate/movimento
     // e apenas selecionamos o hexágono para ver suas informações.
     if (isInspectMode) {

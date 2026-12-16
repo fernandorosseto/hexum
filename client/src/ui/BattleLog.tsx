@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
+import { translations } from './translations';
 import { motion } from 'framer-motion';
 
 export const BattleLog: React.FC = () => {
   const logs = useGameStore(state => state.logs);
+  const t = translations[useGameStore(state => state.language) ?? 'en'];
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll para o fundo quando novos logs chegam
@@ -57,7 +59,7 @@ export const BattleLog: React.FC = () => {
       
       {logs.length === 0 && (
         <div className="px-3 py-2 bg-slate-900/40 rounded-lg border border-slate-800/50 text-slate-500 text-[11px] italic">
-          Aguardando jogadas...
+          {t.waitingMoves}
         </div>
       )}
     </div>

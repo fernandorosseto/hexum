@@ -1,4 +1,5 @@
 import { UnitCard, Card } from './types';
+import { cardsOfType, toCard, heroUnitId, findHero, type CardDefinition } from './cardPool';
 
 export const UNIT_DESCRIPTIONS: Record<string, { en: string, pt: string }> = {
   'Rei': {
@@ -41,89 +42,25 @@ export const UNIT_STATS: Record<string, { class: string, name: { en: string, pt:
   'unit_clerigo': { class: 'Clerigo', name: { en: 'Cleric', pt: 'Clérigo' }, hp: 4, attack: 0, mana: 3 }
 };
 
-export const ARTIFACTS: Card[] = [
-  { id: 'art_carvalho', name: 'Oak Shield', type: 'Artifact', manaCost: 2 },
-  { id: 'art_lamina', name: 'Executioner Blade', type: 'Artifact', manaCost: 3 },
-  { id: 'art_arco', name: 'Elven Longbow', type: 'Artifact', manaCost: 2 },
-  { id: 'art_adagas', name: 'Poisoned Daggers', type: 'Artifact', manaCost: 2 },
-  { id: 'art_anel', name: 'Archmage Ring', type: 'Artifact', manaCost: 3 },
-  { id: 'art_corcel', name: 'War Steed', type: 'Artifact', manaCost: 2 },
-  { id: 'art_coroa', name: 'Regent Crown', type: 'Artifact', manaCost: 3 },
-  { id: 'art_tomo', name: 'Holy Tome', type: 'Artifact', manaCost: 1 },
-  { id: 'art_amuleto', name: 'Amulet of Illusion', type: 'Artifact', manaCost: 2 },
-  { id: 'art_estandarte', name: 'Banner of Courage', type: 'Artifact', manaCost: 3 },
-];
+// ══════════════════════════════════════════════
+//  Cartas: tudo derivado de CARD_POOL
+// ══════════════════════════════════════════════
+//
+// Estas seis listas eram escritas à mão, lado a lado, e nada as ligava: dava
+// para ter nome sem descrição, ou custo divergindo entre a lista e a UI. Agora
+// a fonte é uma só (`cardPool.ts`) e isto aqui é só a forma antiga dela, para
+// não quebrar quem já consumia. Carta nova entra NO CATÁLOGO, e só lá.
 
-export const ARTIFACT_NAMES: Record<string, { en: string, pt: string }> = {
-  'art_carvalho': { en: 'Oak Shield', pt: 'Escudo de Carvalho' },
-  'art_lamina': { en: 'Executioner Blade', pt: 'Lâmina do Carrasco' },
-  'art_arco': { en: 'Elven Longbow', pt: 'Arco Longo Élfico' },
-  'art_adagas': { en: 'Poisoned Daggers', pt: 'Adagas Envenenadas' },
-  'art_anel': { en: 'Archmage Ring', pt: 'Anel do Arquimago' },
-  'art_corcel': { en: 'War Steed', pt: 'Corcel de Guerra' },
-  'art_coroa': { en: 'Regent Crown', pt: 'Coroa do Regente' },
-  'art_tomo': { en: 'Holy Tome', pt: 'Tomo Sagrado' },
-  'art_amuleto': { en: 'Amulet of Illusion', pt: 'Amuleto da Ilusão' },
-  'art_estandarte': { en: 'Banner of Courage', pt: 'Estandarte da Coragem' },
-};
+const paraDicionario = (campo: 'name' | 'description', tipo: CardDefinition['type']) =>
+  Object.fromEntries(cardsOfType(tipo).map(c => [c.id, c[campo]])) as Record<string, { en: string; pt: string }>;
 
-export const ARTIFACT_DESCRIPTIONS: Record<string, { en: string, pt: string }> = {
-  'art_carvalho': {
-    en: 'Grants +1 Max HP and a permanent Shield that absorbs 3 damage on the next attack, 2 damage on the second, and 1 damage on the third.',
-    pt: 'Concede +1 de HP Máximo e um Escudo permanente que absorve 3 de dano no próximo ataque, 2 no segundo e 1 no terceiro.'
-  },
-  'art_lamina': { en: 'Increases Attack by +2.', pt: 'Aumenta o Ataque em +2.' },
-  'art_arco': { en: 'Increases attack range by +1.', pt: 'Aumenta o alcance do ataque em +1.' },
-  'art_adagas': { en: 'Attacks deal +1 true damage and apply Poison.', pt: 'Ataques causam +1 de dano real e aplicam Veneno.' },
-  'art_anel': { en: 'Increases spell/heal range and the Mage blast radius.', pt: 'Aumenta o alcance de feitiços/curas e o raio de explosão do Alquimista.' },
-  'art_corcel': { en: 'Allows moving 2 hexes. Knights gain immunity to conversion.', pt: 'Permite mover 2 hexágonos. Cavaleiros ganham imunidade a conversão.' },
-  'art_coroa': { en: 'Grants +3 Max HP and doubles the King Aura of Fear radius.', pt: 'Concede +3 de HP Máximo e dobra o raio da Aura de Medo do Rei.' },
-  'art_tomo': { en: 'Increases healing by +1 and removes negative effects at the start of the turn.', pt: 'Aumenta a cura em +1 e remove efeitos negativos no início do turno.' },
-  'art_amuleto': { en: 'The unit becomes invulnerable to damage. Attacking removes this effect.', pt: 'A unidade fica invulnerável a danos. Atacar remove este efeito.' },
-  'art_estandarte': { en: 'The unit gains Taunt, forcing nearby enemies (2 hexes) to attack it.', pt: 'A unidade ganha Provocar, forçando inimigos próximos (2 hexágonos) a atacá-la.' },
-};
+export const ARTIFACTS: Card[] = cardsOfType('Artifact').map(toCard);
+export const SPELLS: Card[] = cardsOfType('Spell').map(toCard);
 
-export const SPELLS: Card[] = [
-  { id: 'spl_aurarunica', name: 'Runic Aura', type: 'Spell', manaCost: 2 },
-  { id: 'spl_raio', name: 'Chain Lightning', type: 'Spell', manaCost: 3 },
-  { id: 'spl_transfusao', name: 'Shadow Transfusion', type: 'Spell', manaCost: 2 },
-  { id: 'spl_nevoa', name: 'Thick Fog', type: 'Spell', manaCost: 2 },
-  { id: 'spl_muralha', name: 'Ice Wall', type: 'Spell', manaCost: 2 },
-  { id: 'spl_passos', name: 'Wind Steps', type: 'Spell', manaCost: 1 },
-  { id: 'spl_meteoro', name: 'Meteor Shower', type: 'Spell', manaCost: 4 },
-  { id: 'spl_bencao', name: 'Divine Blessing', type: 'Spell', manaCost: 3 },
-  { id: 'spl_raizes', name: 'Earth Roots', type: 'Spell', manaCost: 2 },
-  { id: 'spl_furia', name: 'Battle Fury', type: 'Spell', manaCost: 1 },
-  { id: 'spl_reforcos', name: 'Call for Reinforcements', type: 'Spell', manaCost: 3 },
-];
-
-export const SPELL_NAMES: Record<string, { en: string, pt: string }> = {
-  'spl_aurarunica': { en: 'Runic Aura', pt: 'Aura Rúnica' },
-  'spl_raio': { en: 'Chain Lightning', pt: 'Cadeia de Relâmpagos' },
-  'spl_transfusao': { en: 'Shadow Transfusion', pt: 'Transfusão Sombria' },
-  'spl_nevoa': { en: 'Thick Fog', pt: 'Névoa Espessa' },
-  'spl_muralha': { en: 'Ice Wall', pt: 'Muralha de Gelo' },
-  'spl_passos': { en: 'Wind Steps', pt: 'Passos de Vento' },
-  'spl_meteoro': { en: 'Meteor Shower', pt: 'Chuva de Meteoros' },
-  'spl_bencao': { en: 'Divine Blessing', pt: 'Bênção Divina' },
-  'spl_raizes': { en: 'Earth Roots', pt: 'Raízes da Terra' },
-  'spl_furia': { en: 'Battle Fury', pt: 'Fúria de Batalha' },
-  'spl_reforcos': { en: 'Call for Reinforcements', pt: 'Chamado dos Reforços' },
-};
-
-export const SPELL_DESCRIPTIONS: Record<string, { en: string, pt: string }> = {
-  'spl_aurarunica': { en: 'Grants +2 Max HP and a shield that protects against the next incoming attack.', pt: 'Concede +2 de HP Máximo e um escudo que protege contra o próximo ataque recebido.' },
-  'spl_raio': { en: 'Deals 2 damage to a target and 1 damage to an adjacent enemy.', pt: 'Causa 2 de dano a um alvo e 1 de dano a um inimigo adjacente.' },
-  'spl_transfusao': { en: 'Drains 2 HP from a unit to heal 2 HP of your King.', pt: 'Drena 2 de HP de uma unidade para curar 2 de HP do seu Rei.' },
-  'spl_nevoa': { en: 'Makes an ally immune to ranged attacks for 1 turn.', pt: 'Torna um aliado imune a ataques à distância por 1 turno.' },
-  'spl_muralha': { en: 'Summons up to 3 ice barriers with 6 HP each in empty hexes (center + adjacent).', pt: 'Invoca até 3 barreiras de gelo com 6 de HP cada em hexágonos vazios (centro + adjacentes).' },
-  'spl_passos': { en: 'Allows a unit to act again (resets movement/attack).', pt: 'Permite que uma unidade aja novamente (reinicia movimento/ataque).' },
-  'spl_meteoro': { en: 'Deals 2 damage to the center and 1 damage to all adjacent hexes.', pt: 'Causa 2 de dano no centro e 1 de dano a todos os hexágonos adjacentes.' },
-  'spl_bencao': { en: 'Heals 3 HP and removes all negative effects from an ally.', pt: 'Cura 3 de HP e remove todos os efeitos negativos de um aliado.' },
-  'spl_raizes': { en: 'Roots an enemy unit for 1 turn (prevents movement and impact abilities).', pt: 'Enraíza uma unidade inimiga por 1 turno (impede movimento e habilidades de impacto).' },
-  'spl_furia': { en: 'The unit gains +2 Attack, but loses 1 HP when attacking.', pt: 'A unidade ganha +2 de Ataque, mas perde 1 de HP ao atacar.' },
-  'spl_reforcos': { en: 'Adds 2 Lancer cards to your deck and hand.', pt: 'Adiciona 2 cartas de Lanceiro ao seu baralho e mão.' },
-};
+export const ARTIFACT_NAMES = paraDicionario('name', 'Artifact');
+export const SPELL_NAMES = paraDicionario('name', 'Spell');
+export const ARTIFACT_DESCRIPTIONS = paraDicionario('description', 'Artifact');
+export const SPELL_DESCRIPTIONS = paraDicionario('description', 'Spell');
 
 /**
  * Versão tolerante de getUnitCard: devolve undefined em vez de lançar quando o id
@@ -163,25 +100,11 @@ export function getUnitCard(idOrClass: string, lang: 'en' | 'pt' = 'en'): UnitCa
     idOrClass = rawClassFallback[idOrClass];
   }
 
-  // Se passarem um hero_ id antigo, tenta mapear para o genérico
+  // Herói usa as regras e os stats da sua classe. O mapa morava aqui dentro,
+  // escrito à mão; hoje é dado em `cardPool.ts` (HERO_POOL), para que herói
+  // novo seja uma linha de conteúdo e não uma edição no meio desta função.
   if (idOrClass.startsWith('hero_')) {
-    const heroToGeneric: Record<string, string> = {
-      'hero_balduino': 'unit_rei',
-      'hero_leonidas': 'unit_rei',
-      'hero_joana': 'unit_cavaleiro',
-      'hero_marshall': 'unit_cavaleiro',
-      'hero_elcid': 'unit_lanceiro',
-      'hero_landsknecht': 'unit_lanceiro',
-      'hero_robin': 'unit_arqueiro',
-      'hero_nasu': 'unit_arqueiro',
-      'hero_hassan': 'unit_assassino',
-      'hero_hanzo': 'unit_assassino',
-      'hero_bacon': 'unit_alquimista',
-      'hero_simiao': 'unit_alquimista',
-      'hero_richelieu': 'unit_clerigo',
-      'hero_urbano': 'unit_clerigo'
-    };
-    idOrClass = heroToGeneric[idOrClass] || 'unit_rei';
+    idOrClass = heroUnitId(idOrClass) ?? 'unit_rei';
   }
 
   const unit = UNIT_STATS[idOrClass];
@@ -198,4 +121,15 @@ export function getUnitCard(idOrClass: string, lang: 'en' | 'pt' = 'en'): UnitCa
     baseAttack: unit.attack,
     manaCost: unit.mana
   };
+}
+
+/**
+ * Nome próprio do herói ("El Cid"), e não o da classe ("Lanceiro").
+ *
+ * Ainda não é usado pela tela — o log e as cartas mostram a classe, como
+ * sempre mostraram. Existe para que a expansão possa dar identidade ao herói
+ * sem precisar primeiro desenterrar o mapa de dentro de `getUnitCard`.
+ */
+export function getHeroName(id: string, lang: 'en' | 'pt' = 'en'): string | undefined {
+  return findHero(id)?.name[lang];
 }
