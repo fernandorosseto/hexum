@@ -8,6 +8,7 @@ import {
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { withoutChance } from './rng';
 import { findCard } from './cardPool';
+import { artifactMods } from './artifactEffects';
 import { UNIT_STATS } from './cardLibrary';
 
 export type AIAction =
@@ -389,7 +390,7 @@ export function getPossibleActions(state: GameState, playerId: string): AIAction
 
       // Prece de Esperança: o Clérigo tem ataque 0, curar é a jogada dele.
       if (unit.unitClass === 'Clerigo') {
-        const range = 1 + ((unit.equippedArtifacts || []).includes('art_anel') ? 1 : 0);
+        const range = 1 + artifactMods(unit).healRange;
         for (const ally of myUnits) {
           if (ally.id === unit.id || ally.hp >= ally.maxHp) continue;
           if (getHexDistance(unit.position, ally.position) <= range) {

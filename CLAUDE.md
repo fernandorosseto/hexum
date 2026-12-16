@@ -55,6 +55,7 @@ shared/src/
   unitBehaviors.ts         Strategy por classe (validateMove/validateAttack/applyDamage)
   spellHandlers.ts         SPELL_REGISTRY (11 feitiços)
   artifactHandlers.ts      ARTIFACT_REGISTRY (10 artefatos)
+  artifactEffects.ts       artifactMods/artifactHas — lê os `passives` da carta
   cardLibrary.ts           UNIT_STATS, ARTIFACTS, SPELLS, descrições i18n
   aiEngine.ts              busca alfa-beta + tabela de transposição + orçamento de tempo
   getValidAttackTargets.ts helper de UI
@@ -184,6 +185,16 @@ client/src/
   Alquimista. O helper de UI (`getValidAttackTargets`) delega a
   `behavior.validateAttack`, então os dois lados andam juntos sem risco de
   divergir.
+- **Efeito passivo de artefato é DADO, declarado na carta.** `passives` em
+  `shared/src/cardPool.ts` (`{ mods: { attackRange: 1 } }`,
+  `{ flags: { ignoresBlockedPath: true } }`, com `classes` opcional para limitar
+  a classe), e quem lê é `artifactMods` / `artifactHas`
+  (`shared/src/artifactEffects.ts`). Motor, helper de UI e IA chamam as mesmas
+  duas funções — **não volte a cravar `includes('art_…')`**: era isso que fazia
+  o mesmo artefato existir em dois lugares (o Anel do Arquimago, em cinco) e é
+  a forma exata do bug que a §3.2 existe para impedir. Artefato novo não precisa
+  de linha de motor: há teste que registra um em tempo de execução e cobra o
+  efeito.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -229,6 +240,7 @@ Registro do que estava quebrado, para não regredir. Cada item tem teste.
 | Mão crescia sem limite | **limite de 5 cartas na virada do turno**: `endTurn` para em `END_PHASE` e o jogador escolhe o descarte (`discardCard`) |
 | `getValidMoveCoordinates` oferecia casa FORA do tabuleiro: a janela de busca é um losango de raio 3 ao redor da unidade, e para quem está na borda metade dela cai fora. `moveTo` recusava depois ("Destination out of board bounds!") | `isInsideBoard` no helper. Invisível para o humano (o `HexGrid` só desenha o que é de dentro), mas era 15,8% de jogada ilegal na geração da IA, roubando vaga no corte de `ROOT_BREADTH`, que é feito ANTES da filtragem |
 | `spl_raio` (Cadeia de Relâmpagos) exigia alvo a ≤5 do Rei só no handler; `getValidSpawnCoordinates` realçava inimigo longe demais e o clique era recusado depois | limite virou `RAIO_MAX_DIST_FROM_KING`, exportado, e os dois lados leem dele |
+| O bloqueio de caminho do **Lanceiro** existia só em `validateMove`: com o Corcel (movimento 2) e um inimigo no meio, `isValidMovePosition` acendia a casa e `moveTo` recusava o clique depois — a mesma forma do realce fora do tabuleiro, e a mesma §3.2 | a checagem entrou nas duas. Medido em auto-jogo: 10 de 5589 ofertas de movimento ilegais (0,18%) → 0 de 8194 (0,00%) |
 | Id de unidade invocada vinha de `Math.random`, e `stateKey` inclui `u.id`: a MESMA invocação a partir do MESMO estado gerava chaves diferentes e a tabela de transposição nunca reaproveitava o ramo | `nextUnitId` (`shared/src/unitIds.ts`), contador que mora no estado (`unitSeq`, copiado no clone) |
 
 ### IA (`shared/src/aiEngine.ts`)

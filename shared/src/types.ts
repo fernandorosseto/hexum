@@ -18,6 +18,67 @@ export interface UnitCard extends Card {
   baseAttack: number;
 }
 
+// ══════════════════════════════════════════════
+//  Passivos de artefato
+// ══════════════════════════════════════════════
+
+/**
+ * EIXOS numéricos que um artefato soma. Somáveis entre artefatos.
+ *
+ * Isto existe porque "dar +1 de alcance" não era mecânica do jogo: era o texto
+ * `art_arco` escrito em dois lugares (`attack()` e `getValidAttackTargets`), e
+ * o Anel do Arquimago em cinco. Eram 17 `includes('art_…')` em 4 arquivos.
+ * Artefato novo que dê +1 de alcance agora preenche este campo e pronto — e,
+ * acima de tudo, motor e helper de UI passam a ler do MESMO lugar, que é a
+ * regra de ouro §3.2 garantida por construção em vez de por lembrança.
+ */
+export interface ArtifactModifiers {
+  /** Casas a mais de alcance de ataque. */
+  attackRange?: number;
+  /** Casas a mais de movimento. */
+  moveRange?: number;
+  /** Casas a mais de alcance de cura e conversão. */
+  healRange?: number;
+  /** Pontos a mais por cura. */
+  healPower?: number;
+  /** Casas a mais no raio da explosão do Alquimista. */
+  splashRadius?: number;
+  /** Casas a mais no raio da aura de medo do Rei. */
+  fearRadius?: number;
+  /** Dano REAL a mais por golpe (fura escudo, por design — GDD §6). */
+  trueDamage?: number;
+}
+
+/**
+ * Efeitos que NÃO são eixo numérico. Cada um é um comportamento próprio no
+ * motor, então a lista só cresce quando a mecânica for nova de verdade — e aí
+ * é bom que cresça aqui, declarada, e não como mais um `includes` escondido.
+ */
+export interface ArtifactFlags {
+  /** Envenena o alvo a cada golpe. */
+  poisonsOnHit?: boolean;
+  /** Limpa efeitos negativos no início do turno. */
+  cleansesAtTurnStart?: boolean;
+  /** Não pode ser convertida pelo Clérigo. */
+  immuneToConversion?: boolean;
+  /** Atravessa unidades no movimento (ilusão). */
+  ignoresBlockedPath?: boolean;
+}
+
+/**
+ * Um passivo de artefato, opcionalmente restrito a certas classes.
+ *
+ * A restrição é por passivo, e não por artefato, porque um artefato pode ter
+ * efeitos com alcances diferentes: o Anel do Arquimago dá alcance de ataque
+ * SÓ a Alquimista e Clérigo, mas dá alcance de cura a quem cura.
+ */
+export interface ArtifactPassive {
+  mods?: ArtifactModifiers;
+  flags?: ArtifactFlags;
+  /** Classes a que este passivo se aplica. Ausente = todas. */
+  classes?: UnitClass[];
+}
+
 export interface Buff {
   type: 'poison' | 'burn' | 'stun' | 'shield' | 'taunt' | 'fury' | 'immune_ranged' | 'bleed' | 'fear' | 'invulnerable' | 'rooted';
   duration: number; // turnos sobrando

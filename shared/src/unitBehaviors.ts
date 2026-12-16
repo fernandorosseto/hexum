@@ -4,6 +4,7 @@ import { getClassDisplayName } from './cardLibrary';
 import type { HexCoordinates } from './hexMath';
 import { rng } from './rng';
 import { RuleError } from './ruleErrors';
+import { artifactMods, artifactHas } from './artifactEffects';
 
 // ══════════════════════════════════════════════
 //  Utilitários Compartilhados
@@ -63,14 +64,14 @@ function checkTrajectory(
  * respeita `invulnerable`, que nega qualquer dano.
  */
 function applyArtifactDamageEffects(attacker: Unit, target: Unit): number {
-  let extraDamage = 0;
-  if ((attacker.equippedArtifacts || []).includes('art_adagas')) {
-    if (target.buffs.some(b => b.type === 'invulnerable')) return 0;
-    target.hp -= 1;
-    extraDamage += 1;
-    applyDoT(target, 'poison', 1, 1);
-  }
-  return extraDamage;
+  const trueDamage = artifactMods(attacker).trueDamage;
+  const poisons = artifactHas(attacker, 'poisonsOnHit');
+  if (trueDamage === 0 && !poisons) return 0;
+
+  if (target.buffs.some(b => b.type === 'invulnerable')) return 0;
+  target.hp -= trueDamage;
+  if (poisons) applyDoT(target, 'poison', 1, 1);
+  return trueDamage;
 }
 
 /**
@@ -171,11 +172,7 @@ export function handleUnitDeath(state: GameState, unit: Unit): void {
  * exatamente com o que `moveTo` aceita.
  */
 export function maxMoveDistFor(unit: Unit, baseMove: number): number {
-  return baseMove + ((unit.equippedArtifacts || []).includes('art_corcel') ? 1 : 0);
-}
-
-function hasAmuleto(unit: Unit): boolean {
-  return (unit.equippedArtifacts || []).includes('art_amuleto');
+  return baseMove + artifactMods(unit).moveRange;
 }
 
 // ══════════════════════════════════════════════
@@ -303,12 +300,20 @@ const LanceiroBehavior: UnitBehavior = {
     if (dist > maxMoveDist || unit.position.r === target.r) {
       throw new RuleError('lancer_forward_back');
     }
-    if (dist > 1 && !hasAmuleto(unit) && isPathBlocked(state, unit.position, target)) {
+    if (dist > 1 && !artifactHas(unit, 'ignoresBlockedPath') && isPathBlocked(state, unit.position, target)) {
       throw new RuleError('path_blocked');
     }
   },
-  isValidMovePosition(unit, targetPos, dist) {
-    return dist <= maxMoveDistFor(unit, 1) && unit.position.r !== targetPos.r;
+  isValidMovePosition(unit, targetPos, dist, state) {
+    if (dist > maxMoveDistFor(unit, 1) || unit.position.r === targetPos.r) return false;
+    // O bloqueio de caminho estava SÓ em `validateMove`: com o Corcel (move 2)
+    // e um inimigo no meio, a UI acendia a casa e o motor recusava o clique
+    // depois. Regra de ouro §3.2, a mesma forma do realce fora do tabuleiro —
+    // e, como aquele, também fazia a IA gerar jogada ilegal, que ocupa vaga no
+    // corte de `ROOT_BREADTH`.
+    if (dist > 1 && !artifactHas(unit, 'ignoresBlockedPath')
+        && isPathBlocked(state, unit.position, targetPos)) return false;
+    return true;
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (!isLine(attacker.position, target.position) || attacker.position.r === target.position.r) {
@@ -465,7 +470,7 @@ const AlquimistaBehavior: UnitBehavior = {
   },
   applyDamage(attacker, target, state) {
     checkAndConsumeInvulnerability(attacker, state);
-    const splashRadius = (attacker.equippedArtifacts || []).includes('art_anel') ? 2 : 1;
+    const splashRadius = 1 + artifactMods(attacker).splashRadius;
     addCombatLog(state, `⚗️ Arcane Cataclysm: Initiating reaction!`, `⚗️ Cataclismo Arcano: Iniciando reação!`);
     
     // Lista de TODAS as unidades afetadas pelo splash (inclui aliados — friendly fire intencional)
