@@ -4,6 +4,7 @@ import { hexToPixel } from './HexUtils';
 import { HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { UnitSprite } from './UnitSprite';
+import { unidadesParaDesenhar } from './dyingLayer';
 
 interface UnitLayerProps {
   validAttacks: HexCoordinates[];
@@ -16,18 +17,18 @@ export const UnitLayer: React.FC<UnitLayerProps> = ({ validAttacks, validSpawns 
   const selectedCard = useGameStore(state => state.selectedCard);
   const animatingUnits = useGameStore(state => state.animatingUnits);
   const activeThrust = useGameStore(state => state.activeThrust);
+  const dyingUnits = useGameStore(state => state.dyingUnits);
 
   const sortedUnits = useMemo(() => {
-    const units = Object.values(boardUnits);
-    // Ordenação por Y decrescente (do rodapé para o topo do tabuleiro)
-    // Isso garante que os elementos de cima sejam renderizados por último (por cima)
-    // resolvendo o problema de sobreposição onde o badge inferior de uma unidade era encoberto pelo tile de baixo.
-    return [...units].sort((a, b) => {
-      const pyA = hexToPixel(a.position).y;
-      const pyB = hexToPixel(b.position).y;
-      return pyB - pyA;
-    });
-  }, [boardUnits]);
+    // Ordenação por Y decrescente (do rodapé para o topo do tabuleiro): os
+    // elementos de cima são pintados por último, senão o badge inferior de uma
+    // unidade fica encoberto pelo tile de baixo.
+    //
+    // Os corpos entram junto. O motor já tirou o morto de `boardUnits` no
+    // instante do golpe; se esta camada lesse só os vivos, o sprite sumiria
+    // antes da animação de morte acabar.
+    return unidadesParaDesenhar(boardUnits, dyingUnits, u => hexToPixel(u.position).y);
+  }, [boardUnits, dyingUnits]);
 
   return (
     <g>
