@@ -150,9 +150,12 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       // movimento. A animação virou apresentação pura e não escreve mais nada
       // de jogo — era ela quem perdia o ataque quando uma ação posterior a
       // cancelava antes do `setTimeout` disparar.
+      // O corpo entra com hp 0: é o que o tabuleiro mostrava antes, quando a
+      // unidade morta ficava em `boardUnits` com a vida zerada até a animação
+      // acabar. Guardar a vida de antes faria o moribundo exibir HP cheio.
       const mortos: Record<string, Unit> = {};
       for (const [id, u] of Object.entries(currentGameState.boardUnits)) {
-        if (!newState.boardUnits[id]) mortos[id] = u;
+        if (!newState.boardUnits[id]) mortos[id] = { ...u, hp: 0 };
       }
 
       action.set({
@@ -393,7 +396,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       // camada de desenho os segura enquanto a animação toca.
       const mortos: Record<string, Unit> = {};
       for (const [id, u] of Object.entries(currentGameState.boardUnits)) {
-        if (!newState.boardUnits[id]) mortos[id] = u;
+        if (!newState.boardUnits[id]) mortos[id] = { ...u, hp: 0 };
       }
 
       // SIMULAÇÃO: o efeito do feitiço entra no estado AGORA. Antes o

@@ -9,6 +9,14 @@
 /** Qualquer store que participe do guard precisa expor o contador. */
 export interface SequencedStore {
   actionSeq: number;
+  /**
+   * Camada de vista dos corpos (ver a separação simulação/apresentação).
+   * Entra aqui porque quem limpa `dyingUnits` é o `setTimeout` da animação,
+   * que usa o `set` PROTEGIDO: numa ação superada ele não dispara, e o corpo
+   * ficaria na tela para sempre. Começar toda ação nova com a camada limpa
+   * fecha esse buraco num lugar só.
+   */
+  dyingUnits: Record<string, unknown>;
 }
 
 export type GuardedSet<S> = (partial: Partial<S> | ((state: S) => Partial<S>)) => void;
@@ -29,7 +37,7 @@ export function beginAction<S extends SequencedStore>(
   get: () => S,
 ): GuardedAction<S> {
   const seq = get().actionSeq + 1;
-  set({ actionSeq: seq } as Partial<S>);
+  set({ actionSeq: seq, dyingUnits: {} } as Partial<S>);
 
   const isCurrent = () => get().actionSeq === seq;
   return {

@@ -96,9 +96,12 @@ describe('separação simulação / apresentação', () => {
     it('o corpo fica na camada de vista e some ao fim da animação', () => {
       useGameStore.getState().attemptAttack('cav', 'alvo');
 
-      // O motor já tirou do tabuleiro; o desenho ainda tem o corpo.
+      // O motor já tirou do tabuleiro; o desenho ainda tem o corpo, com a
+      // vida zerada — é o que o tabuleiro mostrava antes, quando o morto
+      // ficava em `boardUnits` com hp 0 até a animação acabar.
       expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
       expect(useGameStore.getState().dyingUnits['alvo']?.position).toEqual(hex(1, 0));
+      expect(useGameStore.getState().dyingUnits['alvo']?.hp).toBe(0);
 
       vi.runAllTimers();
       expect(useGameStore.getState().dyingUnits).toEqual({});
@@ -188,9 +191,23 @@ describe('separação simulação / apresentação', () => {
 
       expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
       expect(useGameStore.getState().dyingUnits['alvo']?.position).toEqual(hex(1, 0));
+      expect(useGameStore.getState().dyingUnits['alvo']?.hp).toBe(0);
 
       vi.runAllTimers();
       expect(useGameStore.getState().dyingUnits).toEqual({});
     });
+  });
+
+  it('uma ação nova limpa o corpo da anterior, mesmo sem o timer disparar', () => {
+    // Quem limpa `dyingUnits` é o `setTimeout` da animação, pelo `set`
+    // protegido: numa ação superada ele nunca dispara. Sem a limpeza do
+    // `beginAction`, o corpo ficaria na tela para sempre.
+    useGameStore.getState().attemptAttack('cav', 'alvo');
+    expect(useGameStore.getState().dyingUnits['alvo']).toBeDefined();
+
+    useGameStore.setState({ isResolving: false });
+    useGameStore.getState().attemptMove('outro', hex(0, 1));
+
+    expect(useGameStore.getState().dyingUnits).toEqual({});
   });
 });
