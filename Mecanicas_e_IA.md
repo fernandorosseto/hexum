@@ -138,14 +138,38 @@ a busca preferia o que fosse mais barato. E ela também não se *defendia*: esta
 envenenada não piorava a nota dela.
 
 **Corrigido:** `buffsValue(unit)`, somado dentro de `calculateSideValue` para os
-dois lados (soma-zero; há teste). Os pesos não são chutados — cada buff é
-precificado no que faz mecanicamente, **em HP da própria unidade**, e a eval já
-sabe quanto vale 1 HP (`valor da classe × 0,7 ÷ maxHp`, a mesma fração do termo
-de material). Escudo de 3 absorve 3+2+1; veneno de duração 3 custa 3 HP;
-atordoar custa fração do valor da peça, e enraizar metade disso.
+dois lados (soma-zero; há teste). Cada buff é precificado no que faz
+mecanicamente, **em HP da própria unidade**, e a eval já sabe quanto vale 1 HP
+(`valor da classe × 0,7 ÷ maxHp`, a mesma fração do termo de material).
 
-**É esta correção que faz "mecânica" valer para a IA**: qualquer carta futura
-que conceda um buff existente passa a ser entendida de graça.
+### E aqui a medição desmentiu a expectativa
+
+A expectativa era que isso deixasse a IA mais forte. **Em peso cheio, deixa mais
+fraca.** Três duelos de 200 partidas, profundidade 3, lado alternado, árbitro
+único, contra a mesma eval sem termo de buff nenhum:
+
+| Versão | Taxa de vitória | |
+| --- | --- | --- |
+| Peso cheio, escudo somando a cadeia de decaimento | 45,5% | IC95 38,6–52,4 |
+| Peso cheio, escudo corrigido, fúria/provocar a zero | **43,0%** | IC95 36,1–49,9 |
+| **Peso 0,25**, o mesmo termo | **50,5%** | IC95 43,6–57,4 |
+
+O segundo intervalo **não inclui 50**: é piora de verdade, não ruído. Duas
+causas plausíveis, e as duas apontam para magnitude:
+
+- **A IA passa a evitar interagir com unidade com buff.** Em peso cheio um
+  veneno de 3 turnos vale 336 numa peça de 800. A peça envenenada "já está
+  morrendo", então a busca não a termina; a peça com escudo vale mais, então a
+  busca não a ataca — e atacar é exatamente como se tira o escudo.
+- **Ordenação aqui é corretude, não velocidade.** `search` corta em
+  `INNER_BREADTH` **depois** de ordenar, então jogada mal ordenada não é
+  avaliada por último: é descartada. Um termo grande reembaralha quem sobrevive
+  ao corte.
+
+A 0,25 o termo é **neutro em força** e entrega o que se queria dele: carta nova
+que conceda um buff existente passa a ser entendida pela eval. Não é ganho de
+força — é a porta que faz mecânica valer para a IA, aberta sem custo. Subir o
+peso exige medir de novo.
 
 ---
 
@@ -154,7 +178,8 @@ que conceda um buff existente passa a ser entendida de graça.
 Por ordem de retorno. Os dois primeiros já estão feitos.
 
 1. ~~**Alvo declarado na carta.**~~ **Feito.** `targeting` no catálogo.
-2. ~~**Eval que lê buffs.**~~ **Feito.** `buffsValue`.
+2. ~~**Eval que lê buffs.**~~ **Feito**, a peso 0,25 e medido — neutro em força,
+   não ganho. Ver a tabela acima antes de mexer no peso.
 3. **Efeito declarado, no lugar de `PassiveOnly`.** Trocar os 18
    `includes('art_…')` por modificadores declarados na carta —
    `{ attackRange: +1 }`, `{ moveRange: +1 }`, `{ healPower: +1 }` — lidos por

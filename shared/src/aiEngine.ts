@@ -128,6 +128,31 @@ const TYPICAL_HIT = (() => {
 const HP_SHARE = 0.7;
 
 /**
+ * Multiplicador do termo inteiro. **0,25 é resultado de medição, não de gosto.**
+ *
+ * Em peso cheio este termo DERRUBA a IA. Três duelos de 200 partidas,
+ * profundidade 3, lado alternado, árbitro único, contra a mesma eval sem
+ * nenhum termo de buff:
+ *
+ *   peso cheio, escudo somando a cadeia de decaimento ... 45,5% (IC95 38,6–52,4)
+ *   peso cheio, escudo corrigido, fúria/provocar a zero . 43,0% (IC95 36,1–49,9)
+ *   peso 0,25, o mesmo termo ........................... 50,5% (IC95 43,6–57,4)
+ *
+ * O segundo intervalo não inclui 50: é piora de verdade. Em peso cheio um
+ * veneno de 3 turnos vale 336 numa peça de 800, e a IA passa a EVITAR
+ * interagir com unidade com buff — não termina a peça envenenada ("já está
+ * morrendo") e não ataca a peça com escudo, que é justamente como se tira o
+ * escudo. Some-se que ordenação aqui é CORRETUDE e não velocidade (`search`
+ * corta em `INNER_BREADTH` DEPOIS de ordenar): um termo grande reembaralha
+ * quais jogadas sobrevivem ao corte.
+ *
+ * A 0,25 o termo é neutro em força e faz o que foi pedido dele: carta nova que
+ * conceda um buff existente passa a ser entendida pela eval. Subir isto exige
+ * medir de novo.
+ */
+const BUFF_SCALE: number = 0.25;
+
+/**
  * Quanto do valor da peça se perde por turno sem poder agir.
  *
  * Atordoar tira movimento E ataque; enraizar tira só o movimento. Abaixo do
@@ -137,11 +162,21 @@ const HP_SHARE = 0.7;
 const STUN_COST = 0.35;
 const ROOT_COST = 0.15;
 
-/** Ganho de uma unidade cujos ataques estão aumentados (Fúria: +2, −1 HP por golpe). */
-const FURY_GAIN = 0.12;
-
-/** Provocar puxa o fogo inimigo para esta peça: bom para o exército, ruim para ela. */
-const TAUNT_GAIN = 0.08;
+/**
+ * Fúria e Provocar valem ZERO, e isso é uma decisão, não um esquecimento.
+ *
+ * O SINAL dos dois depende de contexto que esta eval não enxerga. Fúria dá +2
+ * de ataque e cobra 1 HP por golpe, e devolve o bônus ao expirar: é boa numa
+ * peça que vai golpear agora, ruim numa que vai apanhar. Provocar obriga o
+ * inimigo a atacar ESTA peça: excelente num Cavaleiro com escudo, suicídio num
+ * Arqueiro de 2 HP. Um peso fixo positivo erra metade das vezes, e a primeira
+ * versão, que os pontuava, mediu pior (45,5%).
+ *
+ * Pontuá-los direito exige um termo que compare a peça com o que a ameaça —
+ * trabalho de verdade, e que só se justifica medido.
+ */
+const FURY_GAIN = 0;
+const TAUNT_GAIN = 0;
 
 /**
  * Valor de um buff em HP da unidade. Positivo = bom para quem o carrega.
@@ -155,12 +190,16 @@ function buffHpDelta(buff: Buff): number | null {
     case 'bleed':
       return -(buff.value ?? 1) * Math.max(0, buff.duration);
 
-    // Escudo com `value` decai v → v-1 → … → 1, então absorve v(v+1)/2 no
-    // total. Sem `value`, absorve UM ataque inteiro, qualquer que seja.
+    // O que o escudo absorve NO PRÓXIMO golpe, e não a cadeia inteira.
+    //
+    // A primeira versão somava a cadeia de decaimento (v + v-1 + … + 1), e
+    // isso MEDIU PIOR: um Escudo de Carvalho de 2 de mana passava a valer 672,
+    // 84% de um Lanceiro inteiro, e a IA guardava escudo em vez de trocar
+    // material. O erro é de modelagem, não de gosto — consumir a cadeia inteira
+    // exige sobreviver a três ataques separados, que é justamente o que não se
+    // pode supor. Ver a medição na §6 do CLAUDE.md.
     case 'shield':
-      return buff.value !== undefined
-        ? (buff.value * (buff.value + 1)) / 2
-        : TYPICAL_HIT;
+      return buff.value ?? TYPICAL_HIT;
 
     // Nega todo dano — mas o próprio ataque da unidade o consome, então na
     // prática vale cerca de um golpe, não a duração inteira.
@@ -201,7 +240,7 @@ export function buffsValue(unit: Unit): number {
     const emHp = buffHpDelta(buff);
     total += emHp !== null ? emHp * precoDoHp : buffValueAsFraction(buff) * baseVal;
   }
-  return total;
+  return total * BUFF_SCALE;
 }
 
 function hexKey(hex: HexCoordinates): string {

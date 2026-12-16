@@ -19,9 +19,7 @@ describe('sinal: o que ajuda soma, o que atrapalha subtrai', () => {
     ['escudo', { type: 'shield', duration: 99, value: 3 }],
     ['escudo sem valor', { type: 'shield', duration: 1 }],
     ['invulnerável', { type: 'invulnerable', duration: 2 }],
-    ['imune a distância', { type: 'immune_ranged', duration: 2 }],
-    ['fúria', { type: 'fury', duration: 2, value: 2 }],
-    ['provocar', { type: 'taunt', duration: 99 }]
+    ['imune a distância', { type: 'immune_ranged', duration: 2 }]
   ])('%s é positivo', (_nome, buff) => {
     expect(buffsValue(comBuffs([buff]))).toBeGreaterThan(0);
   });
@@ -122,15 +120,32 @@ describe('a eval continua soma-zero com buffs em campo', () => {
   });
 });
 
-describe('todo tipo de buff tem preço — nenhum vale zero por esquecimento', () => {
-  // `fear` não é exceção por acaso: nada no motor cria esse buff. O medo é
-  // calculado por `getFearStatus` a partir da aura do Rei, não guardado.
-  const TODOS: Buff['type'][] = [
-    'poison', 'burn', 'stun', 'shield', 'taunt', 'fury',
-    'immune_ranged', 'bleed', 'invulnerable', 'rooted'
+describe('todo buff de sinal claro tem preço — nenhum vale zero por esquecimento', () => {
+  const COM_PRECO: Buff['type'][] = [
+    'poison', 'burn', 'bleed', 'stun', 'rooted',
+    'shield', 'immune_ranged', 'invulnerable'
   ];
 
-  it.each(TODOS)('%s não vale zero', (type) => {
+  it.each(COM_PRECO)('%s não vale zero', (type) => {
     expect(buffsValue(comBuffs([{ type, duration: 2, value: 2 }]))).not.toBe(0);
+  });
+
+  /**
+   * Fúria e Provocar valem zero DE PROPÓSITO: o sinal dos dois depende de
+   * contexto que a eval não enxerga (Provocar é ótimo num Cavaleiro com
+   * escudo e suicídio num Arqueiro de 2 HP). A versão que os pontuava mediu
+   * 45,5% contra a eval sem buff nenhum. Este teste existe para que voltar a
+   * pontuá-los seja uma DECISÃO, e não um acidente.
+   */
+  it.each<Buff['type']>(['fury', 'taunt'])('%s vale zero, e é decisão', (type) => {
+    expect(buffsValue(comBuffs([{ type, duration: 2, value: 2 }]))).toBe(0);
+  });
+
+  it('nada fora dessas duas listas: todo tipo de buff está coberto', () => {
+    // `fear` fica de fora porque NADA no motor cria esse buff: o medo é
+    // calculado por `getFearStatus` a partir da aura do Rei, não guardado.
+    const todos: Buff['type'][] = [...COM_PRECO, 'fury', 'taunt'];
+    expect(new Set(todos).size).toBe(todos.length);
+    expect(todos).toHaveLength(10);
   });
 });
