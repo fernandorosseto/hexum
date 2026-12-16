@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useGameStore } from '../store/gameStore';
+import { useGameStore, type Difficulty } from '../store/gameStore';
 import { useAuth } from '../hooks/useAuth';
 import { logout } from '../firebase/auth';
 import { translations } from './translations';
@@ -80,6 +80,64 @@ const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ us
 };
 
 // ── MainMenu ───────────────────────────────────────────────
+/**
+ * Seletor de dificuldade.
+ *
+ * `AI_DIFFICULTY` tinha os tres niveis desde a calibragem, `setDifficulty`
+ * existia no store e entrava no `persist` — mas nenhum componente chamava, e o
+ * valor inicial era `'dificil'`. Todo jogador, no primeiro contato, pegava a IA
+ * mais forte: contra um p1 que so passa a vez ela varre o tabuleiro ate o turno
+ * 5. Nivel e escolha do jogador, nao constante de codigo.
+ */
+const DifficultyPicker: React.FC = () => {
+  const difficulty = useGameStore(s => s.difficulty);
+  const setDifficulty = useGameStore(s => s.setDifficulty);
+  const language = useGameStore(s => s.language);
+  const t = translations[language];
+
+  const niveis: { id: Difficulty; label: string; hint: string }[] = [
+    { id: 'facil', label: t.diffEasy, hint: t.diffEasyHint },
+    { id: 'normal', label: t.diffNormal, hint: t.diffNormalHint },
+    { id: 'dificil', label: t.diffHard, hint: t.diffHardHint },
+  ];
+  const atual = niveis.find(n => n.id === difficulty) ?? niveis[1];
+
+  return (
+    <div className="w-full">
+      <p className="text-white/25 text-[10px] font-black tracking-[0.3em] uppercase mb-2 px-1">
+        {t.difficulty}
+      </p>
+      <div
+        role="radiogroup"
+        aria-label={t.difficulty}
+        className="flex gap-1 p-1 bg-black/30 border border-white/8 rounded-xl"
+      >
+        {niveis.map(nivel => {
+          const ativo = nivel.id === difficulty;
+          return (
+            <button
+              key={nivel.id}
+              role="radio"
+              aria-checked={ativo}
+              onClick={() => setDifficulty(nivel.id)}
+              className={`flex-1 px-2 py-2 rounded-lg text-[11px] font-bold tracking-wide transition-all duration-200 ${
+                ativo
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 shadow-[0_0_16px_rgba(245,158,11,0.15)]'
+                  : 'text-slate-500 hover:text-slate-300 border border-transparent hover:bg-white/5'
+              }`}
+            >
+              {nivel.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-slate-600 text-[11px] mt-1.5 px-1 leading-snug min-h-[2.2em]">
+        {atual.hint}
+      </p>
+    </div>
+  );
+};
+
 export const MainMenu: React.FC = () => {
   const { setCurrentView, language, setLanguage } = useGameStore();
   const { user } = useAuth();
@@ -167,6 +225,9 @@ export const MainMenu: React.FC = () => {
               </p>
             </div>
           </button>
+
+          {/* Difficulty */}
+          <DifficultyPicker />
 
           {/* Divider */}
           <div className="flex items-center gap-3">

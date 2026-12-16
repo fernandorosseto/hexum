@@ -364,7 +364,10 @@ export const useGameStore = create<GameStore>()(
       isResolving: false,
       dyingUnits: {},
       isAutoPlay: false,
-      difficulty: 'dificil',
+      // `normal` (profundidade 3) e o padrao: `dificil` so se o jogador escolher.
+      // Enquanto nao havia seletor na UI, todo mundo pegava profundidade 4 na
+      // primeira partida e era varrido do tabuleiro ate o turno 5.
+      difficulty: 'normal',
       setDifficulty: (d: Difficulty) => set({ difficulty: d }),
       toggleAutoPlay: () => {
         const newVal = !get().isAutoPlay;
