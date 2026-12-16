@@ -200,6 +200,7 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 - **Arquitetura:** [`TDD_Arquitetura.md`](./TDD_Arquitetura.md).
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
 - **Progressão single-player:** [`Progressao_SinglePlayer.md`](./Progressao_SinglePlayer.md).
+- **Mecânicas e a IA:** [`Mecanicas_e_IA.md`](./Mecanicas_e_IA.md).
 
 ---
 

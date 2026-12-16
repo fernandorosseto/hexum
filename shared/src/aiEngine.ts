@@ -1,4 +1,4 @@
-import type { GameState, Unit } from './types';
+import type { GameState, Unit, Buff } from './types';
 import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS, type HexCoordinates } from './hexMath';
 import {
   moveTo, attack, playCard, offerCard, heal, endTurn, discardCard,
@@ -7,6 +7,8 @@ import {
 } from './gameEngine';
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { withoutChance } from './rng';
+import { findCard } from './cardPool';
+import { UNIT_STATS } from './cardLibrary';
 
 export type AIAction =
   | { type: 'MOVE'; unitId: string; target: HexCoordinates }
@@ -92,6 +94,116 @@ const THREAT_WEIGHT = 320;       // inimigo rondando o meu rei
 const ADVANCE_WEIGHT = 12;       // avanço territorial
 
 /** Chave de ocupação. Em coordenada cúbica, (q,r) já determina s. */
+// ══════════════════════════════════════════════
+//  Valor dos buffs
+// ══════════════════════════════════════════════
+
+/**
+ * O que um buff vale, e POR QUE a eval precisava disto.
+ *
+ * `calculateSideValue` não lia `buffs` nenhuma vez. Escudo, Veneno,
+ * Atordoamento, Enraizamento, Fúria, Provocar, Imunidade a distância e
+ * Invulnerabilidade valiam EXATAMENTE ZERO. A busca só enxergava a
+ * consequência deles quando virava HP perdido alguns plies à frente — e nunca
+ * quando ela mesma poderia causá-los. A IA não joga o que não pontua.
+ *
+ * Isso importa muito além dos buffs atuais: buff é o único sistema de
+ * MECÂNICA NOMEADA que o jogo tem (como palavra-chave de Magic). Carta nova
+ * que conceda um buff que já existe passa a ser entendida pela IA de graça;
+ * sem este termo, nenhuma era.
+ *
+ * Os pesos NÃO são chutados: cada buff é precificado no que ele faz
+ * mecanicamente, em HP da própria unidade, e a eval já sabe quanto vale 1 HP
+ * (`baseVal * 0.7 / maxHp`, a mesma fração que ela usa no termo de material).
+ * Tempo perdido e dano a mais são precificados como fração do valor da peça.
+ */
+
+/** Dano de um golpe médio, da tabela de unidades — não um número escolhido. */
+const TYPICAL_HIT = (() => {
+  const ataques = Object.values(UNIT_STATS).map(u => u.attack).filter(a => a > 0);
+  return ataques.reduce((a, b) => a + b, 0) / ataques.length;
+})();
+
+/** Quanto do valor da peça a eval já atribui ao HP (ver o termo de material). */
+const HP_SHARE = 0.7;
+
+/**
+ * Quanto do valor da peça se perde por turno sem poder agir.
+ *
+ * Atordoar tira movimento E ataque; enraizar tira só o movimento. Abaixo do
+ * valor de um Lanceiro inteiro, como todos os pesos posicionais: perder um
+ * turno é caro, perder a peça é pior.
+ */
+const STUN_COST = 0.35;
+const ROOT_COST = 0.15;
+
+/** Ganho de uma unidade cujos ataques estão aumentados (Fúria: +2, −1 HP por golpe). */
+const FURY_GAIN = 0.12;
+
+/** Provocar puxa o fogo inimigo para esta peça: bom para o exército, ruim para ela. */
+const TAUNT_GAIN = 0.08;
+
+/**
+ * Valor de um buff em HP da unidade. Positivo = bom para quem o carrega.
+ * Devolve `null` para buff que não se mede em HP (ver `buffValueAsFraction`).
+ */
+function buffHpDelta(buff: Buff): number | null {
+  switch (buff.type) {
+    // Dano garantido no futuro: uma vez por turno, enquanto durar.
+    case 'poison':
+    case 'burn':
+    case 'bleed':
+      return -(buff.value ?? 1) * Math.max(0, buff.duration);
+
+    // Escudo com `value` decai v → v-1 → … → 1, então absorve v(v+1)/2 no
+    // total. Sem `value`, absorve UM ataque inteiro, qualquer que seja.
+    case 'shield':
+      return buff.value !== undefined
+        ? (buff.value * (buff.value + 1)) / 2
+        : TYPICAL_HIT;
+
+    // Nega todo dano — mas o próprio ataque da unidade o consome, então na
+    // prática vale cerca de um golpe, não a duração inteira.
+    case 'invulnerable':
+      return TYPICAL_HIT * Math.min(Math.max(buff.duration, 0), 2);
+
+    // Metade: só detém o que vem de longe.
+    case 'immune_ranged':
+      return TYPICAL_HIT * Math.min(Math.max(buff.duration, 0), 2) * 0.5;
+
+    default:
+      return null;
+  }
+}
+
+/** Valor de um buff como fração do valor da peça (tempo e ofensiva). */
+function buffValueAsFraction(buff: Buff): number {
+  switch (buff.type) {
+    case 'stun': return -STUN_COST * Math.max(0, buff.duration);
+    case 'rooted': return -ROOT_COST * Math.max(0, buff.duration);
+    case 'fury': return FURY_GAIN * Math.max(0, Math.min(buff.duration, 3));
+    case 'taunt': return TAUNT_GAIN;
+    default: return 0;
+  }
+}
+
+/**
+ * O que os buffs desta unidade valem, na mesma moeda do resto da eval.
+ *
+ * Exportada para teste: é a parte da eval mais fácil de errar em silêncio.
+ */
+export function buffsValue(unit: Unit): number {
+  const baseVal = CLASS_WEIGHTS[unit.unitClass] ?? 600;
+  const precoDoHp = unit.maxHp > 0 ? (baseVal * HP_SHARE) / unit.maxHp : 0;
+
+  let total = 0;
+  for (const buff of unit.buffs) {
+    const emHp = buffHpDelta(buff);
+    total += emHp !== null ? emHp * precoDoHp : buffValueAsFraction(buff) * baseVal;
+  }
+  return total;
+}
+
 function hexKey(hex: HexCoordinates): string {
   return `${hex.q},${hex.r}`;
 }
@@ -156,6 +268,9 @@ function calculateSideValue(
     value += baseVal * (0.3 + 0.7 * hpFactor);
 
     value += countFreedom(unit.position, occupied) * MOBILITY_WEIGHT;
+    // Calculado aqui dentro, para os dois lados, porque `calculateSideValue`
+    // roda uma vez por jogador: é o que mantém a eval soma-zero. Há teste.
+    value += buffsValue(unit);
 
     if (oppKing) {
       const dKing = getHexDistance(unit.position, oppKing.position);
@@ -262,11 +377,14 @@ export function getPossibleActions(state: GameState, playerId: string): AIAction
       }
       for (const p of spawnPoints.slice(0, 12)) actions.push({ type: 'PLAY_CARD', cardId, target: p });
     } else if (cardId.startsWith('spl_')) {
-      const harmful = ['spl_raio', 'spl_transfusao', 'spl_meteoro', 'spl_raizes'];
-      const helpful = ['spl_aurarunica', 'spl_nevoa', 'spl_passos', 'spl_bencao', 'spl_furia'];
-      if (harmful.includes(cardId)) {
+      // Em quem mirar vem DA CARTA (`targeting`), não de uma lista de ids aqui
+      // dentro. Com as listas, um feitiço novo não estava em nenhuma das duas
+      // e caía no ramo de casa vazia: a IA mirava dano em chão. Agora carta
+      // nova funciona sem editar a busca — ver cardPool.ts.
+      const alvo = findCard(cardId)?.targeting ?? 'empty';
+      if (alvo === 'enemy') {
         for (const u of oppUnits) actions.push({ type: 'PLAY_CARD', cardId, target: u.position });
-      } else if (helpful.includes(cardId)) {
+      } else if (alvo === 'ally') {
         for (const u of myUnits) actions.push({ type: 'PLAY_CARD', cardId, target: u.position });
       } else {
         for (const p of getValidSpawnCoordinates(state, playerId, cardId).slice(0, 8)) {

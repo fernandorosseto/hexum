@@ -2,6 +2,7 @@ import type { GameState, Unit, Card, UnitCard, PlayerState } from './types';
 import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS } from './hexMath';
 import type { HexCoordinates } from './hexMath';
 import { ARTIFACTS, SPELLS, getUnitCard, tryGetUnitCard } from './cardLibrary';
+import { findCard, toCard } from './cardPool';
 import { UNIT_BEHAVIORS, checkEffectTrigger, handleUnitDeath, addCombatLog } from './unitBehaviors';
 import { SPELL_REGISTRY, RAIO_MAX_DIST_FROM_KING } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
@@ -740,7 +741,12 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
   if (cardId.startsWith('unit_') || cardId.startsWith('hero_')) {
     card = getUnitCard(cardId);
   } else {
-    card = ARTIFACTS.find(a => a.id === cardId) || SPELLS.find(s => s.id === cardId);
+    // Do CATÁLOGO, pelo mesmo motivo de `getCardManaCost`: `ARTIFACTS` e
+    // `SPELLS` são fotografias tiradas na carga do módulo e existem para a UI.
+    // Com a busca gerando a jogada a partir do catálogo e o motor conferindo
+    // numa cópia, os dois lados podiam discordar sobre a carta existir.
+    const def = findCard(cardId);
+    card = def ? toCard(def) : undefined;
   }
   if (!card) throw new RuleError('invalid_card');
   if (player.mana < card.manaCost) throw new RuleError('not_enough_mana');
@@ -974,11 +980,11 @@ export function hasAnyValidAction(state: GameState, playerId: string): boolean {
 export function getCardManaCost(cardId: string): number {
   const unit = tryGetUnitCard(cardId);
   if (unit) return unit.manaCost;
-  const art = ARTIFACTS.find(a => a.id === cardId);
-  if (art) return art.manaCost;
-  const spl = SPELLS.find(sp => sp.id === cardId);
-  if (spl) return spl.manaCost;
-  return Number.POSITIVE_INFINITY;
+  // Direto do CATÁLOGO, não de `ARTIFACTS`/`SPELLS`: essas duas são
+  // fotografias tiradas na carga do módulo (`cardsOfType(...).map(toCard)`) e
+  // existem para a UI. Lendo delas, uma carta registrada depois custava
+  // Infinity e simplesmente não era jogável — nem pela IA, nem por ninguém.
+  return findCard(cardId)?.manaCost ?? Number.POSITIVE_INFINITY;
 }
 
 export function cleanupDeaths(state: GameState): GameState {
