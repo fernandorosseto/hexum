@@ -26,6 +26,16 @@ const AuraRunica: SpellHandler = {
   }
 };
 
+/**
+ * Alcance da Cadeia de Relâmpagos, contado a partir do Rei de quem conjura.
+ *
+ * Exportado porque `getValidSpawnCoordinates` precisa do MESMO número: enquanto
+ * só o handler conhecia o limite, a UI realçava inimigos distantes e o motor
+ * recusava o clique depois (regra de ouro §3.2 — a regra não pode viver só de
+ * um lado).
+ */
+export const RAIO_MAX_DIST_FROM_KING = 5;
+
 const CadeiaDeRelampagos: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
@@ -34,7 +44,9 @@ const CadeiaDeRelampagos: SpellHandler = {
     const myKing = Object.values(state.boardUnits).find(u => u.unitClass === 'Rei' && u.playerId === playerId);
     if (myKing && !state.sandboxMode) {
       const dist = getHexDistance(myKing.position, targetHex);
-      if (dist > 5) throw new Error(state.language === 'en' ? "Target out of range (max 5 hexes from the King)." : "Alvo fora de alcance (máx 5 hexágonos do Rei).");
+      if (dist > RAIO_MAX_DIST_FROM_KING) throw new Error(state.language === 'en'
+        ? `Target out of range (max ${RAIO_MAX_DIST_FROM_KING} hexes from the King).`
+        : `Alvo fora de alcance (máx ${RAIO_MAX_DIST_FROM_KING} hexágonos do Rei).`);
     }
 
     applyFinalDamage(targetUnit, 2, state);
