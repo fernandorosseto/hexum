@@ -9,3 +9,4 @@ export * from './artifactHandlers';
 export * from './getValidAttackTargets';
 export * from './ruleErrors';
 export * from './cardPool';
+export * from './deckRecipe';

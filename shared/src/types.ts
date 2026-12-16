@@ -1,3 +1,4 @@
+import type { DeckRecipe } from './deckRecipe';
 import type { HexCoordinates } from './hexMath';
 
 export type CardType = 'Unit' | 'Spell' | 'Artifact';
@@ -60,6 +61,13 @@ export interface PlayerState {
    * inteira (não por turno). Só corre no próprio turno; zerou, perde.
    */
   timeRemainingMs: number;
+  /**
+   * A receita do baralho deste jogador. PÚBLICA: é o que o adversário sabe
+   * legitimamente do deck dele, e é dela que a eval tira o valor de uma carta
+   * oculta. Opcional porque partida salva antes da receita existir não a tem —
+   * quem lê cai no `DEFAULT_RECIPE`.
+   */
+  deckRecipe?: DeckRecipe;
 }
 
 export const buffLabels: Record<string, {label: Record<'en' | 'pt', string>, color: string}> = {

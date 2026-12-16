@@ -3,7 +3,7 @@ import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS, type HexC
 import {
   moveTo, attack, playCard, offerCard, heal, endTurn, discardCard,
   getValidSpawnCoordinates, getValidMoveCoordinates, getCardManaCost,
-  redactStateFor, shuffleOwnDeck, HIDDEN_CARD, EXPECTED_CARD_COST,
+  redactStateFor, shuffleOwnDeck, HIDDEN_CARD, expectedCardCostFor,
 } from './gameEngine';
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { withoutChance } from './rng';
@@ -145,7 +145,7 @@ function calculateSideValue(
       // Carta oculta vale o custo ESPERADO do baralho, não zero. Avaliar a mão
       // escondida do adversário como se fosse lixo faria a IA se achar à frente
       // em toda posição e quebraria a soma-zero da eval.
-      const custo = cardId === HIDDEN_CARD ? EXPECTED_CARD_COST : getCardManaCost(cardId);
+      const custo = cardId === HIDDEN_CARD ? expectedCardCostFor(player) : getCardManaCost(cardId);
       value += 10 + (Number.isFinite(custo) ? custo * 25 : 0);
     }
   }

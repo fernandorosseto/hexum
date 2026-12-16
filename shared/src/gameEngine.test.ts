@@ -4,6 +4,7 @@ import {
   offerCard, endTurn, moveTo, getFearStatus, getCardManaCost, getValidSpawnCoordinates,
   discardCard, getPendingDiscards, HAND_LIMIT, MAX_ARTIFACTS_PER_UNIT,
   redactStateFor, HIDDEN_CARD, consumeTime, MATCH_TIME_MS,
+  expectedCardCostFor, EXPECTED_CARD_COST
 } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
 import { RuleError, translateRuleError } from './ruleErrors';
@@ -408,11 +409,24 @@ describe('redactStateFor (visão pública)', () => {
 
   it('nenhum id real do adversário sobrevive na serialização', () => {
     const state = createInitialState();
-    const serialized = JSON.stringify(redactStateFor(state, 'p1').players.p2);
+    // A RECEITA fica de fora da busca de propósito: ela é pública (era
+    // `DECK_HEROES`, constante exportada que o cliente sempre pôde ler) e a
+    // eval precisa dela para avaliar carta oculta. O que a redação esconde não
+    // é a composição do baralho — é QUAL carta está ONDE.
+    const { deckRecipe: _receita, ...visto } = redactStateFor(state, 'p1').players.p2;
+    const serialized = JSON.stringify(visto);
 
     for (const cardId of [...state.players.p2.hand, ...state.players.p2.deck]) {
       expect(serialized).not.toContain(cardId);
     }
+  });
+
+  it('preserva a receita do adversário: é dela que sai o valor da carta oculta', () => {
+    const state = createInitialState();
+    const view = redactStateFor(state, 'p1');
+
+    expect(view.players.p2.deckRecipe).toBe(state.players.p2.deckRecipe);
+    expect(expectedCardCostFor(view.players.p2)).toBe(EXPECTED_CARD_COST);
   });
 
   it('mantém tabuleiro, mana e cemitério visíveis para os dois', () => {
