@@ -26,10 +26,13 @@ describe('Integração de Componente React: UnitSprite', () => {
   it('Injeta e exprime Atributos do Tabuleiro no Componente UnitSprite (HP, ATK e Ícone visual)', () => {
     const { container } = render(<UnitSprite unit={dummyReiP1} />);
 
-    // 1. Testa se a imagem do Rei foi renderizada
-    const imageEl = container.querySelector('image');
-    expect(imageEl).not.toBeNull();
-    expect(imageEl?.getAttribute('href')).toContain('rei');
+    // 1. O Rei é desenhado — e perguntamos pelo GLIFO, não pelo meio em que
+    //    ele está feito. A pergunta antiga era `querySelector('image')` com o
+    //    href contendo "rei": valia enquanto a arte fosse PNG, e quebrou no
+    //    dia em que deixou de ser. A marca `data-glifo` sobrevive à troca.
+    const glifo = container.querySelector('[data-glifo]');
+    expect(glifo).not.toBeNull();
+    expect(glifo?.getAttribute('data-glifo')).toBe('Rei');
 
     // 2. Garante que os badges de barra de vida inferior foram gerados na UI Real
     expect(screen.getByText(/15/)).toBeDefined(); // HP

@@ -1,24 +1,27 @@
 import React from 'react';
 import { useGameStore } from '../store/gameStore';
 import { getUnitCard, ARTIFACTS, SPELLS, ARTIFACT_NAMES, SPELL_NAMES, getPendingDiscards } from 'shared';
-import { CLASS_ICONS } from '../constants/unitIcons';
+import { UnitGlyph } from '../art/UnitGlyph';
 import { translations } from './translations';
 
 function getCardDetails(cardId: string, lang: 'en' | 'pt') {
   if (cardId.startsWith('unit_') || cardId.startsWith('hero_')) {
     try {
       const card = getUnitCard(cardId, lang);
-      return { id: cardId, class: card.name, icon: typeof CLASS_ICONS[card.unitClass] === 'string' ? (CLASS_ICONS[card.unitClass] as string) : '', cost: card.manaCost, atk: card.baseAttack, hp: card.baseHp, type: 'Unit' };
+      // A carta na mão mostra O MESMO glifo que a peça no tabuleiro. Era um
+      // PNG de arte aqui e outra coisa lá; aprender o ícone na mão não ensinava
+      // nada sobre o tabuleiro. Ver `Design_Visual.md` §6.
+      return { id: cardId, class: card.name, unitClass: card.unitClass, cost: card.manaCost, atk: card.baseAttack, hp: card.baseHp, type: 'Unit' };
     } catch {
       return null; // carta desconhecida: não aparece na mão
     }
   }
   const art = ARTIFACTS.find(a => a.id === cardId);
   if (art) {
-    return { id: cardId, class: ARTIFACT_NAMES[art.id]?.[lang] || art.name, icon: '', cost: art.manaCost, atk: '-', hp: '-', type: 'Artifact' };
+    return { id: cardId, class: ARTIFACT_NAMES[art.id]?.[lang] || art.name, unitClass: null, cost: art.manaCost, atk: '-', hp: '-', type: 'Artifact' };
   }
   const spl = SPELLS.find(s => s.id === cardId);
-  if (spl) return { id: cardId, class: SPELL_NAMES[spl.id]?.[lang] || spl.name, icon: '', cost: spl.manaCost, atk: '-', hp: '-', type: 'Spell' };
+  if (spl) return { id: cardId, class: SPELL_NAMES[spl.id]?.[lang] || spl.name, unitClass: null, cost: spl.manaCost, atk: '-', hp: '-', type: 'Spell' };
   return null;
 }
 
@@ -122,21 +125,15 @@ export const HandUI: React.FC = () => {
                     : 'bg-gradient-to-br from-slate-800 to-slate-900 border-slate-700 shadow-inner'
                 }
               `}>
-                {/* Imagem da Unidade em background (para cartas de Unidade) */}
-                {card.type === 'Unit' && card.icon && (
-                  <>
-                    <img 
-                      src={card.icon} 
-                      alt={card.class} 
-                      className="absolute inset-0 w-full h-full object-cover rounded-full select-none pointer-events-none scale-110 transition-transform duration-200" 
-                      style={{
-                        filter: canAfford ? 'none' : 'grayscale(0.8) brightness(0.5)',
-                        opacity: canAfford ? 1 : 0.6
-                      }}
-                    />
-                    {/* Overlay escuro para garantir legibilidade do texto do título */}
-                    <div className="absolute inset-0 bg-black/45 rounded-full z-0 pointer-events-none" />
-                  </>
+                {/* Glifo da unidade, o mesmo que o tabuleiro desenha. */}
+                {card.type === 'Unit' && card.unitClass && (
+                  <div
+                    className="absolute inset-0 flex items-center justify-center rounded-full select-none pointer-events-none z-0"
+                    style={{ color: '#FFFFFF', opacity: canAfford ? 0.9 : 0.4 }}
+                    aria-hidden
+                  >
+                    <UnitGlyph unitClass={card.unitClass} size={34} />
+                  </div>
                 )}
               </div>
 

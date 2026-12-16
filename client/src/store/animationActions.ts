@@ -1,6 +1,7 @@
 import type { HexCoordinates, Unit } from 'shared';
 // Import só de tipo: não cria ciclo em runtime.
 import type { GameStore } from './gameStore';
+import { ANIMACOES_LIGADAS } from '../art/motion';
 
 export type AnimationType = 'attacking' | 'damaged' | 'healing' | 'lightning';
 
@@ -52,8 +53,19 @@ export type WallSpellAnimation = HexCoordinates[];
  * O morto continua aparecendo na tela por `dyingUnits`, que é estado de VISTA:
  * o motor já o removeu do tabuleiro, o desenho é que segura o corpo até o fim
  * da animação.
+ *
+ * COM `ANIMACOES_LIGADAS` EM `false` cada agendador cai em `semCoreografia`:
+ * o desfecho visual (log + soltar o corpo) acontece na hora, sem `setTimeout`.
+ * Nenhuma regra passa por aqui, então não há o que perder — ver `art/motion.ts`.
  */
+
+/** Desfecho imediato: diz o que aconteceu e solta o corpo. */
+const semCoreografia = (set: AnimationSet, get: AnimationGet, quem: AnimationActor, msg: string) => {
+  get().addLog(msg, quem.playerId);
+  set({ animatingUnits: {}, dyingUnits: {} });
+};
 export const scheduleProjectileAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
   const projectileId = `proj_${Math.random().toString(36).substr(2, 5)}`;
   set({ activeProjectile: { id: projectileId, source: attacker.position, target: target.position, type: 'arrow', playerId: attacker.playerId } });
   setTimeout(() => {
@@ -64,6 +76,7 @@ export const scheduleProjectileAnimation = (set: AnimationSet, get: AnimationGet
 };
 
 export const scheduleThrustAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
   set({ activeThrust: { attackerId: attacker.id, target: target.position } });
   setTimeout(() => {
     set({ animatingUnits: animations });
@@ -74,6 +87,7 @@ export const scheduleThrustAnimation = (set: AnimationSet, get: AnimationGet, at
 };
 
 export const scheduleMageAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
   set({ animatingUnits: { [attacker.id]: 'attacking' } });
   setTimeout(() => {
     set({ activeArcaneExplosion: { epicenter: target.position } });
@@ -86,6 +100,7 @@ export const scheduleMageAttack = (set: AnimationSet, get: AnimationGet, attacke
 };
 
 export const scheduleAssassinAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
   set({ animatingUnits: { [attacker.id]: 'attacking' } });
   setTimeout(() => {
     set({ activeShadowSlash: { target: target.position } });
@@ -103,6 +118,7 @@ export const scheduleAssassinAttack = (set: AnimationSet, get: AnimationGet, att
  * de onde ele partiu — a animação não move ninguém.
  */
 export const scheduleHeavyMelee = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, fromPos: HexCoordinates, didMove: boolean) => {
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
   const espera = didMove ? 400 : 200;
   set({ animatingUnits: { [attacker.id]: 'attacking' } });
   setTimeout(() => {
@@ -116,6 +132,7 @@ export const scheduleHeavyMelee = (set: AnimationSet, get: AnimationGet, attacke
 };
 
 export const scheduleCleaveAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, color: 'gold' | 'cyan') => {
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
   set({ animatingUnits: { [attacker.id]: 'attacking' } });
   setTimeout(() => {
     set({ activeCleave: { source: attacker.position, target: target.position, color } });
@@ -128,6 +145,7 @@ export const scheduleCleaveAttack = (set: AnimationSet, get: AnimationGet, attac
 };
 
 export const scheduleMeleeAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
   set({ animatingUnits: { [attacker.id]: 'attacking' } });
   setTimeout(() => {
     set({ animatingUnits: animations });
@@ -143,6 +161,7 @@ export const scheduleSpellCardAnimation = (
   target: HexCoordinates | HexCoordinates[],
   duration: number = 800,
 ) => {
+  if (!ANIMACOES_LIGADAS) { set({ dyingUnits: {} }); return; }
   set({ [stateKey]: target });
   setTimeout(() => set({ [stateKey]: null, dyingUnits: {} }), duration);
 };

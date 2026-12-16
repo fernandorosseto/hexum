@@ -3,6 +3,7 @@ import { generateHexMap, hexToPixel, HEX_SIZE } from './HexUtils';
 import { BOARD_RADIUS, HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { unidadeDesenhadaEm } from './dyingLayer';
+import { ANIMACOES_LIGADAS } from '../art/motion';
 
 interface HexGridProps {
   validMoves: HexCoordinates[];
@@ -129,12 +130,13 @@ export const HexGrid: React.FC<HexGridProps> = ({
             )}
             {isMoveTarget && !unit && (
               <circle r="7" className="fill-emerald-400/60 pointer-events-none">
-                <animate attributeName="r" values="5;8;5" dur="3s" repeatCount="indefinite" />
+                {/* SMIL não obedece a regra de CSS que zera animação: sai daqui. */}
+                {ANIMACOES_LIGADAS && <animate attributeName="r" values="5;8;5" dur="3s" repeatCount="indefinite" />}
               </circle>
             )}
             {isSpawnTarget && !unit && (
               <circle r="8" className="fill-cyan-400/40 stroke-cyan-300/60 stroke-1 pointer-events-none">
-                <animate attributeName="opacity" values="0.3;0.8;0.3" dur="1.5s" repeatCount="indefinite" />
+                {ANIMACOES_LIGADAS && <animate attributeName="opacity" values="0.3;0.8;0.3" dur="1.5s" repeatCount="indefinite" />}
               </circle>
             )}
           </g>

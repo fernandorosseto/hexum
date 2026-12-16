@@ -1,8 +1,14 @@
 import React from 'react';
+import { ESMALTE, PEDRA } from '../art/tokens';
 
 /**
  * Definições SVG compartilhadas (gradientes, filtros).
  * Extraído do HexMap.tsx para reutilização e legibilidade.
+ *
+ * As medalhas de jogador (`unit-p1-bg` / `unit-p2-bg`) saem dos TOKENS. Antes
+ * eram ciano-600 e rosa-600 cravados aqui, enquanto o `--p1-hex` do CSS dizia
+ * verde e roxo: o jogo identificava dono por dois pares de cor ao mesmo tempo.
+ * Ver `Design_Visual.md` §5.
  */
 export const SvgDefs: React.FC = () => (
   <defs>
@@ -31,16 +37,16 @@ export const SvgDefs: React.FC = () => (
       <stop offset="100%" stopColor="#bae6fd" />
     </linearGradient>
     <linearGradient id="unit-p1-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#0891b2" /> {/* cyan-600 */}
-      <stop offset="100%" stopColor="#155e75" /> {/* cyan-800 */}
+      <stop offset="0%" stopColor={ESMALTE.p1.base} />
+      <stop offset="100%" stopColor={ESMALTE.p1.escuro} />
     </linearGradient>
     <linearGradient id="unit-p2-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#e11d48" /> {/* rose-600 */}
-      <stop offset="100%" stopColor="#9f1239" /> {/* rose-800 */}
+      <stop offset="0%" stopColor={ESMALTE.p2.base} />
+      <stop offset="100%" stopColor={ESMALTE.p2.escuro} />
     </linearGradient>
     <linearGradient id="unit-exhausted-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#334155" /> {/* slate-700 */}
-      <stop offset="100%" stopColor="#0f172a" /> {/* slate-900 */}
+      <stop offset="0%" stopColor={PEDRA[600]} />
+      <stop offset="100%" stopColor={PEDRA[900]} />
     </linearGradient>
     <linearGradient id="meteor-trail" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stopColor="transparent" />

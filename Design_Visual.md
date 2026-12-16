@@ -1,0 +1,367 @@
+# Design Visual do Hexum
+
+Proposta de identidade visual, as técnicas para produzi-la e a ordem em que
+isso deve ser feito. A sequência executável está na **Fase 7** do
+[`Plano_Implementacao.md`](./Plano_Implementacao.md).
+
+> **Estado:** a Fase 7.0 está feita — a arte raster das unidades saiu, a
+> animação está desligada atrás de um interruptor, e os glifos provisórios
+> deste documento já estão no jogo. Tudo daqui para a frente é proposta.
+
+---
+
+## 1. O diagnóstico, antes da proposta
+
+Não dá para propor estilo sem dizer o que está errado. Quatro coisas, e nenhuma
+delas é "a arte é feia":
+
+**1. O jogo tem nove cores de sinal competindo.** No tabuleiro, ao mesmo tempo:
+amarelo = seleção, vermelho = alvo, esmeralda = movimento, ciano = invocação,
+verde = veneno, laranja = queimadura, ciano de novo = atordoado, amarelo de novo
+= invulnerável, azul = enjoo de invocação. Duas delas repetem matiz com
+significado diferente, e **vermelho de "alvo hostil" era a mesma família do rosa
+que marcava o p2**. Isso não se conserta pintando melhor: conserta-se tirando
+cor do sistema.
+
+**2. Havia dois pares de cor de jogador rodando juntos.** O sprite desenhava
+ciano/rosa (`UnitSprite.tsx`), o CSS dizia verde/roxo (`--p1-hex: #0b622f`,
+`--p2-hex: #602471`) e os logs chamavam os jogadores de "Blue" e "Purple". Três
+respostas para "de quem é esta peça".
+
+**3. Nada tinha fonte única.** Cada arquivo escolhia a própria cor na mão. Não
+existia um lugar para mudar o visual do jogo — existiam trinta.
+
+**4. O peso.** `dist/` tinha ~19 MB, e **15 MB eram duas imagens**: `hexum.png`
+(8,9 MB) e `muralha_gelo.png` (6,4 MB). As oito artes de unidade somavam mais
+3 MB. Um jogo de tabuleiro de 37 casas baixava mais do que precisa um jogo de
+tiro.
+
+Medido depois da Fase 7.0: **19 MB → 9,6 MB**, e os 8,9 MB que sobram são um
+arquivo só, o logo do menu, que a Fase 7.8 ainda troca. O alvo final é
+**abaixo de 1 MB**.
+
+---
+
+## 2. A proposta: **Heráldica de Esmalte**
+
+> Peças que são **brasões**: silhueta chapada de alto contraste, em esmalte de
+> uma cor só, sobre pedra cortada. Sem gradiente dentro da figura, sem
+> sombreamento pintado, sem perspectiva. Um único metal — latão — e ele é o
+> único brilho do jogo.
+
+O jogo é xadrez encontrando Magic num tabuleiro hexagonal. A heráldica é o
+vocabulário nativo desse cruzamento: é literalmente o sistema que a Europa
+inventou para **identificar quem é quem num campo, à distância, no meio da
+confusão** — que é exatamente o problema de um tabuleiro com 14 peças, badges de
+HP, realce de alcance e marcadores de buff.
+
+### As três regras que fazem a identidade
+
+**Regra 1 — O CORTE.** Todo canto do jogo é cortado em 30°, nunca arredondado.
+Tile, medalha, carta, botão, painel, caixa de log: o ângulo do hexágono do
+tabuleiro propagado para dentro da interface. É a assinatura, e ela não custa
+nada: é uma variável de CSS e uma função de SVG.
+
+**Regra 2 — DUAS TINTAS E UM METAL.** O jogo inteiro usa dois esmaltes (um por
+jogador) mais latão. As peças se distinguem por **forma**, não por cor. Cor
+nova só entra no sistema se tirar outra.
+
+**Regra 3 — SILHUETA PRIMEIRO.** Nenhuma peça é aprovada antes de ser
+reconhecível **em preto chapado, a 32px**. Detalhe interno é luxo; silhueta é
+função.
+
+### Por que esta e não outra
+
+| Candidato | Por que não |
+| --- | --- |
+| **Nanquim e aguada** (pincel, papel, aquarela) | Lindíssimo e muito distinto. Mas é raster (volta o peso), é difícil manter 30 cartas coerentes sem mão treinada, e **não recolore**: você desenharia cada peça duas vezes, uma por jogador. |
+| **Papel recortado** (camadas chapadas + uma sombra) | Leve, vetorial, simpático. Perde no tom: o jogo é tático e tenso, e papercraft puxa para o fofo. É a segunda opção se você quiser o jogo mais leve e menos sério. |
+| **Pixel art** | O mais barato de produzir. Mas fixa a resolução, briga com os badges numéricos em cima da peça, e a 37 casas vira ruído. |
+| **3D / low-poly isométrico** | Bonito, caro, e hexágono com perspectiva atrapalha a leitura de distância — que é a mecânica inteira do jogo. |
+
+A heráldica ganha nas três restrições que o projeto tem de verdade: **é
+produzível por uma pessoa**, **escala para dezenas de cartas** e **é leve por
+construção**.
+
+---
+
+## 3. A decisão mais importante: o tabuleiro vai CLAREAR
+
+Hoje o jogo é escuro sobre foto escura, com peças em neon saturado por cima.
+É a estética de 2012 e tem um custo real: contraste baixo entre tabuleiro e
+fundo, e saturação alta demais nas peças para compensar.
+
+**Proposta: superfície clara, peça escura.** Tabuleiro em pedra clara, peças em
+esmalte saturado, latão como único brilho. É o que faz o jogo parecer um
+tabuleiro de verdade numa mesa bem iluminada em vez de uma masmorra — e é o que
+"leve e polido" quer dizer na prática.
+
+O tema escuro continua existindo: com os tokens, é uma troca de valores, não uma
+reescrita. Mas o **padrão deve ser o claro**.
+
+---
+
+## 4. Personagens: a técnica
+
+### A grade
+
+**24×24, margem de 2.** Nada encosta na borda. Traço base **2 unidades**, e as
+exceções (2,2 / 2,4 / 2,6) existem para hierarquia, não por acaso.
+
+**Só os ângulos do hexágono:** 0°, 30°, 60°, 90°, 120°, 150°. Curva só onde a
+forma É curva (um arco de arco, um halo). Essa única regra é o que faz nove
+desenhos feitos em dias diferentes parecerem a mesma família.
+
+### A primitiva por papel
+
+Cada classe recebe **uma primitiva dominante**, e é ela que separa duas peças a
+20px, quando o detalhe já morreu:
+
+| Primitiva | Lê como | Classes |
+| --- | --- | --- |
+| **Triângulo / ponta** | rápido, letal | Assassino (capuz pontudo) |
+| **Retângulo / topo chato** | pesado, lento | Cavaleiro (elmo), Estrutura (alvenaria) |
+| **Círculo** | sagrado, autoridade | Clérigo (halo), Rei (coroa) |
+| **Hexágono** | arcano | Alquimista (selo) — e é o motivo do jogo |
+| **Diagonal** | alcance | Lanceiro (haste), Arqueiro (flecha) |
+
+### A coisa que rompe o círculo
+
+**Cada peça tem exatamente UM elemento que cruza a borda da medalha**: a ponta
+da lança, a flecha, as pontas da coroa, a crista do elmo. É o gancho de
+silhueta — é por ele que você reconhece a peça antes de ler o desenho. Um só:
+dois viram ruído.
+
+### O que NÃO entra no glifo
+
+Gradiente, filtro, sombra, textura. O brilho mora na **medalha** (o disco de
+esmalte), nunca no desenho. Preto é permitido só como entalhe interno — fresta
+de visor, vazio do capuz — e sempre com opacidade, nunca chapado.
+
+### A regra que faz a peça servir aos dois jogadores
+
+**O glifo pinta por `currentColor`.** Ele não sabe de que cor é: quem o usa
+decide. É por isso que a mesma arte serve ao p1 e ao p2, à carta na mão, ao
+construtor de deck e ao tutorial — sem segunda arte, sem segunda exportação,
+sem um arquivo saindo de sincronia com o outro. Há teste que falha se um glifo
+cravar a própria cor.
+
+### Onde isso já está
+
+`client/src/art/UnitGlyph.tsx`. Os nove glifos de hoje são **provisórios** —
+existem para o jogo continuar jogável e para provar as regras acima rodando.
+Substituir é trocar os caminhos nesse arquivo; **nenhum outro arquivo precisa
+mudar**. Era esse o ponto de tirar o `includes` de cor e id de dentro do motor
+de desenho.
+
+Pela prova de 32px, os dois que mais pedem a arte de verdade são **Lanceiro**
+(a haste está lendo como flecha, invadindo o território do Arqueiro) e
+**Estrutura** (lê como caixa, não como muralha).
+
+---
+
+## 5. A paleta
+
+Valores exatos. Vivem em `client/src/art/tokens.ts`, espelhados no `:root` do
+`index.css`. **Nenhum componente inventa cor.**
+
+### Pedra — a superfície
+
+| Token | Valor | Onde |
+| --- | --- | --- |
+| `PEDRA[50]` | `#F2F5F8` | tabuleiro claro, casa livre |
+| `PEDRA[100]` | `#DDE3EA` | texto sobre escuro, aresta do tile |
+| `PEDRA[300]` | `#8E9AA8` | texto secundário, traço frio |
+| `PEDRA[400]` | `#5C6977` | peça exausta (o cinza que diz "já jogou") |
+| `PEDRA[600]` | `#2E3742` | painel, carta |
+| `PEDRA[700]` | `#232A33` | painel recuado |
+| `PEDRA[800]` | `#1B2027` | fundo do tema escuro |
+| `PEDRA[900]` | `#14181D` | o mais fundo |
+
+### Latão — o único metal, o único brilho
+
+| Token | Valor | Onde |
+| --- | --- | --- |
+| `LATAO.claro` | `#E0B056` | seleção, foco, a coroa do Rei |
+| `LATAO.base` | `#C8912F` | borda de carta de artefato, aro do turno ativo |
+| `LATAO.escuro` | `#A97C2C` | sombra do metal |
+
+Latão é caro de propósito: se ele aparecer em tudo, para de significar "olhe
+aqui".
+
+### Esmalte — de quem é a peça
+
+| | base | claro | escuro |
+| --- | --- | --- | --- |
+| **p1** | `#2E6FA8` | `#5FA3D9` | `#1C4568` |
+| **p2** | `#A83A3A` | `#D96A5F` | `#6E2222` |
+
+Azul e vermelho sobrevivem a daltonismo vermelho-verde, que é o tipo comum — e
+é por isso que o **par de sinal não pode ser vermelho e verde** (§7). Para
+proteger também o caso raro: o aro da medalha do p2 é **entalhado**, o do p1 é
+**contínuo**. A peça se identifica por forma mesmo sem cor nenhuma.
+
+---
+
+## 6. As cartas
+
+**Uma carta é um objeto tipográfico, não uma moldura com uma figura dentro.**
+
+A grade:
+
+```
+┌──────────────────┐   custo:  hexágono de latão, canto superior esquerdo
+│ ⬡3        NOME   │   nome:   uma linha, corta com reticências, nunca duas
+│ ┌──────────────┐ │   janela: o GLIFO grande, sobre o esmalte do dono
+│ │              │ │   faixa:  UNIDADE · FEITIÇO · ARTEFATO
+│ │    glifo     │ │   texto:  a regra, em até três linhas
+│ │              │ │   stats:  ⚔ e ♥ no rodapé, só em unidade
+│ └──────────────┘ │
+│ ─── UNIDADE ──── │
+│ regra da carta   │
+│ ⚔1          ♥4  │
+└──────────────────┘
+```
+
+**A regra que vale mais do que a arte:** a janela da carta mostra **o mesmo
+glifo que a peça no tabuleiro**. Aprender o ícone na mão passa a ensinar o
+tabuleiro. Antes era uma arte na carta e outra coisa na peça, e a mão não
+ensinava nada — já está corrigido em `HandUI`.
+
+Tipo de carta se distingue por **o corte e a faixa**, não por cor de fundo: a
+mão precisa ser lida como um conjunto, e cinco fundos diferentes destroem isso.
+
+Tipografia: uma fonte de display para nomes, uma de texto para regras, escala
+modular (12 / 14 / 16 / 20 / 28). Hoje é Inter em tudo, o que é defensável e
+quase certamente deve ficar até a Fase 7.6.
+
+---
+
+## 7. Tiles, tabuleiro e o sistema de sinal
+
+### O tile não é arte, é superfície
+
+O tabuleiro precisa sobreviver a 14 peças, realce de alcance e marcador de
+estado por cima. Então:
+
+- **Faixa de luminosidade estreita** — o tabuleiro inteiro vive em ~10% de
+  variação de valor. Tile com textura forte compete com a peça e perde.
+- **Uma fonte de luz, do alto à esquerda.** Uma sombra curta por peça, uma
+  sombra interna suave no aro do tabuleiro. É isso que lê como "polido"; não
+  é brilho, é consistência de luz.
+- **O corte na aresta do tile**, que amarra o tabuleiro ao resto da UI.
+
+### O sistema de sinal — o maior ganho disponível
+
+Nove cores viram **um metal mais a forma**:
+
+| O que | Como | Por quê |
+| --- | --- | --- |
+| **Seleção** | aro de latão, e o corte da casa se abre | latão já é "olhe aqui" |
+| **Alcance de movimento** | ponto central claro + aresta acesa | achromático, não disputa matiz |
+| **Alvo hostil** | quatro traços de **mira** nos chanfros, na cor do dono do alvo | hostilidade pela FORMA; a cor continua sendo "de quem é" |
+| **Invocação** | aresta tracejada | tracejado = "ainda não é seu" |
+| **Estado (veneno, queimadura, atordoado…)** | sai do tile, vai para o **anel de marcadores** da peça | estado é da peça, não da casa |
+
+Repare no truque central: **alvo hostil não ganha cor nova**. Era vermelho, e
+vermelho já era a cor do p2. Agora a mira é desenho, e a cor segue significando
+uma coisa só.
+
+---
+
+## 8. O fundo
+
+Sai a fotografia. Entra: **gradiente chapado da pedra + vinheta + um padrão
+hexagonal de baixíssimo contraste** (≤4% de luminância), parado. Resolve três
+coisas de uma vez — contraste com o tabuleiro, peso do arquivo, e o fundo parar
+de competir com o jogo.
+
+`hexum.png` (8,9 MB) vira um **lockup vetorial**: a palavra desenhada em cima
+de um hexágono cortado, em latão sobre pedra. Um logo de jogo de tabuleiro não
+precisa ser uma pintura — precisa funcionar a 32px no favicon e a 1200px na
+loja, e é vetor que faz isso.
+
+Isso mata a **dívida 2** do `CLAUDE.md` inteira, e não "mexe em arte" no sentido
+que a adiou: não há o que repintar, há o que desenhar de novo em vetor.
+
+---
+
+## 9. Animação: por que está desligada, e o orçamento para religar
+
+`ANIMACOES_LIGADAS = false` em `client/src/art/motion.ts`. O jogo está **parado
+de propósito**, para a animação ser redesenhada uma a uma.
+
+Desligar é seguro porque animação aqui **sempre foi apresentação e nunca
+escreveu regra** — é a separação simulação/apresentação do `CLAUDE.md` §4. Há
+teste que prova: com a animação desligada, o alvo morre igual, na hora, e
+nenhum timer pendente mexe em nada depois.
+
+Efeito colateral medido: **o turno da IA caiu de 12–16s para ~4,4s**. Aquele
+tempo era o das animações sendo vistas uma a uma, nunca cálculo.
+
+Quando religar, cada efeito entra com orçamento:
+
+| Pergunta | Resposta exigida |
+| --- | --- |
+| O que esta animação **informa** que o estado final não informa? | Se não houver resposta, o efeito não entra. |
+| Quanto tempo? | Ataque ≤ 250ms. Morte ≤ 400ms. Feitiço ≤ 600ms. Acima disso, o jogador espera. |
+| É cancelável? | Tem que ser. Nenhuma ação pode ficar presa esperando desenho. |
+| Respeita `prefers-reduced-motion`? | Já respeita: a regra está no `index.css`. |
+
+A rede de regressão da coreografia antiga continua viva — os testes que guardam
+"a animação não é dona do estado" rodam com o interruptor forçado em `true`,
+justamente para estarem lá na hora de religar.
+
+---
+
+## 10. Ferramentas e pipeline
+
+**Desenhar:** Figma (de graça, com componentes e variantes — o que importa aqui)
+ou Inkscape / Affinity Designer. O que não pode é desenhar em raster: Photoshop
+e Procreate produzem o problema que acabamos de tirar.
+
+**O fluxo:**
+
+1. Desenhe na grade de 24, com a régua nos ângulos permitidos.
+2. Achate tudo (`flatten`) — nada de grupo, máscara ou efeito vivo no export.
+3. Exporte SVG e passe no **SVGO** (`npx svgo --multipass`).
+4. Troque toda cor por `currentColor`.
+5. Cole o caminho em `art/UnitGlyph.tsx`. **Orçamento: ≤ 30 caminhos por peça.**
+6. Rode a folha de contato (§11) e olhe.
+
+**O que nunca entra:** `<filter>`, `<feGaussianBlur>` e sombra dentro do glifo.
+São o que faz SVG ficar lento quando há quatorze deles na tela ao mesmo tempo.
+
+---
+
+## 11. Como se verifica que está bom
+
+Quatro testes, e os três primeiros são de olho:
+
+1. **Teste de 32px.** Monte a folha de contato com todos os glifos lado a lado,
+   a 96 / 32 / 20px. Se duas peças se confundem a 32, o desenho está errado —
+   não a tela.
+2. **Teste de silhueta.** A mesma folha, tudo em preto chapado sobre claro. É a
+   prova real: silhueta que não identifica a classe não se conserta com detalhe.
+3. **Teste de tabuleiro cheio.** Catorze peças, badges, realce e um feitiço
+   ativo. É onde o estilo morre, não no ícone isolado.
+4. **Contraste.** Texto ≥ 4.5:1. Realce de casa distinguível em escala de
+   cinza — se sumir, o sinal estava dependendo só de matiz.
+
+O script que monta a folha de contato lendo os glifos direto do código está em
+`/tmp/.../sheet.cjs` nesta sessão; a Fase 7.4 o traz para dentro do repositório,
+onde ele vira o olho oficial do projeto.
+
+---
+
+## 12. O que a Fase 7.0 já deixou pronto
+
+- `client/src/art/tokens.ts` — paleta, o corte, a grade. Fonte única.
+- `client/src/art/UnitGlyph.tsx` — os nove glifos, provisórios, recoloríveis.
+- `client/src/art/glyphMap.ts` — classe → glifo, como dado.
+- `client/src/art/motion.ts` — o interruptor de animação.
+- `client/src/art/arte.test.tsx` — 15 testes: toda classe desenha, nada crava
+  cor, nenhum raster de unidade volta, e desligar animação não muda uma regra.
+- Os gradientes de medalha e o `--p1-hex`/`--p2-hex` do CSS agora leem dos
+  tokens: acabou o jogo com dois pares de cor de jogador.
+- `dist/`: **19 MB → 9,6 MB**.

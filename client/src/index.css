@@ -2,8 +2,13 @@
 @import "tailwindcss";
 
 :root {
-  --p1-hex: #0b622f;
-  --p2-hex: #602471;
+  /* Espelha `art/tokens.ts`. Eram verde e roxo aqui enquanto o tabuleiro
+     desenhava ciano e rosa — dois pares de cor de jogador no mesmo jogo. */
+  --p1-hex: #2e6fa8;
+  --p2-hex: #a83a3a;
+  --latao: #c8912f;
+  --pedra-900: #14181d;
+  --pedra-100: #dde3ea;
   font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
@@ -69,6 +74,38 @@ body {
 }
 
 .animate-lightning { animation: lightning-strike 0.5s ease-out; }
+
+/*
+ * CHAVE GERAL DE ANIMAÇÃO.
+ *
+ * `art/motion.ts` escreve `data-animacoes` no <html>. Em "off" o jogo inteiro
+ * para: pega os `@keyframes` daqui de cima, os utilitários do Tailwind
+ * (`animate-pulse`, `animate-ping`, `animate-spin`) e toda transição de CSS,
+ * inclusive em componente que ninguém se lembra de ter escrito. O que não
+ * passa por CSS — framer-motion e SMIL — é desligado no TSX.
+ *
+ * Nada aqui toca estado de jogo: animação sempre foi apresentação.
+ */
+html[data-animacoes='off'] *,
+html[data-animacoes='off'] *::before,
+html[data-animacoes='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/*
+ * E o respeito à preferência do sistema, que faltava: quem pede menos
+ * movimento no sistema operacional tem direito a ele aqui também.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* Utilitário: esconde scrollbar mantendo scroll funcional */
 .scrollbar-hide {

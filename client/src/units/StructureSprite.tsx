@@ -2,7 +2,9 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import type { Unit } from 'shared';
 import { HEX_SIZE } from '../board/HexUtils';
-import muralhaGeloImg from '../assets/icons/muralha_gelo.png';
+import { EstruturaGlyph } from '../art/UnitGlyph';
+import { entradaDePeca } from '../art/motion';
+import { esmalteDe } from '../art/tokens';
 
 interface Props {
   unit: Unit;
@@ -21,7 +23,8 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, isTargetabl
   // Shift ligeiramente para cima para dar o efeito 3D de elevação a partir da base do hexágono
   const y = -size * 0.58; 
 
-  const neonColor = isP1 ? '#22d3ee' : '#fb7185'; // ciano / rosa
+  const esmalte = esmalteDe(unit.playerId);
+  const neonColor = esmalte.claro;
 
   let filterGlow = 'drop-shadow(0px 8px 12px rgba(0,0,0,0.5))';
   if (isSelected) {
@@ -34,9 +37,8 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, isTargetabl
 
   return (
     <motion.g 
-      initial={{ scale: 0, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      exit={{ scale: 0, opacity: 0, transition: { duration: 0.3 } }}
+      {...entradaDePeca}
+      data-unit-id={unit.id}
       className={`pointer-events-none ${animClass || ''}`}
       style={{ filter: filterGlow }}
     >
@@ -50,14 +52,13 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, isTargetabl
         filter="blur(8px)" 
       />
 
-      {/* Imagem PNG da Muralha de Gelo com a animação mantida */}
-      <image
-        href={muralhaGeloImg}
-        x={x}
-        y={y}
-        width={size}
-        height={size}
-      />
+      {/*
+        A Muralha era um PNG de 6,4 MB — sozinho, um terço do `dist/`. Virou
+        glifo vetorial, recolorido pelo esmalte do dono. Ver `Design_Visual.md`.
+      */}
+      <g transform={`translate(${x}, ${y})`} color={esmalte.claro}>
+        <EstruturaGlyph size={size} />
+      </g>
 
       {/* HP da Muralha (Grande, posicionado de forma legível no rodapé da estrutura) */}
       <text 

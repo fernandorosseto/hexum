@@ -77,4 +77,93 @@ Implementada sobre **Firebase** (Auth anônima + Firestore) em vez do par Node.j
 
 - [x] **Regra de fim por baralho:** derrota por baralho vazio implementada — quem precisa comprar e não tem carta perde, e a tela de fim de jogo informa o motivo (`winReason`). Uma partida sem abate de Rei termina por volta do turno 35.
 - [x] **Limite de tamanho de mão:** 5 cartas na virada do turno; o excedente é descartado pelo próprio jogador (fase `END_PHASE`), e a IA resolve o próprio descarte.
-- [ ] **Peso dos assets:** `hexum.png` (8,9 MB) e `muralha_gelo.png` (6,4 MB) respondem pela maior parte dos ~19 MB do `dist/`.
+- [x] **Peso dos assets, metade:** `muralha_gelo.png` (6,4 MB) e as oito artes de unidade (~3 MB) saíram na Fase 7.0 e viraram glifo vetorial. `dist/`: 19 MB → 9,6 MB. O que sobra é `hexum.png` (8,9 MB), tratado na Fase 7.8.
+
+---
+
+## Fase 7: Identidade visual
+
+A lógica está madura; agora o jogo precisa parecer um jogo. O estilo proposto, a
+paleta com valores, as técnicas de desenho e os critérios de verificação estão
+em [`Design_Visual.md`](./Design_Visual.md) — **leia antes de pegar qualquer
+item desta fase**.
+
+A ordem abaixo não é arbitrária: cada etapa só depende das anteriores, e cada
+uma é entregável sozinha. Em particular, **superfície e sinal vêm antes das
+peças**: são o que mais muda a percepção por menos desenho, e é desenhando a
+peça sobre o fundo final que se descobre se ela funciona.
+
+### 7.0 Terra arrasada · **FEITO**
+
+- [x] Remover as oito artes raster de unidade, a Muralha de Gelo e o ícone de escudo.
+- [x] Glifos vetoriais provisórios no lugar (`art/UnitGlyph.tsx`), recoloríveis por `currentColor` — a mesma peça serve aos dois jogadores.
+- [x] Tokens visuais como fonte única (`art/tokens.ts`); gradientes de medalha e `--p1-hex`/`--p2-hex` passam a ler deles.
+- [x] Interruptor de animação (`art/motion.ts`), desligado: framer-motion, CSS, Tailwind e SMIL, todos atrás dele. `prefers-reduced-motion` respeitado.
+- [x] Carta na mão passa a mostrar **o mesmo glifo** da peça no tabuleiro.
+- [x] 15 testes: toda classe desenha, nenhum glifo crava cor, nenhum raster de unidade volta, e desligar animação não muda uma regra.
+- [x] Medido: `dist/` 19 → 9,6 MB; turno da IA 12–16s → 4,4s.
+
+### 7.1 Tokens completos
+
+Nada muda de aparência; tudo passa a ter um lugar.
+
+- [ ] Estender `art/tokens.ts`: escala tipográfica, espaçamento, elevação, raio e o **chanfro de 30°** como função utilitária (CSS `clip-path` e `points` de SVG saindo da mesma fonte).
+- [ ] Espelhar tudo em `:root` e **varrer o `client/` por cor literal** (`#`, `rgb(`, classes de cor do Tailwind) que não venha dos tokens.
+- [ ] Teste de guarda: componente novo com cor literal falha a suíte.
+
+### 7.2 A superfície: fundo, tabuleiro e tile
+
+O maior ganho de percepção por menos desenho.
+
+- [ ] Trocar `background.jpg` por gradiente + vinheta + padrão hexagonal de baixíssimo contraste, parado.
+- [ ] Tabuleiro **claro** como padrão (ver `Design_Visual.md` §3), tema escuro preservado como troca de tokens.
+- [ ] Tile com o corte na aresta, faixa de luminosidade estreita, uma fonte de luz do alto à esquerda.
+- [ ] Teste de tabuleiro cheio: 14 peças + badges + um feitiço ativo.
+
+### 7.3 O sistema de sinal
+
+Puro ganho de usabilidade; quase não é arte.
+
+- [ ] Reduzir as nove cores de sinal a **latão + forma** (`Design_Visual.md` §7).
+- [ ] Alvo hostil deixa de ter cor própria: vira **mira nos chanfros**, na cor do dono do alvo — some a colisão entre "vermelho = perigo" e "vermelho = p2".
+- [ ] Marcador de estado sai do tile e vai para o anel da peça.
+- [ ] Verificar em escala de cinza: realce que some sem matiz não passa.
+
+### 7.4 As peças, uma por vez
+
+- [ ] Trazer a **folha de contato** para o repositório (`npm run arte`): todos os glifos a 96/32/20px, em esmalte e em silhueta preta. É o olho oficial do projeto.
+- [ ] Redesenhar os nove glifos na ordem do pior para o melhor. Hoje os dois mais fracos são **Lanceiro** (lê como flecha) e **Estrutura** (lê como caixa).
+- [ ] Cada peça passa pelo teste de 32px e pelo de silhueta antes de entrar.
+- [ ] O aro entalhado do p2 (identificação sem depender de cor).
+
+### 7.5 As cartas
+
+- [ ] Grade de carta (`Design_Visual.md` §6): custo em hexágono de latão, nome de uma linha, janela do glifo, faixa de tipo, regra, stats.
+- [ ] Tipo distinguido pelo **corte e pela faixa**, não por fundo colorido.
+- [ ] Aplicar a mesma carta na mão, no detalhe e no construtor de deck — um componente, três tamanhos.
+
+### 7.6 HUD, menus e tipografia
+
+- [ ] Painéis, botões, log de combate e placar com o corte e os tokens.
+- [ ] Escolher a fonte de display (a de texto pode continuar Inter) e aplicar a escala modular.
+- [ ] Tela de fim de jogo, lobby e construtor de deck alinhados.
+
+### 7.7 Animação, uma a uma
+
+- [ ] Religar `ANIMACOES_LIGADAS` só depois que houver pelo menos uma animação redesenhada.
+- [ ] Cada efeito entra com orçamento (`Design_Visual.md` §9): o que informa, quanto dura, se é cancelável.
+- [ ] Ordem sugerida: dano → morte → ataque corpo a corpo → projétil → feitiços.
+- [ ] Manter o turno da IA curto: a espera por animação não pode voltar aos 12–16s sem decisão explícita.
+
+### 7.8 O peso que sobra
+
+- [ ] `hexum.png` (8,9 MB) vira lockup **vetorial** — e com ele morre a dívida 2 inteira.
+- [ ] Alvo: `dist/` **abaixo de 1 MB**.
+- [ ] Favicon e ícones da loja saindo do mesmo vetor.
+
+### 7.9 Som
+
+- [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.
+
+> **Meta da Fase 7:** um print do jogo é reconhecível como Hexum sem o logo
+> aparecer.
