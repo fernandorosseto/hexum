@@ -6,16 +6,14 @@ import { useGameStore } from '../store/gameStore';
 import { UnitGlyph } from '../art/UnitGlyph';
 import { ANIMACOES_LIGADAS, entradaDePeca } from '../art/motion';
 import { esmalteDe, PEDRA, sombraDePeca } from '../art/tokens';
+import { temaAtual, varTema } from '../art/tema';
 import { HEX_SIZE } from './HexUtils';
-import { BuffIcon } from '../assets/icons/VectorIcons';
 import { LightningAnimation } from '../animations';
 import { StructureSprite, UnitBadges, UnitBuffs, ShieldAura, UnitEquipment } from '../units';
 
 interface Props {
   unit: Unit;
   isSelected?: boolean;
-  isTargetable?: boolean;
-  targetColor?: 'red' | 'green';
   animation?: 'attacking' | 'damaged' | 'healing' | 'lightning';
   /** Reservados para a animação de investida do Lanceiro (ainda não usados aqui). */
   thrustTarget?: HexCoordinates;
@@ -23,8 +21,16 @@ interface Props {
   thrustAngle?: number;
 }
 
+/**
+ * `isTargetable` e `targetColor` SAÍRAM na 7.3, e não por limpeza: eram o
+ * clarão vermelho de "pode atacar" e o verde de "pode apoiar", desenhados na
+ * peça. Vermelho já era a cor do p2, então o mesmo matiz significava "perigo"
+ * e "de quem é" ao mesmo tempo, e o par vermelho/verde é exatamente o que o
+ * daltonismo mais comum apaga. Quem diz "esta casa é alvo" agora é a MIRA no
+ * tile (`art/sinal.ts`): forma, na cor do DONO do alvo.
+ */
 export const UnitSprite: React.FC<Props> = ({ 
-  unit, isSelected, isTargetable, targetColor, animation
+  unit, isSelected, animation
 }) => {
   const gameState = useGameStore(state => state);
   const fearInfo = getFearStatus(unit, gameState);
@@ -39,8 +45,6 @@ export const UnitSprite: React.FC<Props> = ({
       <StructureSprite 
         unit={unit} 
         isSelected={isSelected} 
-        isTargetable={isTargetable} 
-        targetColor={targetColor} 
         animClass={animation === 'damaged' ? 'animate-shake animate-damage-flash' : ''} 
       />
     );
@@ -67,9 +71,15 @@ export const UnitSprite: React.FC<Props> = ({
   // direita, na mesma luz do alto à esquerda que dá o gradiente do tile. É a
   // consistência da luz que lê como "polido" — ver `SOMBRA_PECA` nos tokens.
   const sombraApoio = sombraDePeca();
-  let groupFilter = sombraApoio;
-  if (isSelected) groupFilter = `${sombraApoio} drop-shadow(0px 0px 20px rgba(250,204,21,0.6))`;
-  else if (isTargetable) groupFilter = targetColor === 'green' ? `${sombraApoio} drop-shadow(0px 0px 16px rgba(34,197,94,0.7))` : `${sombraApoio} drop-shadow(0px 0px 16px rgba(239,68,68,0.7))`;
+  // Só a seleção acende, e acende em LATÃO. Os clarões vermelho e verde de
+  // "atacável" / "alvo de apoio" saíram: quem diz isso agora é a MIRA no tile
+  // (`art/sinal.ts`), e ela diz na cor do dono — vermelho tinha virado "perigo"
+  // e "do p2" ao mesmo tempo.
+  // O latão do destaque vem do TEMA: `LATAO.claro` sobre o tile claro dá
+  // contraste 1,55 e a seleção some em escala de cinza. Ver `art/tokens.ts`.
+  const groupFilter = isSelected
+    ? `${sombraApoio} drop-shadow(0px 0px 18px ${temaAtual().destaque}99)`
+    : sombraApoio;
 
   let animClass = '';
   if (ANIMACOES_LIGADAS) {
@@ -83,14 +93,19 @@ export const UnitSprite: React.FC<Props> = ({
   const rBase = HEX_SIZE * (70 / 90);
   const rAura = HEX_SIZE * (74 / 90);
   const rSelected = HEX_SIZE * (76 / 90);
-  const rPing = HEX_SIZE * (78 / 90);
 
   // O glifo ocupa ~62% do diâmetro da medalha: sobra anel de esmalte em volta,
   // que é o que diz de quem é a peça. Encher o círculo mata essa leitura.
   const glifoLado = rBase * 1.24;
   const glifoOffset = -glifoLado / 2;
 
-  const sicknessInnerR = HEX_SIZE * (24 / 90);
+  // Até três estados no anel. O enjoo entra como mais um: ele é estado da
+  // peça como qualquer outro, e desde a 7.3 não tem mais cor própria no tile.
+  const marcadores: Buff[] = [
+    ...(hasSickness ? [{ type: 'summoningSickness', duration: 0 } as unknown as Buff] : []),
+    ...displayBuffs,
+  ].slice(0, 3);
+  const artefatos = (unit.equippedArtifacts || []).slice(0, 1);
 
   return (
     <motion.g 
@@ -108,23 +123,9 @@ export const UnitSprite: React.FC<Props> = ({
         className={!isMovementSpent && ANIMACOES_LIGADAS ? 'animate-pulse' : ''}
       />
 
-      {/* Anel pulsante de alvo atacável */}
-      {isTargetable && (
-        <circle 
-          cx="0" cy="0" r={rPing}
-          fill="none"
-          stroke={targetColor === 'green' ? 'rgba(34,197,94,0.6)' : 'rgba(239,68,68,0.6)'}
-          strokeWidth={HEX_SIZE * 4 / 90}
-          className={ANIMACOES_LIGADAS ? 'animate-ping' : ''}
-        />
-      )}
-
-      {/* Anel de Seleção */}
+      {/* Anel de Seleção — latão, e só ele. */}
       {isSelected && (
-        <circle cx="0" cy="0" r={rSelected} fill="none" stroke="#facc15" strokeWidth={HEX_SIZE * 6 / 90} />
-      )}
-      {isTargetable && !isSelected && (
-        <circle cx="0" cy="0" r={rSelected} fill="none" stroke={targetColor === 'green' ? '#22c55e' : '#ef4444'} strokeWidth={HEX_SIZE * 6 / 90} />
+        <circle cx="0" cy="0" r={rSelected} fill="none" stroke={varTema('destaque')} strokeWidth={HEX_SIZE * 6 / 90} />
       )}
 
       {/* Fundo Exausto */}
@@ -170,36 +171,32 @@ export const UnitSprite: React.FC<Props> = ({
         {hasShield && <ShieldAura key="shield-aura" />}
       </AnimatePresence>
 
-      {/* Indicador de Summoning Sickness (Enjoo de Invocação) */}
+      {/*
+        Enjoo de invocação. Era um banho índigo sobre a medalha mais um ícone
+        girando — ou seja, uma SEXTA cor de sinal, e a única pista de que a
+        peça ainda não pode agir vinha do matiz. Agora é um véu ACROMÁTICO (a
+        peça "ainda não acordou") e o estado desenha no anel, com os outros.
+      */}
       {hasSickness && (
-        <g>
-          <circle cx="0" cy="0" r={rBase} fill="rgba(49, 46, 129, 0.4)" />
-          <circle cx="0" cy="0" r={sicknessInnerR} fill="rgba(15, 23, 42, 0.85)" stroke="rgba(56, 189, 248, 0.4)" strokeWidth={HEX_SIZE * 2 / 90} className={ANIMACOES_LIGADAS ? 'animate-pulse' : ''} />
-          <svg 
-            x={-sicknessInnerR * 0.65} 
-            y={-sicknessInnerR * 0.65} 
-            width={sicknessInnerR * 1.3} 
-            height={sicknessInnerR * 1.3} 
-            overflow="visible"
-            className={ANIMACOES_LIGADAS ? 'animate-spin' : ''}
-            style={ANIMACOES_LIGADAS ? { animationDuration: '6s' } : undefined}
-          >
-            <BuffIcon id="summoningSickness" size={sicknessInnerR * 1.3} />
-          </svg>
-        </g>
+        <circle cx="0" cy="0" r={rBase} fill={PEDRA[900]} opacity={0.42} />
       )}
 
-      {/* Indicadores de Status (Buffs e Artefatos) margeando a borda - Exibindo no máximo 1 de cada categoria */}
+      {/*
+        O ANEL DE MARCADORES. É aqui que o estado mora desde a 7.3 — saiu do
+        tile, onde era aura colorida. Por isso o anel passou a mostrar até
+        TRÊS estados em vez de um: com a cor do tile fora, quem não couber
+        aqui some da tela.
+      */}
       <UnitBuffs 
-        buffs={displayBuffs.slice(0, 1)} 
-        totalCount={(displayBuffs.length > 0 ? 1 : 0) + ((unit.equippedArtifacts && unit.equippedArtifacts.length > 0) ? 1 : 0)} 
+        buffs={marcadores} 
+        totalCount={marcadores.length + artefatos.length} 
         startIndex={0} 
       />
 
       <UnitEquipment 
-        artifacts={(unit.equippedArtifacts || []).slice(0, 1)} 
-        totalCount={(displayBuffs.length > 0 ? 1 : 0) + ((unit.equippedArtifacts && unit.equippedArtifacts.length > 0) ? 1 : 0)} 
-        startIndex={displayBuffs.length > 0 ? 1 : 0} 
+        artifacts={artefatos} 
+        totalCount={marcadores.length + artefatos.length} 
+        startIndex={marcadores.length} 
       />
 
 

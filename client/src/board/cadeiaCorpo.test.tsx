@@ -31,7 +31,7 @@ vi.mock('../art/motion', async (original) => ({
 describe('o corpo aparece na tela depois de um ataque de verdade', () => {
   const desenha = () => render(
     <svg>
-      <UnitLayer validAttacks={[]} validSpawns={[]} />
+      <UnitLayer />
     </svg>,
   );
 

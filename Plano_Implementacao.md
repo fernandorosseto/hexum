@@ -127,14 +127,34 @@ O maior ganho de percepção por menos desenho.
 > trama na escala do tabuleiro (lia como um segundo tabuleiro atrás do
 > primeiro).
 
-### 7.3 O sistema de sinal
+### 7.3 O sistema de sinal · **FEITO**
 
-Puro ganho de usabilidade; quase não é arte.
+Puro ganho de usabilidade; quase não é arte. Acabou sendo a etapa com mais
+desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
 
-- [ ] Reduzir as nove cores de sinal a **latão + forma** (`Design_Visual.md` §7).
-- [ ] Alvo hostil deixa de ter cor própria: vira **mira nos chanfros**, na cor do dono do alvo — some a colisão entre "vermelho = perigo" e "vermelho = p2".
-- [ ] Marcador de estado sai do tile e vai para o anel da peça.
-- [ ] Verificar em escala de cinza: realce que some sem matiz não passa.
+- [x] As nove cores de sinal viraram **latão + forma** (`art/sinal.ts`): seleção = aro de latão com o corte da casa ABERTO; movimento = ponto central + aresta acesa, acromáticos; invocação = aresta tracejada; cursor = aro tracejado fino.
+- [x] Alvo deixou de ter cor própria: é a **mira**, quatro traços sobre os chanfros laterais, na cor do DONO do alvo. Vale também para casa ocupada que é alvo de carta — caso que antes não ganhava sinal nenhum no tile.
+- [x] Marcador de estado saiu do tile e foi para o anel da peça, que passou a mostrar até três.
+- [x] O par vermelho/verde sumiu do jogo inteiro: saíram os clarões de "atacável"/"alvo de apoio" do sprite, e com eles a prop `targetColor` e a lista de feitiços de apoio que existia só para escolher entre as duas cores.
+- [x] Verificado em escala de cinza, no navegador: mira, seleção e alcance continuam todos distinguíveis sem matiz nenhum.
+- [x] A varredura de cor literal chegou a `board/` e `units/`, com teste de guarda. Faltava ali o verde e o roxo do par de cor de jogador ANTIGO, vivos no aro do badge de atributo.
+
+> **O que não estava previsto:** `BuffIcon` desenhava a letra **"b"** para os
+> onze estados. Qual estado era vinha só da cor da aura no tile — veneno
+> verde, queimadura laranja, atordoamento ciano. Tirar as auras sem desenhar
+> os onze teria APAGADO a informação, não movido. Por isso a 7.3 inclui
+> `art/BuffGlyph.tsx`, com doze glifos (os onze buffs mais o enjoo de
+> invocação), e por isso ela é "latão + FORMA" e não só "menos cor".
+
+> **O que o navegador desmentiu, de novo.** A mira foi desenhada um pouco
+> para FORA da casa, e dois dos quatro traços sumiam: os tiles saem em ordem
+> de mapa, então o realce de uma casa era pintado por cima pelo tile da
+> seguinte. O `HexGrid` virou duas camadas — as 37 faces, depois todo o sinal
+> — e a mira voltou para dentro da casa. Há teste para as duas coisas.
+> E o teste de escala de cinza pegou um erro antes do navegador:
+> `LATAO.claro` sobre o tile claro dá contraste 1,55, ou seja, a casa
+> selecionada quase sumia. O latão do destaque passou a ser do TEMA (escuro no
+> claro, claro no escuro).
 
 ### 7.4 As peças, uma por vez
 

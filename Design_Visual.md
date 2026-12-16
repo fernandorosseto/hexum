@@ -288,6 +288,25 @@ Repare no truque central: **alvo hostil não ganha cor nova**. Era vermelho, e
 vermelho já era a cor do p2. Agora a mira é desenho, e a cor segue significando
 uma coisa só.
 
+**Feito na 7.3**, em `art/sinal.ts`. Três coisas que a prancheta não previa:
+
+1. **Mover o estado para o anel exigiu DESENHAR o estado.** `BuffIcon`
+   desenhava a letra "b" para os onze buffs; qual era o estado vinha só da cor
+   da aura no tile. Tirar a aura sem desenhar teria apagado a informação. Daí
+   `art/BuffGlyph.tsx`, com doze glifos na mesma grade dos glifos de unidade.
+2. **O latão do destaque é do TEMA, não fixo.** `LATAO.claro` sobre o tile
+   claro dá contraste 1,55 — a casa selecionada quase some em escala de cinza,
+   que é exatamente o que esta seção existe para impedir. Claro no tema
+   escuro, escuro no tema claro: 3,87 e 2,90.
+3. **O realce precisou virar CAMADA.** Enquanto face e sinal desenhavam juntos
+   por casa, o realce de uma casa era pintado por cima pelo tile da casa
+   seguinte, e dois dos quatro traços da mira sumiam. O `HexGrid` passou a
+   desenhar as 37 faces primeiro e todo o sinal depois.
+
+A prova é um print do tabuleiro em `grayscale(1)` com seleção, alcance e alvo
+acesos ao mesmo tempo: os três continuam distinguíveis. No sistema antigo,
+"pode mover" (verde) e "pode atacar" (vermelho) viravam o mesmo cinza.
+
 ---
 
 ## 8. O fundo

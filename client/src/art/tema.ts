@@ -25,6 +25,7 @@ export function aplicarTema(nome: NomeDeTema = TEMA, doc: Document = document): 
   const tema = TEMAS[nome];
   doc.documentElement.dataset.tema = nome;
   const raiz = doc.documentElement.style;
+  raiz.setProperty('--tema-destaque', tema.destaque);
   raiz.setProperty('--tema-fundo-de', tema.fundoDe);
   raiz.setProperty('--tema-fundo-para', tema.fundoPara);
   raiz.setProperty('--tema-vinheta', tema.vinheta);
@@ -49,6 +50,7 @@ export const PERNA_DO_CORTE = 16;
 
 /** Nomes das chaves de tema, para `varTema`. */
 const VARIAVEL: Record<keyof Tema, string> = {
+  destaque: '--tema-destaque',
   fundoDe: '--tema-fundo-de',
   fundoPara: '--tema-fundo-para',
   vinheta: '--tema-vinheta',

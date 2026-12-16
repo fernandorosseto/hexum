@@ -127,6 +127,13 @@ export const sombraDePeca = (): string =>
  * variação de valor, senão compete com a peça e perde.
  */
 export interface Tema {
+  /**
+   * O latão do SINAL, escolhido por tema e não por gosto: `LATAO.claro` sobre
+   * o tile claro dá contraste 1,55 — a casa selecionada quase some em escala
+   * de cinza, que é justamente o que a 7.3 existe para impedir. O escuro dá
+   * 2,90 no tema claro e 3,87 no escuro. Há teste cobrando isso.
+   */
+  destaque: string;
   fundoDe: string;
   fundoPara: string;
   vinheta: string;
@@ -141,6 +148,7 @@ export interface Tema {
 
 export const TEMAS: Record<'claro' | 'escuro', Tema> = {
   claro: {
+    destaque: LATAO.escuro,
     fundoDe: PEDRA[300],
     fundoPara: PEDRA[400],
     vinheta: 'rgba(20, 24, 29, 0.22)',
@@ -153,6 +161,7 @@ export const TEMAS: Record<'claro' | 'escuro', Tema> = {
     textoFraco: PEDRA[400],
   },
   escuro: {
+    destaque: LATAO.claro,
     fundoDe: PEDRA[900],
     fundoPara: PEDRA[800],
     vinheta: 'rgba(0, 0, 0, 0.45)',

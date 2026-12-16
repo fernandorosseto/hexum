@@ -21,7 +21,7 @@ describe('UnitLayer desenha os corpos', () => {
 
   const desenha = () => render(
     <svg>
-      <UnitLayer validAttacks={[]} validSpawns={[]} />
+      <UnitLayer />
     </svg>,
   );
 

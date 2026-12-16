@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { UnitSprite } from './UnitSprite';
+import { LATAO } from '../art/tokens';
 import type { Unit } from 'shared';
 
 describe('Integração de Componente React: UnitSprite', () => {
@@ -56,18 +57,19 @@ describe('Integração de Componente React: UnitSprite', () => {
     abilityCooldown: 0
   };
 
-  it('Renderiza status de buffs premium com caminhos SVG (sem emojis)', () => {
+  it('o estado desenha o PRÓPRIO glifo no anel, em latão', () => {
     const { container } = render(<UnitSprite unit={dummyInvulnerableUnit} />);
 
-    // 1. Garante que nenhum emoji genérico (✨) é renderizado como texto no componente
+    // 1. Nada de emoji nem de letra genérica. Até a 7.3 os onze estados
+    //    desenhavam um "b", e qual estado era vinha da cor da aura no tile.
     expect(screen.queryByText('✨')).toBeNull();
+    expect(screen.queryByText('b')).toBeNull();
 
-    // 2. Garante que os caminhos vetoriais do BuffIcon invulnerável são renderizados dentro da tag SVG
-    const svgIcon = container.querySelector('svg[overflow="visible"]');
-    expect(svgIcon).not.toBeNull();
-    
-    // 3. Garante que o círculo base de buffs possui a cor da borda de bronze padrão
-    const buffCircle = container.querySelector('circle[stroke="rgba(205, 127, 50, 0.8)"]');
-    expect(buffCircle).not.toBeNull();
+    // 2. O glifo é o DESTE estado, não um genérico.
+    expect(container.querySelector('[data-buff="invulnerable"]')).not.toBeNull();
+
+    // 3. E o aro do marcador é latão — o único metal do jogo. Era um bronze
+    //    inventado dentro do componente.
+    expect(container.querySelector(`circle[stroke="${LATAO.base}"]`)).not.toBeNull();
   });
 });

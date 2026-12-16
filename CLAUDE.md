@@ -217,6 +217,18 @@ client/src/
   O chanfro do TILE é menor que o de painel (`CHANFRO_TILE`): no tabuleiro o
   corte vira vão entre casas, e largo demais o tabuleiro deixa de ler como
   trama hexagonal.
+- **SINAL É FORMA, NÃO COR — e o estado é da PEÇA, não da casa.**
+  O tabuleiro tinha nove cores de sinal, e as duas principais eram verde
+  ("pode mover") e vermelho ("pode atacar") — o par que o daltonismo mais
+  comum apaga. Pior: o vermelho de alvo era o MESMO vermelho do p2. Hoje
+  (`client/src/art/sinal.ts`): seleção = aro de latão com o corte aberto;
+  movimento = ponto central + aresta, ACROMÁTICOS; invocação = tracejado;
+  alvo = quatro traços de mira nos chanfros, na cor do DONO do alvo. Realce
+  novo precisa de uma FORMA própria, e tem que sobreviver a `grayscale(1)`.
+  Estado (veneno, escudo, enjoo…) desenha no anel da peça, com glifo próprio
+  em `art/BuffGlyph.tsx` — nunca volte a pintar a casa para dizer o que a
+  peça tem. E o `HexGrid` desenha em DUAS camadas, as 37 faces e depois todo
+  o sinal: junto por casa, o realce de uma some atrás do tile da seguinte.
 - **A APARÊNCIA SAI DOS TOKENS, e a arte é vetor.** `client/src/art/tokens.ts`
   é a fonte única de cor, do chanfro de 30° e da grade; `art/UnitGlyph.tsx` é o
   único lugar onde existe desenho de unidade. Não crave cor num componente e não

@@ -8,6 +8,8 @@ import { useGameStore } from '../store/gameStore';
 import { makeState, makeUnit } from 'shared/src/testUtils';
 import { BOARD_RADIUS } from 'shared';
 import { generateHexMap } from './HexUtils';
+import { ESMALTE } from '../art/tokens';
+import { HEX_SIZE } from './HexUtils';
 
 /**
  * O TESTE DE TABULEIRO CHEIO (Fase 7.2).
@@ -57,7 +59,7 @@ describe('tabuleiro cheio', () => {
         chargePathHexes={[]}
         handleHexClick={() => {}}
       />
-      <UnitLayer validAttacks={alvos} validSpawns={[casas[25]]} />
+      <UnitLayer />
     </svg>,
   );
 
@@ -93,19 +95,51 @@ describe('tabuleiro cheio', () => {
     expect(faces.length).toBe(37);
   });
 
-  it('o realce de sinal vai POR CIMA da face, sem substituí-la', () => {
-    // Era o contrário: o realce trocava o `fill` do tile, então casa realçada
-    // perdia a superfície e o tabuleiro ficava com buracos de cor.
+  it('o realce de sinal vem DEPOIS de todas as faces, e não no lugar delas', () => {
+    // Era o contrário em duas gerações seguidas. Primeiro o realce trocava o
+    // `fill` do tile, e casa realçada perdia a superfície. Depois face e
+    // sinal desenhavam juntos por casa — e aí o realce de uma casa era
+    // pintado por cima pelo TILE da casa seguinte, porque os tiles saem em
+    // ordem de mapa: metade da mira sumia atrás da vizinha.
     const { container } = desenha();
-    const grupos = [...container.querySelectorAll('g[transform^="translate"]')];
-    const comRealce = grupos.filter(g =>
-      [...g.querySelectorAll('polygon')].some(p => (p.getAttribute('class') ?? '').includes('stroke-')),
-    );
-    expect(comRealce.length).toBeGreaterThan(0);
-    comRealce.forEach(g => {
-      const temFace = [...g.querySelectorAll('polygon')]
-        .some(p => p.getAttribute('fill')?.includes('tile-face'));
-      expect(temFace).toBe(true);
+    const todos = [...container.querySelectorAll('polygon, line')];
+
+    const ehFace = (e: Element) => (e.getAttribute('fill') ?? '').includes('tile-face');
+    const ehSinal = (e: Element) => {
+      const t = e.getAttribute('stroke') ?? '';
+      return t.startsWith('var(--tema-destaque') || t.startsWith('var(--tema-texto')
+        || t === ESMALTE.p1.base || t === ESMALTE.p2.base;
+    };
+
+    const ultimaFace = todos.findLastIndex(ehFace);
+    const primeiroSinal = todos.findIndex(ehSinal);
+    expect(primeiroSinal).toBeGreaterThan(-1);
+    expect(primeiroSinal).toBeGreaterThan(ultimaFace);
+
+    // E as 37 faces continuam todas lá: nenhuma foi substituída por realce.
+    expect(todos.filter(ehFace).length).toBe(37);
+  });
+
+  it('a mira do alvo são quatro traços, na cor do DONO do alvo', () => {
+    const { container } = desenha();
+    const mira = [...container.querySelectorAll('line')];
+    expect(mira.length).toBe(4 * alvos.length);
+    // Os alvos escolhidos aqui são casas do p2 (a cauda de `casas`).
+    mira.forEach(l => expect(l.getAttribute('stroke')).toBe(ESMALTE.p2.base));
+  });
+
+  it('o realce da mira CABE na casa: não invade a vizinha', () => {
+    // É esta a regra que a camada de sinal sozinha não garante — um traço que
+    // passa do tile some atrás da peça ou do tile seguinte dependendo da
+    // ordem de desenho, e o jogador vê dois traços em vez de quatro.
+    const { container } = desenha();
+    [...container.querySelectorAll('line')].forEach(l => {
+      ['x1', 'y1', 'x2', 'y2'].forEach(() => {});
+      const r = Math.max(
+        Math.hypot(Number(l.getAttribute('x1')), Number(l.getAttribute('y1'))),
+        Math.hypot(Number(l.getAttribute('x2')), Number(l.getAttribute('y2'))),
+      );
+      expect(r).toBeLessThanOrEqual(HEX_SIZE);
     });
   });
 

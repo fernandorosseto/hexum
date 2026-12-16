@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BuffIcon } from '../assets/icons/VectorIcons';
+import { BuffGlyph } from '../art/BuffGlyph';
+import { LATAO, PEDRA } from '../art/tokens';
 import type { Buff } from 'shared';
 import { HEX_SIZE } from '../board/HexUtils';
 
@@ -22,7 +23,8 @@ export const UnitBuffs: React.FC<Props> = ({ buffs, totalCount = buffs.length, s
     <g className="pointer-events-none" style={{ zIndex: 30 }}>
       <AnimatePresence>
         {buffs.map((buff, idx) => {
-          const borderCol = 'rgba(205, 127, 50, 0.8)'; // Bronze padrão
+          // Latão: o único metal do jogo. Era um bronze inventado aqui.
+          const borderCol = LATAO.base;
 
           // Index global para distribuição circular ao longo da borda
           const globalIdx = startIndex + idx;
@@ -43,22 +45,22 @@ export const UnitBuffs: React.FC<Props> = ({ buffs, totalCount = buffs.length, s
                 <circle 
                   cx="0" cy="0" 
                   r={buffR} 
-                  fill="rgba(15, 23, 42, 0.95)" 
-                  stroke={borderCol} 
-                  strokeWidth={strokeWidth} 
-                  filter="drop-shadow(0px 2px 4px rgba(205,127,50,0.4))" 
+                  fill={PEDRA[900]}
+                  fillOpacity={0.95}
+                  stroke={borderCol}
+                  strokeWidth={strokeWidth * 1.6}
                 />
                 
                 {/* Ícone vetorial premium posicionado e centralizado */}
-                <svg 
-                  x={-buffR * 0.6} 
-                  y={-buffR * 0.6} 
-                  width={buffR * 1.2} 
-                  height={buffR * 1.2} 
-                  overflow="visible"
-                >
-                  <BuffIcon id={buff.type} size={buffR * 1.2} />
-                </svg>
+                {/*
+                  O GLIFO do estado. Até a 7.3 todos os onze desenhavam a
+                  letra "b", e quem dizia qual era o estado era a cor da aura
+                  no tile — por isso tirar a aura exigiu desenhar os onze.
+                  Pinta por `currentColor`, como todo glifo do jogo.
+                */}
+                <g transform={`translate(${-buffR * 0.62}, ${-buffR * 0.62})`} color={LATAO.claro}>
+                  <BuffGlyph buff={buff.type} size={buffR * 1.24} />
+                </g>
               </motion.g>
             </g>
           );

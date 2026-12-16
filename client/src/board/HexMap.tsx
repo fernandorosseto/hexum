@@ -241,10 +241,7 @@ export const HexMap: React.FC = () => {
             handleHexClick={handleHexClick}
           />
 
-          <UnitLayer 
-            validAttacks={validAttacks}
-            validSpawns={validSpawns}
-          />
+          <UnitLayer />
 
           <AnimatePresence>
             {activeTransfusion && (
