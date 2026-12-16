@@ -1,0 +1,63 @@
+/** @vitest-environment jsdom */
+import { render } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { UnitLayer } from './UnitLayer';
+import { useGameStore } from '../store/gameStore';
+import { makeState, makeUnit, hex } from 'shared/src/testUtils';
+import { setRng, resetRng } from 'shared/src/rng';
+
+/**
+ * A CADEIA INTEIRA: ataque → store → desenho.
+ *
+ * Os testes anteriores cobriam as duas metades separadamente (o wrapper
+ * preenche `dyingUnits`; a camada desenha `dyingUnits`) e os dois passavam
+ * enquanto a sonda no navegador não via corpo nenhum. Este fecha o meio.
+ */
+describe('o corpo aparece na tela depois de um ataque de verdade', () => {
+  const desenha = () => render(
+    <svg>
+      <UnitLayer validAttacks={[]} validSpawns={[]} />
+    </svg>,
+  );
+
+  beforeEach(() => {
+    setRng(() => 0.999);
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    vi.useFakeTimers();
+    useGameStore.setState({
+      ...makeState([
+        makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: hex(0, 0) }),
+        makeUnit({ id: 'alvo', playerId: 'p2', unitClass: 'Lanceiro', hp: 1, maxHp: 5, position: hex(1, 0) }),
+        makeUnit({ id: 'k1', playerId: 'p1', unitClass: 'Rei', position: hex(3, -3) }),
+        makeUnit({ id: 'k2', playerId: 'p2', unitClass: 'Rei', position: hex(-3, 3) }),
+      ]),
+      isPvP: false, myRole: null, sandboxMode: false,
+      actionSeq: 0, isResolving: false, dyingUnits: {}, animatingUnits: {},
+      activeThrust: null, selectedHex: null, selectedCard: null,
+      isTimerRunning: false, clockSince: null,
+    });
+  });
+
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); resetRng(); });
+
+  it('logo depois do golpe os dois ainda estão desenhados', () => {
+    expect(desenha().container.querySelectorAll('image').length).toBe(4);
+
+    useGameStore.getState().attemptAttack('cav', 'alvo');
+
+    expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
+    const depois = desenha();
+    expect(depois.container.querySelectorAll('image').length).toBe(4);
+    expect(depois.container.textContent).toContain('♥ 0');
+  });
+
+  it('continua desenhado no meio da animação, e some no fim', () => {
+    useGameStore.getState().attemptAttack('cav', 'alvo');
+
+    vi.advanceTimersByTime(300);
+    expect(desenha().container.querySelectorAll('image').length).toBe(4);
+
+    vi.runAllTimers();
+    expect(desenha().container.querySelectorAll('image').length).toBe(3);
+  });
+});
