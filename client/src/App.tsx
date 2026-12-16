@@ -4,6 +4,7 @@ import { HandUI } from './ui/HandUI';
 import { BattleLog } from './ui/BattleLog';
 import { CardDetailsUI } from './ui/CardDetailsUI';
 import { ShortcutHelp } from './ui/ShortcutHelp';
+import { HowToPlay } from './ui/HowToPlay';
 import { SandboxUI } from './ui/SandboxUI';
 import { MainMenu } from './ui/MainMenu';
 import { GameOverUI } from './ui/GameOverUI';
@@ -43,6 +44,7 @@ function App() {
   const isMatchStarted = useGameStore(s => s.isMatchStarted);
   const language = useGameStore(s => s.language);
 
+
   // Relógio de xadrez. O tick é só uma amostragem: quem conta o tempo é o
   // delta de Date.now() dentro de `tickClock`, então um intervalo atrasado
   // (aba em segundo plano, busca da IA bloqueando a thread) não perde tempo.
@@ -74,9 +76,12 @@ function App() {
 
   const isMyTurn = isPvP ? (currentTurnPlayerId === myRole) : (currentTurnPlayerId === 'p1');
 
-  // Se estiver no MENU, renderiza apenas o MainMenu
+  // Se estiver no MENU, renderiza apenas o MainMenu — mais o "Como Jogar",
+  // que é JUSTAMENTE a tela em que ele precisa aparecer na primeira visita.
+  // Ele morava abaixo, junto do tabuleiro, e este `return` cedo o levava
+  // embora: o painel só existia depois de a partida começar.
   if (currentView === 'MENU') {
-    return <MainMenu />;
+    return <><MainMenu /><HowToPlay /></>;
   }
 
   // Se estiver no modo PVP mas a partida ainda não começou, mostra o Lobby
@@ -99,6 +104,7 @@ function App() {
       {/* CAMADA 0: Tabuleiro fullscreen (ocupa TODA a tela) */}
       <HexMap />
       <ShortcutHelp />
+      <HowToPlay />
 
       {/* CAMADA 1: HUD Compacto (topo, sobreposto) */}
       <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none">

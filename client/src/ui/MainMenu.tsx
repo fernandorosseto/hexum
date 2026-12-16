@@ -260,6 +260,19 @@ export const MainMenu: React.FC = () => {
             </div>
           </button>
 
+          {/* Como Jogar — permanente, para quem volta depois de um mês. A
+              primeira visita abre o painel sozinho (ver App.tsx). */}
+          <button
+            onClick={() => useGameStore.getState().openHowToPlay()}
+            className="group w-full flex items-center gap-4 px-5 py-3.5 bg-slate-900/30 hover:bg-slate-800/50 border border-white/8 hover:border-white/20 rounded-2xl transition-all duration-250 active:scale-[0.98]"
+          >
+            <span className="text-xl opacity-60 group-hover:opacity-100 transition-opacity">📖</span>
+            <div className="text-left">
+              <p className="text-slate-300 group-hover:text-white font-bold text-sm transition-colors">{t.howToPlay}</p>
+              <p className="text-slate-600 text-[11px] group-hover:text-slate-500 transition-colors">{t.howToPlaySub}</p>
+            </div>
+          </button>
+
           {/* Mobile feedback link */}
           <div className="md:hidden flex justify-center pt-1">
             <button

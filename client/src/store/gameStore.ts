@@ -8,6 +8,7 @@ import {
 import type { GameState, HexCoordinates, Unit } from 'shared';
 import { createCombatActions } from './combatActions';
 import { createSandboxActions } from './sandboxActions';
+import { jaViuTutorial } from './firstRun';
 import type { 
   AnimationActor, AnimationType, TransfusionAnimation, ProjectileAnimation, ThrustAnimation,
   CleaveAnimation, OverheadSlashAnimationData, ShadowSlashAnimation, ArcaneExplosionAnimation,
@@ -125,6 +126,10 @@ export interface GameStore extends GameState {
   /** Painel com a lista de atalhos. Vista pura, fora do `persist`. */
   showShortcutHelp: boolean;
   toggleShortcutHelp: () => void;
+  /** Painel "Como Jogar". Vista pura, fora do `persist` (ver `firstRun.ts`). */
+  showHowToPlay: boolean;
+  openHowToPlay: () => void;
+  closeHowToPlay: () => void;
   isHandExpanded: boolean;
   toggleHandExpanded: () => void;
   setSelectedHex: (hex: HexCoordinates | null) => void;
@@ -394,6 +399,12 @@ export const useGameStore = create<GameStore>()(
       toggleInspectMode: () => set(state => ({ isInspectMode: !state.isInspectMode })),
       showShortcutHelp: false,
       toggleShortcutHelp: () => set(state => ({ showShortcutHelp: !state.showShortcutHelp })),
+      // Abre sozinho na PRIMEIRA visita: quem chega não tem de onde saber o
+      // que um Lanceiro faz — não há manual nem tooltip de regra. Lido no
+      // estado inicial, e não num efeito, para não disparar render em cascata.
+      showHowToPlay: !jaViuTutorial(),
+      openHowToPlay: () => set({ showHowToPlay: true }),
+      closeHowToPlay: () => set({ showHowToPlay: false }),
 
       isHandExpanded: false,
       toggleHandExpanded: () => set(state => ({ isHandExpanded: !state.isHandExpanded })),
