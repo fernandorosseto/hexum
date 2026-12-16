@@ -19,10 +19,29 @@ import type { Card } from './types';
  * `set` existe para a expansão: a receita do baralho pode passar a filtrar por
  * coleção sem que nada aqui mude de forma.
  */
+/**
+ * Em quem a carta é jogada. É o que a BUSCA lê para saber onde apontar.
+ *
+ * Antes isso vivia em duas listas de ids cravadas dentro de `aiEngine.ts`
+ * (`harmful` e `helpful`). Carta que não estivesse em nenhuma das duas caía no
+ * ramo de casa vazia — então um feitiço de dano novo seria mirado em chão, e a
+ * IA nunca o jogaria direito. Declarar aqui é o que faz carta nova funcionar
+ * para a IA sem editar a IA.
+ */
+export type CardTargeting =
+  /** Unidade inimiga (dano, debuff). */
+  | 'enemy'
+  /** Unidade própria (cura, buff, equipar artefato). */
+  | 'ally'
+  /** Casa vazia (invocar, construir). */
+  | 'empty';
+
 export interface CardDefinition {
   id: string;
   type: 'Spell' | 'Artifact';
   manaCost: number;
+  /** Em quem se joga. Ver `CardTargeting`. */
+  targeting: CardTargeting;
   /** Coleção a que a carta pertence. Tudo que existe hoje é `base`. */
   set: string;
   name: { en: string; pt: string };
@@ -33,6 +52,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_carvalho',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 2,
     set: 'base',
     name: { en: 'Oak Shield', pt: 'Escudo de Carvalho' },
@@ -41,6 +61,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_lamina',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 3,
     set: 'base',
     name: { en: 'Executioner Blade', pt: 'Lâmina do Carrasco' },
@@ -49,6 +70,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_arco',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 2,
     set: 'base',
     name: { en: 'Elven Longbow', pt: 'Arco Longo Élfico' },
@@ -57,6 +79,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_adagas',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 2,
     set: 'base',
     name: { en: 'Poisoned Daggers', pt: 'Adagas Envenenadas' },
@@ -65,6 +88,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_anel',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 3,
     set: 'base',
     name: { en: 'Archmage Ring', pt: 'Anel do Arquimago' },
@@ -73,6 +97,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_corcel',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 2,
     set: 'base',
     name: { en: 'War Steed', pt: 'Corcel de Guerra' },
@@ -81,6 +106,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_coroa',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 3,
     set: 'base',
     name: { en: 'Regent Crown', pt: 'Coroa do Regente' },
@@ -89,6 +115,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_tomo',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 1,
     set: 'base',
     name: { en: 'Holy Tome', pt: 'Tomo Sagrado' },
@@ -97,6 +124,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_amuleto',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 2,
     set: 'base',
     name: { en: 'Amulet of Illusion', pt: 'Amuleto da Ilusão' },
@@ -105,6 +133,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'art_estandarte',
     type: 'Artifact',
+    targeting: 'ally',
     manaCost: 3,
     set: 'base',
     name: { en: 'Banner of Courage', pt: 'Estandarte da Coragem' },
@@ -113,6 +142,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_aurarunica',
     type: 'Spell',
+    targeting: 'ally',
     manaCost: 2,
     set: 'base',
     name: { en: 'Runic Aura', pt: 'Aura Rúnica' },
@@ -121,6 +151,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_raio',
     type: 'Spell',
+    targeting: 'enemy',
     manaCost: 3,
     set: 'base',
     name: { en: 'Chain Lightning', pt: 'Cadeia de Relâmpagos' },
@@ -129,6 +160,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_transfusao',
     type: 'Spell',
+    targeting: 'enemy',
     manaCost: 2,
     set: 'base',
     name: { en: 'Shadow Transfusion', pt: 'Transfusão Sombria' },
@@ -137,6 +169,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_nevoa',
     type: 'Spell',
+    targeting: 'ally',
     manaCost: 2,
     set: 'base',
     name: { en: 'Thick Fog', pt: 'Névoa Espessa' },
@@ -145,6 +178,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_muralha',
     type: 'Spell',
+    targeting: 'empty',
     manaCost: 2,
     set: 'base',
     name: { en: 'Ice Wall', pt: 'Muralha de Gelo' },
@@ -153,6 +187,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_passos',
     type: 'Spell',
+    targeting: 'ally',
     manaCost: 1,
     set: 'base',
     name: { en: 'Wind Steps', pt: 'Passos de Vento' },
@@ -161,6 +196,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_meteoro',
     type: 'Spell',
+    targeting: 'enemy',
     manaCost: 4,
     set: 'base',
     name: { en: 'Meteor Shower', pt: 'Chuva de Meteoros' },
@@ -169,6 +205,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_bencao',
     type: 'Spell',
+    targeting: 'ally',
     manaCost: 3,
     set: 'base',
     name: { en: 'Divine Blessing', pt: 'Bênção Divina' },
@@ -177,6 +214,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_raizes',
     type: 'Spell',
+    targeting: 'enemy',
     manaCost: 2,
     set: 'base',
     name: { en: 'Earth Roots', pt: 'Raízes da Terra' },
@@ -185,6 +223,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_furia',
     type: 'Spell',
+    targeting: 'ally',
     manaCost: 1,
     set: 'base',
     name: { en: 'Battle Fury', pt: 'Fúria de Batalha' },
@@ -193,6 +232,7 @@ export const CARD_POOL: CardDefinition[] = [
   {
     id: 'spl_reforcos',
     type: 'Spell',
+    targeting: 'empty',
     manaCost: 3,
     set: 'base',
     name: { en: 'Call for Reinforcements', pt: 'Chamado dos Reforços' },

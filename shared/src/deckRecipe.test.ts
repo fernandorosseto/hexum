@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_RECIPE, buildDeck, validateRecipe, expectedCardCost, type DeckRecipe
+  DEFAULT_RECIPE, buildDeck, validateRecipe, expectedCardCost, type DeckRecipe,
+  deckProblems, recipeFromChoice, DECK_RULES
 } from './deckRecipe';
 import { createInitialState, expectedCardCostFor, DECK_HEROES } from './gameEngine';
 import { CARD_POOL } from './cardPool';
@@ -114,5 +115,64 @@ describe('a receita chega à partida', () => {
     const state = createInitialState({ p1: receita({ heroes: ['hero_hassan'], artifactCount: 1, spellCount: 1 }) });
 
     expect(cloneGameState(state).players.p1.deckRecipe).toBe(state.players.p1.deckRecipe);
+  });
+});
+
+describe('regras de construção de baralho', () => {
+  const escolhaValida = () => ({
+    heroes: [...DEFAULT_RECIPE.heroes],
+    artifacts: DEFAULT_RECIPE.artifactPool.slice(0, 4),
+    spells: DEFAULT_RECIPE.spellPool.slice(0, 4)
+  });
+
+  it('o baralho padrão é um baralho legal — senão as regras estariam erradas', () => {
+    expect(deckProblems(recipeFromChoice(escolhaValida()))).toEqual([]);
+  });
+
+  it('baralho construído não sorteia: as 4 escolhidas são as 4 que entram', () => {
+    const escolha = escolhaValida();
+    const deck = buildDeck(recipeFromChoice(escolha));
+
+    for (const id of [...escolha.artifacts, ...escolha.spells]) {
+      expect(deck).toContain(id);
+    }
+    expect(deck).toHaveLength(20);
+  });
+
+  it('acusa heróis a menos e a mais, com o número que falta', () => {
+    const faltando = recipeFromChoice({ ...escolhaValida(), heroes: ['hero_elcid'] });
+    expect(deckProblems(faltando)).toContainEqual({ code: 'hero_count', have: 1, need: 12 });
+  });
+
+  it('acusa artefatos e feitiços de menos', () => {
+    const magro = recipeFromChoice({ ...escolhaValida(), artifacts: ['art_lamina'], spells: [] });
+    const codigos = deckProblems(magro).map(p => p.code);
+
+    expect(codigos).toContain('artifact_count');
+    expect(codigos).toContain('spell_count');
+  });
+
+  it('acusa a terceira cópia do mesmo herói, nomeando qual', () => {
+    const tresElCid = recipeFromChoice({
+      ...escolhaValida(),
+      heroes: ['hero_elcid', 'hero_elcid', 'hero_elcid', ...DEFAULT_RECIPE.heroes.slice(0, 9)]
+    });
+
+    expect(deckProblems(tresElCid))
+      .toContainEqual({ code: 'too_many_copies', id: 'hero_elcid', max: DECK_RULES.maxCopiesPerHero });
+  });
+
+  it('duas cópias passam — o baralho padrão tem três pares', () => {
+    const copias = new Map<string, number>();
+    for (const id of DEFAULT_RECIPE.heroes) copias.set(id, (copias.get(id) ?? 0) + 1);
+
+    expect([...copias.values()].filter(n => n === 2)).toHaveLength(3);
+    expect(deckProblems(DEFAULT_RECIPE).filter(p => p.code === 'too_many_copies')).toEqual([]);
+  });
+
+  it('baralho legal sempre monta: nenhuma escolha sem problema é recusada por validateRecipe', () => {
+    const escolha = escolhaValida();
+    expect(deckProblems(recipeFromChoice(escolha))).toEqual([]);
+    expect(() => validateRecipe(recipeFromChoice(escolha))).not.toThrow();
   });
 });

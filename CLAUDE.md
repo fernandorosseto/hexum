@@ -200,6 +200,7 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 - **Arquitetura:** [`TDD_Arquitetura.md`](./TDD_Arquitetura.md).
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
 - **Progressão single-player:** [`Progressao_SinglePlayer.md`](./Progressao_SinglePlayer.md).
+- **Mecânicas e a IA:** [`Mecanicas_e_IA.md`](./Mecanicas_e_IA.md).
 
 ---
 
@@ -314,6 +315,8 @@ A suíte de auto-jogo virou instrumento de medição. O que ela mostrou:
 | Ordenação de jogadas e determinismo valem pouco | **Falso.** Mesma profundidade, IA nova vence a antiga em 58,3% (n=300) e 59,2% (n=120) |
 | Tirar a trapaça da IA (enxergar a mão e o baralho do adversário, e a ordem do próprio) enfraquece a IA | **Falso, nas duas metades.** 200 partidas cada, profundidade 3, lado alternado. Só a mão do adversário escondida: quem espia vence 46,0% (IC95 39,1–52,9). Mão **e** ordem do próprio baralho escondidas: 50,5% (IC95 43,6–57,4). Empate nos dois. A informação oculta não valia força nenhuma — o conteúdo da mão entrava na eval só pelo termo de economia (10 + custo×25, contra ~600 de uma peça), e nos nós do adversário a busca raramente chega fundo o bastante para a carta importar: gasta um ply só para passar o turno. A IA ficou honesta de graça |
 | Parar de gerar jogada ilegal e devolver a tabela de transposição à IA vira força | **Falso — vira custo, não força.** 200 partidas, profundidade 3, lado alternado, árbitro único: motor novo vence 50,5% (IC95 43,6–57,4), empate. O que mudou foi o preço: 23,2 → 18,0 ms por jogada em profundidade 3 e 21,0 → 17,1 ms em profundidade 4 (−22% e −19%), com 15,8% → 0,0% de jogada ilegal na geração. Com a eval sendo boa e o corte em `ROOT_BREADTH` = 24, perder ~16% das vagas não custava partida: sobra desconto de tempo, que vira profundidade quando o orçamento aperta |
+
+| Fazer a eval enxergar buffs deixa a IA mais forte | **Falso — e em peso cheio deixa mais FRACA.** Três duelos de 200 partidas, profundidade 3, lado alternado, árbitro único, contra a mesma eval sem termo de buff: peso cheio com escudo somando a cadeia de decaimento, 45,5% (IC95 38,6–52,4); peso cheio com escudo corrigido e fúria/provocar a zero, **43,0% (IC95 36,1–49,9)** — intervalo que NÃO inclui 50, piora real; peso 0,25, 50,5% (IC95 43,6–57,4), empate. Em peso cheio um veneno de 3 turnos vale 336 numa peça de 800 e a IA passa a EVITAR interagir com unidade com buff: não termina a peça envenenada ("já está morrendo") e não ataca a peça com escudo, que é como se tira o escudo. E ordenação aqui é corretude (`INNER_BREADTH` corta DEPOIS de ordenar), então termo grande reembaralha quem sobrevive ao corte. Fica em `BUFF_SCALE` = 0,25: neutro em força, e é o que faz carta nova com buff existente ser entendida pela eval |
 
 Ganho total do cliente, ponta a ponta: **67,5%** (IC95 57,2–77,8) — nova em
 profundidade 4 contra antiga em profundidade 3.
