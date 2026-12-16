@@ -2,6 +2,7 @@ import type { GameState, Unit } from './types';
 import { applyFinalDamage } from './unitBehaviors';
 import { getHexDistance, getHexNeighbors, isInsideBoard } from './hexMath';
 import type { HexCoordinates } from './hexMath';
+import { nextUnitId } from './unitIds';
 
 // ══════════════════════════════════════════════
 //  Interface do Handler de Feitiço
@@ -106,7 +107,7 @@ const MuralhaDeGelo: SpellHandler = {
       if (wallsSpawned >= 3) break;
       const occupant = findUnitAtHex(state, hex);
       if (!occupant && isInsideBoard(hex)) {
-        const wallId = `u_${Math.random().toString(36).substr(2, 5)}_muralha`;
+        const wallId = nextUnitId(state, 'muralha');
         state.boardUnits[wallId] = {
           id: wallId, playerId, cardId: 'spl_muralha', unitClass: 'Estrutura' as any,
           hp: 6, maxHp: 6, attack: 0, position: hex, buffs: [], roundsInField: 0,

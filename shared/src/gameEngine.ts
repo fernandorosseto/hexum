@@ -7,6 +7,7 @@ import { SPELL_REGISTRY, RAIO_MAX_DIST_FROM_KING } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { rng } from './rng';
+import { nextUnitId } from './unitIds';
 
 // ══════════════════════════════════════════════
 //  Utilitários
@@ -14,7 +15,12 @@ import { rng } from './rng';
 
 let idCounter = 0;
 
-/** Id curto e sem colisão: contador monotônico + ruído aleatório. */
+/**
+ * Id curto e sem colisão: contador monotônico + ruído aleatório.
+ *
+ * Só serve ao `matchId`, que quer ser único entre clientes e nunca é lido pela
+ * busca. Id de UNIDADE não passa por aqui: ver `nextUnitId` em `unitIds.ts`.
+ */
 function makeId(prefix: string, suffix = ''): string {
   idCounter += 1;
   const noise = Math.random().toString(36).slice(2, 7);
@@ -226,7 +232,7 @@ function createInitialPlayer(id: string) {
 
 function addInitialUnit(state: GameState, playerId: string, heroId: string, pos: HexCoordinates) {
   const card = getUnitCard(heroId);
-  const id = makeId('u', card.unitClass.toLowerCase());
+  const id = nextUnitId(state, card.unitClass.toLowerCase());
   state.boardUnits[id] = {
     id, playerId, cardId: heroId, unitClass: card.unitClass,
     hp: card.baseHp, maxHp: card.baseHp, attack: card.baseAttack, position: pos,
@@ -298,6 +304,7 @@ export function cloneGameState(state: GameState): GameState {
     // o idioma dos logs e das mensagens de erro depois do clone.
     language: state.language,
     sandboxMode: state.sandboxMode,
+    unitSeq: state.unitSeq,
     winner: state.winner,
     winReason: state.winReason,
     players: newPlayers,
@@ -771,7 +778,7 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
         : "Hexagon already occupied.");
     }
 
-    const newUnitId = `u_${Math.random().toString(36).substr(2, 5)}_${unitCard.unitClass.toLowerCase()}`;
+    const newUnitId = nextUnitId(newState, unitCard.unitClass.toLowerCase());
     newState.boardUnits[newUnitId] = {
       id: newUnitId, playerId, cardId, unitClass: unitCard.unitClass,
       hp: unitCard.baseHp, maxHp: unitCard.baseHp, attack: unitCard.baseAttack,
