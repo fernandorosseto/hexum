@@ -68,6 +68,22 @@ describe('recusa do motor vira log', () => {
     expect(mensagens()).toHaveLength(1);
   });
 
+  it('o log sai no idioma da sessão, não em inglês cru', () => {
+    // O que motivou a tabela de códigos: a recusa passou a ser mostrada ao
+    // jogador, e quase toda frase do motor era inglês escrito à mão.
+    montar([makeUnit({ id: 'arq', playerId: 'p1', unitClass: 'Arqueiro', position: hex(0, 0) })]);
+    useGameStore.setState({ language: 'pt' });
+    useGameStore.getState().attemptMove('arq', hex(3, -3), false);
+    const emPortugues = mensagens()[0];
+
+    useGameStore.setState({ logs: [], language: 'en' });
+    useGameStore.getState().attemptMove('arq', hex(3, -3), false);
+    const emIngles = mensagens()[0];
+
+    expect(emPortugues).not.toBe(emIngles);
+    expect(emIngles).toMatch(/[A-Za-z]/);
+  });
+
   it('ação aceita não vira log de erro', () => {
     montar([makeUnit({ id: 'arq', playerId: 'p1', unitClass: 'Arqueiro', position: hex(0, 0) })]);
     useGameStore.getState().attemptMove('arq', hex(1, 0), false);

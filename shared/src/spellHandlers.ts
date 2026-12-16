@@ -3,6 +3,7 @@ import { applyFinalDamage } from './unitBehaviors';
 import { getHexDistance, getHexNeighbors, isInsideBoard } from './hexMath';
 import type { HexCoordinates } from './hexMath';
 import { nextUnitId } from './unitIds';
+import { RuleError } from './ruleErrors';
 
 // ══════════════════════════════════════════════
 //  Interface do Handler de Feitiço
@@ -20,7 +21,7 @@ export interface SpellHandler {
 const AuraRunica: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit || targetUnit.playerId !== playerId) throw new Error("Select an ally for Runic Aura.");
+    if (!targetUnit || targetUnit.playerId !== playerId) throw new RuleError('spell_select_ally');
     targetUnit.maxHp += 2;
     targetUnit.hp += 2;
     targetUnit.buffs.push({ type: 'shield', duration: 99 });
@@ -40,14 +41,12 @@ export const RAIO_MAX_DIST_FROM_KING = 5;
 const CadeiaDeRelampagos: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit) throw new Error("Invalid target for Chain Lightning.");
+    if (!targetUnit) throw new RuleError('lightning_invalid_target');
 
     const myKing = Object.values(state.boardUnits).find(u => u.unitClass === 'Rei' && u.playerId === playerId);
     if (myKing && !state.sandboxMode) {
       const dist = getHexDistance(myKing.position, targetHex);
-      if (dist > RAIO_MAX_DIST_FROM_KING) throw new Error(state.language === 'en'
-        ? `Target out of range (max ${RAIO_MAX_DIST_FROM_KING} hexes from the King).`
-        : `Alvo fora de alcance (máx ${RAIO_MAX_DIST_FROM_KING} hexágonos do Rei).`);
+      if (dist > RAIO_MAX_DIST_FROM_KING) throw new RuleError('lightning_out_of_range', { n: RAIO_MAX_DIST_FROM_KING });
     }
 
     applyFinalDamage(targetUnit, 2, state);
@@ -75,14 +74,14 @@ const CadeiaDeRelampagos: SpellHandler = {
 const TransfusaoSombria: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit) throw new Error("Invalid target for Shadow Transfusion (select who will lose HP).");
+    if (!targetUnit) throw new RuleError('transfusion_invalid_target');
 
     const myKing = Object.values(state.boardUnits).find(u => u.unitClass === 'Rei' && u.playerId === playerId);
-    if (!myKing) throw new Error("The King must be on the board to use Transfusion.");
+    if (!myKing) throw new RuleError('transfusion_needs_king');
 
     if (!state.sandboxMode) {
       const dist = getHexDistance(myKing.position, targetHex);
-      if (dist > 1) throw new Error("The King must be adjacent to the target to perform the transfusion.");
+      if (dist > 1) throw new RuleError('transfusion_king_adjacent');
     }
 
     applyFinalDamage(targetUnit, 2, state);
@@ -93,7 +92,7 @@ const TransfusaoSombria: SpellHandler = {
 const NevoaEspessa: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit || targetUnit.playerId !== playerId) throw new Error("Select an ally to protect with Fog.");
+    if (!targetUnit || targetUnit.playerId !== playerId) throw new RuleError('spell_select_ally');
     targetUnit.buffs.push({ type: 'immune_ranged', duration: 2 });
   }
 };
@@ -117,14 +116,14 @@ const MuralhaDeGelo: SpellHandler = {
         wallsSpawned++;
       }
     }
-    if (wallsSpawned === 0) throw new Error("The Wall requires adjacent empty spaces.");
+    if (wallsSpawned === 0) throw new RuleError('wall_needs_space');
   }
 };
 
 const PassosDeVento: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit || targetUnit.playerId !== playerId) throw new Error("Select an ally for Wind Steps.");
+    if (!targetUnit || targetUnit.playerId !== playerId) throw new RuleError('spell_select_ally');
     targetUnit.canMove = true;
     targetUnit.canAttack = true;
   }
@@ -152,7 +151,7 @@ const ChuvaDeMeteoros: SpellHandler = {
 const BencaoDivina: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit || targetUnit.playerId !== playerId) throw new Error("Select an ally for Divine Blessing.");
+    if (!targetUnit || targetUnit.playerId !== playerId) throw new RuleError('spell_select_ally');
     targetUnit.hp = Math.min(targetUnit.maxHp, targetUnit.hp + 3);
     targetUnit.buffs = targetUnit.buffs.filter(b => b.type !== 'poison' && b.type !== 'burn' && b.type !== 'stun' && b.type !== 'bleed');
   }
@@ -161,7 +160,7 @@ const BencaoDivina: SpellHandler = {
 const RaizesDaTerra: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit || targetUnit.playerId === playerId) throw new Error("Select an enemy to root.");
+    if (!targetUnit || targetUnit.playerId === playerId) throw new RuleError('spell_select_enemy');
     targetUnit.buffs.push({ type: 'rooted', duration: 1 });
   }
 };
@@ -169,7 +168,7 @@ const RaizesDaTerra: SpellHandler = {
 const FuriaDeBatalha: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
-    if (!targetUnit || targetUnit.playerId !== playerId) throw new Error("Select an ally for Fury.");
+    if (!targetUnit || targetUnit.playerId !== playerId) throw new RuleError('spell_select_ally');
     targetUnit.attack += 2;
     targetUnit.buffs.push({ type: 'fury', duration: 1, value: 2 });
   }

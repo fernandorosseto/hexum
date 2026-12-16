@@ -1,8 +1,7 @@
 import type { HexCoordinates, Unit } from 'shared';
 import { 
   moveTo, attack, heal, playCard, offerCard, getHexDistance, getHexNeighbors, 
-  hasAnyValidAction, tryGetUnitCard, getClassDisplayName, ARTIFACT_NAMES, SPELL_NAMES
-} from 'shared';
+  hasAnyValidAction, tryGetUnitCard, getClassDisplayName, ARTIFACT_NAMES, SPELL_NAMES, translateRuleError} from 'shared';
 import { 
   scheduleProjectileAnimation, scheduleThrustAnimation, scheduleMeleeAnimation, 
   scheduleMageAttack, scheduleAssassinAttack, scheduleHeavyMelee, scheduleCleaveAttack,
@@ -10,6 +9,17 @@ import {
 } from './animationActions';
 import { beginAction } from './actionGuard';
 import type { GameStore } from './gameStore';
+
+/**
+ * Idioma da sessão para traduzir a recusa do motor.
+ *
+ * O motor não sabe o idioma de propósito: ele emite CÓDIGO de regra
+ * (`RuleError`) e quem mostra traduz. Enquanto o cliente logava `err.message`
+ * cru, um jogador em português lia "This unit already moved this turn." no
+ * meio de um log traduzido.
+ */
+const idiomaAtual = (get: () => { language?: 'en' | 'pt' }): 'en' | 'pt' =>
+  (get().language ?? 'pt');
 
 type StoreSet = (partial: Partial<GameStore> | ((state: GameStore) => Partial<GameStore>)) => void;
 type StoreGet = () => GameStore;
@@ -85,7 +95,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
     } catch (err) {
       // Recusa do motor vai para o log: antes só havia `console.warn`, então do
       // lado do jogador o clique simplesmente não fazia nada.
-      const motivo = err instanceof Error ? err.message : String(err);
+      const motivo = translateRuleError(err, idiomaAtual(get));
       console.warn("Erro de Regra:", motivo);
       get().addLog(motivo, get().currentTurnPlayerId);
       action.set({ selectedHex: null, selectedAbility: null });
@@ -198,7 +208,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       }
       checkAutoPass();
     } catch (err) {
-      const motivo = err instanceof Error ? err.message : String(err);
+      const motivo = translateRuleError(err, idiomaAtual(get));
       console.warn("Erro de Ataque:", motivo);
       get().addLog(motivo, get().currentTurnPlayerId);
       action.set({ selectedHex: null, targetHex: null, selectedAbility: null, isResolving: false });
@@ -238,7 +248,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       setTimeout(() => action.set({ animatingUnits: {} }), 600);
       checkAutoPass();
     } catch (err) {
-      const motivo = err instanceof Error ? err.message : String(err);
+      const motivo = translateRuleError(err, idiomaAtual(get));
       console.warn("Erro de Cura:", motivo);
       get().addLog(motivo, get().currentTurnPlayerId);
       action.set({ selectedHex: null });
@@ -460,7 +470,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       // lado do jogador, a carta sumia da seleção e nada acontecia, sem uma
       // palavra de explicação. Agora o motivo vai para o log de combate e a
       // carta continua escolhida, para poder clicar em outra casa.
-      const motivo = err instanceof Error ? err.message : String(err);
+      const motivo = translateRuleError(err, idiomaAtual(get));
       console.warn("Erro ao jogar carta:", motivo);
       get().addLog(motivo, get().currentTurnPlayerId);
       action.set({ selectedHex: null, isResolving: false });
@@ -498,7 +508,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       get().addLog(offeringMsg, currentGameState.currentTurnPlayerId);
       checkAutoPass();
     } catch (err) {
-      const motivo = err instanceof Error ? err.message : String(err);
+      const motivo = translateRuleError(err, idiomaAtual(get));
       console.warn("Erro ao oferecer carta:", motivo);
       get().addLog(motivo, get().currentTurnPlayerId);
     }
@@ -519,7 +529,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       setTimeout(() => set({ animatingUnits: {} }), 600);
       checkAutoPass();
     } catch (err) {
-      const motivo = err instanceof Error ? err.message : String(err);
+      const motivo = translateRuleError(err, idiomaAtual(get));
       console.warn("Erro ao curar:", motivo);
       get().addLog(motivo, get().currentTurnPlayerId);
     }

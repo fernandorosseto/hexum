@@ -6,6 +6,13 @@ import {
   redactStateFor, HIDDEN_CARD, consumeTime, MATCH_TIME_MS,
 } from './gameEngine';
 import { makeState, makeUnit, hex } from './testUtils';
+import { RuleError, translateRuleError } from './ruleErrors';
+
+/** Devolve o erro que `fn` lançou, para inspecionar código e tradução. */
+function capturaRecusa(fn: () => unknown): unknown {
+  try { fn(); } catch (err) { return err; }
+  throw new Error('a chamada deveria ter sido recusada');
+}
 import { setRng, resetRng } from './rng';
 
 afterEach(() => { vi.restoreAllMocks(); resetRng(); });
@@ -619,18 +626,25 @@ describe('recusa de invocação', () => {
     return state;
   };
 
-  it('explica em português por que recusou, para a mensagem servir ao jogador', () => {
+  it('diz por CÓDIGO por que recusou, e o código vira frase em português', () => {
+    // O motor não fala mais o idioma da sessão: ele emite código, e quem mostra
+    // traduz. É o que deixa a mesma recusa servir no navegador, no Node e num
+    // servidor que ainda não existe (dívida 1).
     const state = { ...comRei(), language: 'pt' as const };
 
     // Longe do rei.
-    expect(() => playCard(state, 'p1', 'hero_landsknecht', hex(0, 0)))
-      .toThrow(/vizinha ao seu Rei/);
+    const longe = capturaRecusa(() => playCard(state, 'p1', 'hero_landsknecht', hex(0, 0)));
+    expect(longe).toBeInstanceOf(RuleError);
+    expect((longe as RuleError).code).toBe('summon_near_king');
+    expect(translateRuleError(longe, 'pt')).toMatch(/vizinha ao seu Rei/);
+    expect(translateRuleError(longe, 'en')).toMatch(/adjacent to your King/);
 
     // Casa vizinha, mas ocupada.
     const ocupada = cloneGameState(state);
     ocupada.boardUnits.bloqueio = makeUnit({ id: 'bloqueio', playerId: 'p1', position: hex(-1, 3) });
-    expect(() => playCard(ocupada, 'p1', 'hero_landsknecht', hex(-1, 3)))
-      .toThrow(/já está ocupada/);
+    const colisao = capturaRecusa(() => playCard(ocupada, 'p1', 'hero_landsknecht', hex(-1, 3)));
+    expect((colisao as RuleError).code).toBe('summon_hex_occupied');
+    expect(translateRuleError(colisao, 'pt')).toMatch(/já está ocupada/);
   });
 
   it('o rei na borda ainda aceita as vizinhas que existem', () => {

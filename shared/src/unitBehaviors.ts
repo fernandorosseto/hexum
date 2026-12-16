@@ -3,6 +3,7 @@ import { getHexDistance, getHexNeighbors, isLine, getLineOfSight, isDiagonal, is
 import { getClassDisplayName } from './cardLibrary';
 import type { HexCoordinates } from './hexMath';
 import { rng } from './rng';
+import { RuleError } from './ruleErrors';
 
 // ══════════════════════════════════════════════
 //  Utilitários Compartilhados
@@ -53,7 +54,7 @@ function checkTrajectory(
       u.position.q === step.q && u.position.r === step.r &&
       (blockers === 'tudo' || u.unitClass === 'Estrutura')
     );
-    if (obstacle) throw new Error("Trajectory blocked!");
+    if (obstacle) throw new RuleError('trajectory_blocked');
   }
 }
 
@@ -194,13 +195,13 @@ export interface UnitBehavior {
 
 const ReiBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist) {
-    if (dist > maxMoveDist) throw new Error(`King only moves up to ${maxMoveDist} hex(es).`);
+    if (dist > maxMoveDist) throw new RuleError('king_move_max', { n: maxMoveDist });
   },
   isValidMovePosition(unit, targetPos, dist) {
     return dist <= maxMoveDistFor(unit, 1);
   },
   validateAttack(attacker, target, dist, rangeBonus) {
-    if (dist > 1 + rangeBonus) throw new Error("King only attacks adjacent hexes.");
+    if (dist > 1 + rangeBonus) throw new RuleError('king_attack_adjacent');
   },
   applyDamage(attacker, target, state) {
     if (attacker.buffs.some(b => b.type === 'invulnerable')) {
@@ -225,11 +226,11 @@ const CavaleiroBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist, state, useSpecial) {
     if (useSpecial) {
       if (dist > 3 || !isLine(unit.position, target)) {
-        throw new Error("Iron Charge must be in a straight line up to 3 hexes away.");
+        throw new RuleError('charge_straight_line');
       }
     } else {
-      if (dist > maxMoveDist) throw new Error(`Knight only moves up to ${maxMoveDist} hex(es).`);
-      if (!isLine(unit.position, target)) throw new Error("Knight only moves in a straight line.");
+      if (dist > maxMoveDist) throw new RuleError('knight_move_max', { n: maxMoveDist });
+      if (!isLine(unit.position, target)) throw new RuleError('knight_straight_line');
     }
   },
   isValidMovePosition(unit, targetPos, dist, state, useSpecial) {
@@ -240,10 +241,10 @@ const CavaleiroBehavior: UnitBehavior = {
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (useSpecial) {
       if (dist > 3 || !isLine(attacker.position, target.position)) {
-        throw new Error("Iron Charge in a straight line up to 3 hexes away.");
+        throw new RuleError('charge_straight_line');
       }
     } else {
-      if (dist > 1 + rangeBonus) throw new Error("Knight only attacks adjacent hexes.");
+      if (dist > 1 + rangeBonus) throw new RuleError('knight_attack_adjacent');
     }
 
     // Validação de Pouso do Rompante de Ferro
@@ -254,7 +255,7 @@ const CavaleiroBehavior: UnitBehavior = {
         u.position.q === landingPos.q && u.position.r === landingPos.r
       );
       if (collision) {
-        throw new Error("Charge landing spot is occupied!");
+        throw new RuleError('charge_landing_occupied');
       }
     }
   },
@@ -300,10 +301,10 @@ const CavaleiroBehavior: UnitBehavior = {
 const LanceiroBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist, state) {
     if (dist > maxMoveDist || unit.position.r === target.r) {
-      throw new Error(state?.language === 'en' ? "Lancer: Moves only forward/backward." : "Lanceiro: Move-se apenas para frente/trás.");
+      throw new RuleError('lancer_forward_back');
     }
     if (dist > 1 && !hasAmuleto(unit) && isPathBlocked(state, unit.position, target)) {
-      throw new Error("Path blocked!");
+      throw new RuleError('path_blocked');
     }
   },
   isValidMovePosition(unit, targetPos, dist) {
@@ -311,9 +312,9 @@ const LanceiroBehavior: UnitBehavior = {
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (!isLine(attacker.position, target.position) || attacker.position.r === target.position.r) {
-      throw new Error("Lancer: Attacks only in a vertical line.");
+      throw new RuleError('lancer_vertical_line');
     }
-    if (dist > 2 + rangeBonus) throw new Error("Lancer: Maximum range 2.");
+    if (dist > 2 + rangeBonus) throw new RuleError('lancer_range');
     if (dist > 1) checkTrajectory(state, attacker, target, 1);
   },
   applyDamage(attacker, target, state, dist) {
@@ -345,13 +346,13 @@ const LanceiroBehavior: UnitBehavior = {
 
 const ArqueiroBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist) {
-    if (dist > maxMoveDist) throw new Error(`Archer moves up to ${maxMoveDist} hex(es).`);
+    if (dist > maxMoveDist) throw new RuleError('archer_move_max', { n: maxMoveDist });
   },
   isValidMovePosition(unit, targetPos, dist) {
     return dist <= maxMoveDistFor(unit, 1);
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
-    if (dist > 3 + rangeBonus) throw new Error("Archer: Range 3.");
+    if (dist > 3 + rangeBonus) throw new RuleError('archer_range');
     // A flecha sai em arco: passa por cima de tropa e só a Muralha a detém.
     // Sem isso o Arqueiro não conseguia mirar quem estava atrás de outra
     // unidade, que é justamente o uso dele.
@@ -380,9 +381,9 @@ const AssassinoBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist, state, useSpecial) {
     if (useSpecial) {
       const isLeap = dist === 2 && isDiagonal(unit.position, target);
-      if (!isLeap) throw new Error("Ethereal Shift: Only 2 diagonal hexes.");
+      if (!isLeap) throw new RuleError('leap_diagonal');
     } else {
-      if (dist !== 1) throw new Error("Assassin (Normal): Moves only 1 hex.");
+      if (dist !== 1) throw new RuleError('assassin_move_one');
     }
   },
   isValidMovePosition(unit, targetPos, dist, state, useSpecial) {
@@ -392,9 +393,9 @@ const AssassinoBehavior: UnitBehavior = {
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (useSpecial) {
       const isLeap = dist === 2 && isDiagonal(attacker.position, target.position);
-      if (!isLeap) throw new Error(state?.language === 'en' ? "Ethereal Shift: Requires destination 2 diagonal hexes away." : "Salto Diagonal: Requer destino a 2 casas diagonais.");
+      if (!isLeap) throw new RuleError('leap_diagonal');
     } else {
-      if (dist > 1 + rangeBonus) throw new Error("Assassin (Normal): Attacks only adjacent hexes.");
+      if (dist > 1 + rangeBonus) throw new RuleError('assassin_attack_adjacent');
     }
   },
   applyDamage(attacker, target, state, dist, useSpecial) {
@@ -451,13 +452,13 @@ const AssassinoBehavior: UnitBehavior = {
 
 const AlquimistaBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist) {
-    if (dist > maxMoveDist) throw new Error(`Alchemist moves up to ${maxMoveDist} hex(es).`);
+    if (dist > maxMoveDist) throw new RuleError('alchemist_move_max', { n: maxMoveDist });
   },
   isValidMovePosition(unit, targetPos, dist) {
     return dist <= maxMoveDistFor(unit, 1);
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
-    if (dist > 3 + rangeBonus) throw new Error("Alchemist: Range 3.");
+    if (dist > 3 + rangeBonus) throw new RuleError('alchemist_range');
     // Nada detém o Cataclismo: o feitiço cai do céu, como o trovão. Nem tropa
     // nem Muralha bloqueiam — só o alcance limita. Decisão de design do dono
     // do projeto; a auditoria tinha posto linha de visão aqui por suposição.
@@ -499,13 +500,13 @@ const AlquimistaBehavior: UnitBehavior = {
 
 const ClerigoBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist) {
-    if (dist > maxMoveDist) throw new Error(`Cleric moves up to ${maxMoveDist} hex(es).`);
+    if (dist > maxMoveDist) throw new RuleError('cleric_move_max', { n: maxMoveDist });
   },
   isValidMovePosition(unit, targetPos, dist) {
     return dist <= maxMoveDistFor(unit, 1);
   },
   validateAttack(attacker, target, dist, rangeBonus) {
-    if (dist > 1 + rangeBonus) throw new Error("Cleric: Range 1.");
+    if (dist > 1 + rangeBonus) throw new RuleError('cleric_range');
   },
   applyDamage(attacker, target, state) {
     checkAndConsumeInvulnerability(attacker, state);
@@ -523,9 +524,9 @@ const ClerigoBehavior: UnitBehavior = {
 // ══════════════════════════════════════════════
 
 const EstruturaBehavior: UnitBehavior = {
-  validateMove() { throw new Error("Structures cannot move."); },
+  validateMove() { throw new RuleError('structure_cannot_move'); },
   isValidMovePosition() { return false; },
-  validateAttack() { throw new Error("Structures cannot attack."); },
+  validateAttack() { throw new RuleError('structure_cannot_attack'); },
   applyDamage(attacker, target, state) {
     // Apenas aplica o dano no alvo (muralha), sem contra-ataque ou lógica complexa
     addCombatLog(state, `Base: ${attacker.attack}`, `Base: ${attacker.attack}`);
