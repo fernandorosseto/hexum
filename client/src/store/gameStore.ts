@@ -5,10 +5,11 @@ import {
   discardCard as discardCardRule, getPendingDiscards, HAND_LIMIT,
   consumeTime, MATCH_TIME_MS as MATCH_TIME_MS_RULE,
 } from 'shared';
-import type { GameState, HexCoordinates, Unit } from 'shared';
+import type { GameState, HexCoordinates, Unit, DeckRecipe } from 'shared';
 import { createCombatActions } from './combatActions';
 import { createSandboxActions } from './sandboxActions';
 import { jaViuTutorial } from './firstRun';
+import { carregarDeck, salvarDeck } from './deckStorage';
 import type { 
   AnimationActor, AnimationType, TransfusionAnimation, ProjectileAnimation, ThrustAnimation,
   CleaveAnimation, OverheadSlashAnimationData, ShadowSlashAnimation, ArcaneExplosionAnimation,
@@ -92,8 +93,8 @@ interface GameLog {
 }
 
 export interface GameStore extends GameState {
-  currentView: 'MENU' | 'PLAY' | 'SANDBOX' | 'PVP';
-  setCurrentView: (view: 'MENU' | 'PLAY' | 'SANDBOX' | 'PVP') => void;
+  currentView: 'MENU' | 'PLAY' | 'SANDBOX' | 'PVP' | 'DECK';
+  setCurrentView: (view: 'MENU' | 'PLAY' | 'SANDBOX' | 'PVP' | 'DECK') => void;
   // PvP
   lobbyId: string | null;
   lobbyCode: string | null;
@@ -130,6 +131,9 @@ export interface GameStore extends GameState {
   showHowToPlay: boolean;
   openHowToPlay: () => void;
   closeHowToPlay: () => void;
+  /** O baralho que o jogador montou. É ele que entra na próxima partida. */
+  deck: DeckRecipe;
+  setDeck: (recipe: DeckRecipe) => void;
   isHandExpanded: boolean;
   toggleHandExpanded: () => void;
   setSelectedHex: (hex: HexCoordinates | null) => void;
@@ -268,7 +272,10 @@ export const useGameStore = create<GameStore>()(
             logs: []
           }));
         } else if (view === 'PLAY') {
-          const initialState = createInitialState();
+          // O jogador leva o baralho que montou; a IA fica com o padrão. É de
+          // propósito: a dificuldade é o seletor do menu, e um adversário de
+          // baralho fixo é régua estável para medir se o SEU deck melhorou.
+          const initialState = createInitialState({ p1: get().deck });
           set(state => ({
             ...initialState,
             language: state.language,
@@ -405,6 +412,11 @@ export const useGameStore = create<GameStore>()(
       showHowToPlay: !jaViuTutorial(),
       openHowToPlay: () => set({ showHowToPlay: true }),
       closeHowToPlay: () => set({ showHowToPlay: false }),
+      // Fica FORA do `persist` do zustand, em chave própria: o `partialize`
+      // guarda a partida em andamento, e o baralho tem que sobreviver a um
+      // "voltar ao menu" que limpa a partida.
+      deck: carregarDeck(),
+      setDeck: (recipe) => { salvarDeck(recipe); set({ deck: recipe }); },
 
       isHandExpanded: false,
       toggleHandExpanded: () => set(state => ({ isHandExpanded: !state.isHandExpanded })),

@@ -138,3 +138,77 @@ export const DEFAULT_RECIPE: DeckRecipe = {
   spellPool: SPELLS.map(s => s.id),
   spellCount: 4
 };
+
+// ══════════════════════════════════════════════
+//  Regras de CONSTRUÇÃO de baralho
+// ══════════════════════════════════════════════
+
+/**
+ * Os limites da tela de deck. Moram aqui, e não no cliente, porque são regra de
+ * jogo: campanha e PvP precisam do mesmo veredito sobre o que é baralho legal.
+ *
+ * Os números saem do baralho padrão, que já era 12 + 4 + 4 com no máximo duas
+ * cópias do mesmo herói (El Cid, Lansquenê e Robin vêm em par).
+ */
+export const DECK_RULES = {
+  heroSlots: 12,
+  artifactSlots: 4,
+  spellSlots: 4,
+  maxCopiesPerHero: 2
+} as const;
+
+export type DeckProblem =
+  | { code: 'hero_count' | 'artifact_count' | 'spell_count'; have: number; need: number }
+  | { code: 'too_many_copies'; id: string; max: number };
+
+/**
+ * O que falta para a receita ser um baralho jogável. Lista vazia = pode jogar.
+ *
+ * Separado de `validateRecipe`, que LANÇA: aqui o estado inválido é normal — é
+ * a tela de deck no meio da montagem, e o jogador precisa VER o que falta, não
+ * tomar uma exceção a cada clique.
+ */
+export function deckProblems(recipe: DeckRecipe): DeckProblem[] {
+  const problemas: DeckProblem[] = [];
+
+  if (recipe.heroes.length !== DECK_RULES.heroSlots) {
+    problemas.push({ code: 'hero_count', have: recipe.heroes.length, need: DECK_RULES.heroSlots });
+  }
+  if (recipe.artifactCount !== DECK_RULES.artifactSlots) {
+    problemas.push({ code: 'artifact_count', have: recipe.artifactCount, need: DECK_RULES.artifactSlots });
+  }
+  if (recipe.spellCount !== DECK_RULES.spellSlots) {
+    problemas.push({ code: 'spell_count', have: recipe.spellCount, need: DECK_RULES.spellSlots });
+  }
+
+  const copias = new Map<string, number>();
+  for (const id of recipe.heroes) copias.set(id, (copias.get(id) ?? 0) + 1);
+  for (const [id, n] of copias) {
+    if (n > DECK_RULES.maxCopiesPerHero) {
+      problemas.push({ code: 'too_many_copies', id, max: DECK_RULES.maxCopiesPerHero });
+    }
+  }
+
+  return problemas;
+}
+
+/**
+ * Monta uma receita a partir das escolhas da tela.
+ *
+ * Artefato e feitiço escolhidos viram pote EXATO: `artifactPool` com as 4
+ * cartas e `artifactCount` 4, então `buildDeck` não sorteia nada. O baralho
+ * padrão sorteia 4 de 10 porque ninguém escolheu; um baralho construído é
+ * determinístico de propósito — escolher e depois ser sorteado seria escolher
+ * à toa.
+ */
+export function recipeFromChoice(choice: {
+  heroes: string[]; artifacts: string[]; spells: string[];
+}): DeckRecipe {
+  return {
+    heroes: [...choice.heroes],
+    artifactPool: [...choice.artifacts],
+    artifactCount: choice.artifacts.length,
+    spellPool: [...choice.spells],
+    spellCount: choice.spells.length
+  };
+}

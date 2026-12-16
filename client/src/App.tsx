@@ -4,6 +4,7 @@ import { HandUI } from './ui/HandUI';
 import { BattleLog } from './ui/BattleLog';
 import { CardDetailsUI } from './ui/CardDetailsUI';
 import { ShortcutHelp } from './ui/ShortcutHelp';
+import { DeckBuilder } from './ui/DeckBuilder';
 import { HowToPlay } from './ui/HowToPlay';
 import { SandboxUI } from './ui/SandboxUI';
 import { MainMenu } from './ui/MainMenu';
@@ -82,6 +83,10 @@ function App() {
   // embora: o painel só existia depois de a partida começar.
   if (currentView === 'MENU') {
     return <><MainMenu /><HowToPlay /></>;
+  }
+
+  if (currentView === 'DECK') {
+    return <DeckBuilder />;
   }
 
   // Se estiver no modo PVP mas a partida ainda não começou, mostra o Lobby
