@@ -153,6 +153,15 @@ const en = {
   emailPlaceholder: 'Email',
   passwordPlaceholder: 'Password',
   playerNamePlaceholder: 'Player Name',
+  // Textos que tinham ficado crus em português dentro do JSX — a UI em inglês
+  // mostrava "Aguardando jogadas..." e "Carregando...".
+  waitingMoves: 'Waiting for moves...',
+  loading: 'Loading...',
+  passTurnTitle: 'Pass Turn',
+  toggleCards: 'Show/Hide Cards',
+  toggleInspect: 'Show/Hide Inspection',
+  profile: 'Profile',
+
   pleaseWait: 'Please wait...',
   createAccount: 'Create Account',
   continueWithGoogle: 'Continue with Google',
@@ -318,6 +327,13 @@ const pt: Dicionario = {
   emailPlaceholder: 'E-mail',
   passwordPlaceholder: 'Senha',
   playerNamePlaceholder: 'Nome do Jogador',
+  waitingMoves: 'Aguardando jogadas...',
+  loading: 'Carregando...',
+  passTurnTitle: 'Passar Turno',
+  toggleCards: 'Mostrar/Ocultar Cartas',
+  toggleInspect: 'Mostrar/Ocultar Inspeção',
+  profile: 'Perfil',
+
   pleaseWait: 'Por favor, aguarde...',
   createAccount: 'Criar Conta',
   continueWithGoogle: 'Continuar com Google',

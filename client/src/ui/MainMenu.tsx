@@ -29,7 +29,7 @@ const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ us
       <button
         onClick={() => setOpen(v => !v)}
         className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-black text-white text-sm shadow-[0_2px_12px_rgba(0,0,0,0.5)] hover:shadow-[0_0_0_3px_rgba(245,158,11,0.35)] transition-all duration-200 select-none"
-        aria-label="Perfil"
+        aria-label={t.profile}
       >
         {initial}
       </button>
