@@ -1,4 +1,4 @@
-import type { Card } from './types';
+import type { ArtifactPassive, Card } from './types';
 
 /**
  * CATÁLOGO DE CARTAS — uma entrada por carta, e só uma.
@@ -42,6 +42,14 @@ export interface CardDefinition {
   manaCost: number;
   /** Em quem se joga. Ver `CardTargeting`. */
   targeting: CardTargeting;
+  /**
+   * Só artefato: o que ele soma a quem o equipa, enquanto estiver equipado.
+   *
+   * Efeito INSTANTÂNEO ao equipar (ganhar HP, receber um buff) continua no
+   * `onEquip` do `ARTIFACT_REGISTRY` — este campo é o que vale continuamente e
+   * que o motor precisa consultar a cada ataque, movimento e cura.
+   */
+  passives?: ArtifactPassive[];
   /** Coleção a que a carta pertence. Tudo que existe hoje é `base`. */
   set: string;
   name: { en: string; pt: string };
@@ -71,6 +79,7 @@ export const CARD_POOL: CardDefinition[] = [
     id: 'art_arco',
     type: 'Artifact',
     targeting: 'ally',
+    passives: [{ mods: { attackRange: 1 } }],
     manaCost: 2,
     set: 'base',
     name: { en: 'Elven Longbow', pt: 'Arco Longo Élfico' },
@@ -80,6 +89,7 @@ export const CARD_POOL: CardDefinition[] = [
     id: 'art_adagas',
     type: 'Artifact',
     targeting: 'ally',
+    passives: [{ mods: { trueDamage: 1 }, flags: { poisonsOnHit: true } }],
     manaCost: 2,
     set: 'base',
     name: { en: 'Poisoned Daggers', pt: 'Adagas Envenenadas' },
@@ -89,6 +99,12 @@ export const CARD_POOL: CardDefinition[] = [
     id: 'art_anel',
     type: 'Artifact',
     targeting: 'ally',
+    passives: [
+      // Alcance de ataque só para quem ataca à distância por magia.
+      { mods: { attackRange: 1 }, classes: ['Alquimista', 'Clerigo'] },
+      // Alcance de cura/conversão e raio do Cataclismo valem para quem os tem.
+      { mods: { healRange: 1, splashRadius: 1 } }
+    ],
     manaCost: 3,
     set: 'base',
     name: { en: 'Archmage Ring', pt: 'Anel do Arquimago' },
@@ -98,6 +114,10 @@ export const CARD_POOL: CardDefinition[] = [
     id: 'art_corcel',
     type: 'Artifact',
     targeting: 'ally',
+    passives: [
+      { mods: { moveRange: 1 } },
+      { flags: { immuneToConversion: true }, classes: ['Cavaleiro'] }
+    ],
     manaCost: 2,
     set: 'base',
     name: { en: 'War Steed', pt: 'Corcel de Guerra' },
@@ -107,6 +127,7 @@ export const CARD_POOL: CardDefinition[] = [
     id: 'art_coroa',
     type: 'Artifact',
     targeting: 'ally',
+    passives: [{ mods: { fearRadius: 1 } }],
     manaCost: 3,
     set: 'base',
     name: { en: 'Regent Crown', pt: 'Coroa do Regente' },
@@ -116,6 +137,7 @@ export const CARD_POOL: CardDefinition[] = [
     id: 'art_tomo',
     type: 'Artifact',
     targeting: 'ally',
+    passives: [{ mods: { healPower: 1 }, flags: { cleansesAtTurnStart: true } }],
     manaCost: 1,
     set: 'base',
     name: { en: 'Holy Tome', pt: 'Tomo Sagrado' },
@@ -125,6 +147,7 @@ export const CARD_POOL: CardDefinition[] = [
     id: 'art_amuleto',
     type: 'Artifact',
     targeting: 'ally',
+    passives: [{ flags: { ignoresBlockedPath: true } }],
     manaCost: 2,
     set: 'base',
     name: { en: 'Amulet of Illusion', pt: 'Amuleto da Ilusão' },

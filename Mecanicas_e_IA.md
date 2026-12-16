@@ -60,7 +60,12 @@ precisa do mesmo par.
 
 Aqui está o problema, e ele é maior do que parece.
 
-### 3.1 Artefato: seis dos dez não têm efeito nenhum
+### 3.1 Artefato: seis dos dez não tinham efeito nenhum · **corrigido**
+
+> **Estado atual:** o efeito passivo passou a ser **declarado na carta**
+> (`passives` em `shared/src/cardPool.ts`) e lido por uma função só
+> (`shared/src/artifactEffects.ts`). O diagnóstico abaixo é o que havia antes;
+> o fecho da seção registra o que ficou no lugar.
 
 `shared/src/artifactHandlers.ts`:
 
@@ -94,6 +99,43 @@ Um artefato novo que desse +1 de alcance **não poderia reaproveitar nada** —
 seria `includes('art_novo')` nas mesmas duas linhas, e quem esquecesse a segunda
 reabriria exatamente o bug que a regra de ouro §3.2 existe para impedir (regra
 só no helper de UI, motor ignorando).
+
+#### O que ficou no lugar
+
+O passivo mora na carta, em `shared/src/cardPool.ts`:
+
+```ts
+art_arco:   passives: [{ mods: { attackRange: 1 } }]
+art_anel:   passives: [{ mods: { attackRange: 1 }, classes: ['Alquimista', 'Clerigo'] },
+                       { mods: { healRange: 1, splashRadius: 1 } }]
+art_corcel: passives: [{ mods: { moveRange: 1 } },
+                       { flags: { immuneToConversion: true }, classes: ['Cavaleiro'] }]
+```
+
+e quem lê é `shared/src/artifactEffects.ts`, com duas funções:
+
+```ts
+artifactMods(unit): Required<ArtifactModifiers>   // soma os números, filtrando por classe
+artifactHas(unit, flag): boolean                  // consulta uma bandeira
+```
+
+Motor, helper de UI e IA passaram a chamar as mesmas duas. `includes('art_…')`
+não existe mais em código — as 17 ocorrências viraram 0.
+
+Dois efeitos colaterais que valem registro:
+
+- **O artefato virou dado.** `artifactEffects.test.ts` registra um artefato
+  inédito em tempo de execução e ele concede +2 de alcance **sem uma linha de
+  motor tocada**. É o teste que impede a regressão: se alguém voltar a cravar um
+  id, ele falha.
+- **Achou uma divergência da §3.2 que estava viva.** O bloqueio de caminho do
+  Lanceiro existia só em `validateMove`, não em `isValidMovePosition`: com o
+  Corcel de Guerra (movimento 2) e um inimigo no meio, a UI acendia a casa e o
+  motor recusava o clique depois — a mesma forma do realce fora do tabuleiro.
+  Medido em auto-jogo: **10 de 5589 ofertas de movimento eram ilegais (0,18%);
+  depois da correção, 0 de 8194 (0,00%)**. Como o realce e a geração de jogadas
+  da IA leem a mesma função, era também jogada ilegal ocupando vaga no corte de
+  `ROOT_BREADTH`.
 
 ### 3.2 Feitiço: o handler é livre, e isso tem um preço
 
@@ -175,17 +217,17 @@ peso exige medir de novo.
 
 ## 5. Então, como preparar a IA para cartas novas
 
-Por ordem de retorno. Os dois primeiros já estão feitos.
+Por ordem de retorno. Os três primeiros já estão feitos.
 
 1. ~~**Alvo declarado na carta.**~~ **Feito.** `targeting` no catálogo.
 2. ~~**Eval que lê buffs.**~~ **Feito**, a peso 0,25 e medido — neutro em força,
    não ganho. Ver a tabela acima antes de mexer no peso.
-3. **Efeito declarado, no lugar de `PassiveOnly`.** Trocar os 18
-   `includes('art_…')` por modificadores declarados na carta —
-   `{ attackRange: +1 }`, `{ moveRange: +1 }`, `{ healPower: +1 }` — lidos por
-   uma função só. Artefato novo passa a ser dado, a UI e o motor leem do mesmo
-   lugar por construção, e a §3.2 das regras de ouro deixa de ser algo que se
-   precisa lembrar. É a maior limpeza disponível e **não depende da IA**.
+3. ~~**Efeito declarado, no lugar de `PassiveOnly`.**~~ **Feito.** Os 17
+   `includes('art_…')` viraram `passives` na carta — `{ attackRange: 1 }`,
+   `{ moveRange: 1 }`, `{ healPower: 1 }` — lidos por `artifactMods` e
+   `artifactHas` em `shared/src/artifactEffects.ts`. Artefato novo é dado puro,
+   a UI e o motor leem do mesmo lugar por construção, e a §3.2 das regras de
+   ouro deixou de ser algo que se precisa lembrar aqui. Ver §3.1.
 4. **Mecânicas nomeadas acima do buff**, se um dia fizerem falta: `Lifelink`,
    `Trample`, `Deathtouch`. Só vale a pena quando houver três cartas querendo a
    mesma, e aí o lugar é o `Buff.type`, que já é esse sistema.

@@ -3,6 +3,7 @@ import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS } from './
 import type { HexCoordinates } from './hexMath';
 import { ARTIFACTS, SPELLS, getUnitCard, tryGetUnitCard } from './cardLibrary';
 import { findCard, toCard } from './cardPool';
+import { artifactMods, artifactHas } from './artifactEffects';
 import { UNIT_BEHAVIORS, checkEffectTrigger, handleUnitDeath, addCombatLog } from './unitBehaviors';
 import { SPELL_REGISTRY, RAIO_MAX_DIST_FROM_KING } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
@@ -345,7 +346,7 @@ export function endTurn(state: GameState): GameState {
         unit.abilityCooldown -= 1;
       }
 
-      if ((unit.equippedArtifacts || []).includes('art_tomo')) {
+      if (artifactHas(unit, 'cleansesAtTurnStart')) {
         unit.buffs = unit.buffs.filter(b => b.type !== 'poison' && b.type !== 'burn' && b.type !== 'stun' && b.type !== 'bleed');
       }
 
@@ -556,9 +557,7 @@ export function moveTo(state: GameState, unitId: string, targetPosition: HexCoor
   let baseMove = 1;
   if (unit.unitClass === 'Cavaleiro') baseMove = 2;
   
-  // Bônus de artefato (Corcel concede +1 de distância de movimento)
-  const bonus = (unit.equippedArtifacts || []).includes('art_corcel') ? 1 : 0;
-  const maxMoveDist = baseMove + bonus;
+  const maxMoveDist = baseMove + artifactMods(unit).moveRange;
 
   // Validação delegada à behavior da classe
   const behavior = UNIT_BEHAVIORS[unit.unitClass];
@@ -677,10 +676,7 @@ export function attack(state: GameState, attackerId: string, targetId: string, u
     throw new RuleError('immune_ranged_fog');
   }
 
-  // Bônus de Alcance (Artefatos)
-  let rangeBonus = 0;
-  if ((attacker.equippedArtifacts || []).includes('art_arco')) rangeBonus += 1;
-  if ((attacker.equippedArtifacts || []).includes('art_anel') && (attacker.unitClass === 'Alquimista' || attacker.unitClass === 'Clerigo')) rangeBonus += 1;
+  const rangeBonus = artifactMods(attacker).attackRange;
 
   // Provocar: se houver inimigo com Taunt ao alcance da regra, ele é alvo obrigatório.
   // Precisa viver aqui (e não só no helper de UI), senão IA e PvP ignoram o efeito.
@@ -852,10 +848,9 @@ export function heal(state: GameState, healerId: string, targetId: string): Game
   if (!healer.canAttack) throw new RuleError('already_acted');
   if (healer.buffs.some(b => b.type === 'stun')) throw new RuleError('stunned');
 
-  let healAmount = 2;
-  if ((healer.equippedArtifacts || []).includes('art_tomo')) healAmount += 1;
-
-  const rangeBonus = (healer.equippedArtifacts || []).includes('art_anel') ? 1 : 0;
+  const mods = artifactMods(healer);
+  const healAmount = 2 + mods.healPower;
+  const rangeBonus = mods.healRange;
   if (getHexDistance(healer.position, target.position) > 1 + rangeBonus) throw new RuleError('heal_out_of_range');
 
   target.hp = Math.min(target.maxHp, target.hp + healAmount);
@@ -877,9 +872,9 @@ export function convert(state: GameState, healerId: string, targetId: string): G
   if (!healer.canAttack) throw new RuleError('already_acted');
   if (target.playerId === healer.playerId) throw new RuleError('convert_allies');
   if (target.unitClass === 'Rei') throw new RuleError('convert_king');
-  if ((target.equippedArtifacts || []).includes('art_corcel') && target.unitClass === 'Cavaleiro') throw new RuleError('convert_steed_immune');
+  if (artifactHas(target, 'immuneToConversion')) throw new RuleError('convert_steed_immune');
 
-  const rangeBonus = (healer.equippedArtifacts || []).includes('art_anel') ? 1 : 0;
+  const rangeBonus = artifactMods(healer).healRange;
   const dist = getHexDistance(healer.position, target.position);
   if (dist > 1 + rangeBonus) throw new RuleError('convert_out_of_range');
 
@@ -918,8 +913,7 @@ export function getFearStatus(unit: Unit, state: GameState): { inRange: boolean,
   const enemyKing = Object.values(state.boardUnits).find(u => u.unitClass === 'Rei' && u.playerId !== unit.playerId);
   if (!enemyKing) return { inRange: false, chance: 0, radius: 0 };
 
-  // Coroa do Regente dobra o raio da aura (1 -> 2).
-  const radius = (enemyKing.equippedArtifacts || []).includes('art_coroa') ? 2 : 1;
+  const radius = 1 + artifactMods(enemyKing).fearRadius;
   const inRange = getHexDistance(unit.position, enemyKing.position) <= radius;
 
   // Fórmula: 5% base + 1% por turno que o rei sobreviveu (roundsInField), teto de 30%
@@ -963,7 +957,7 @@ export function hasAnyValidAction(state: GameState, playerId: string): boolean {
       
       if (unit.unitClass === 'Clerigo') {
          // Prece de Esperança / Chamado da Fé: alcance 1 (+1 com Anel do Arquimago).
-         const clericRange = 1 + ((unit.equippedArtifacts || []).includes('art_anel') ? 1 : 0);
+         const clericRange = 1 + artifactMods(unit).healRange;
          const friends = myUnits.filter(u => u.id !== unit.id && getHexDistance(unit.position, u.position) <= clericRange);
          if (friends.some(f => f.hp < f.maxHp)) return true;
          const enemies = Object.values(state.boardUnits).filter(u =>

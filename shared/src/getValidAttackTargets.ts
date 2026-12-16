@@ -2,6 +2,7 @@ import type { GameState } from './types';
 import type { HexCoordinates } from './hexMath';
 import { getHexDistance } from './hexMath';
 import { UNIT_BEHAVIORS } from './unitBehaviors';
+import { artifactMods } from './artifactEffects';
 
 /**
  * Calcula quais unidades inimigas podem ser atacadas pela unidade selecionada.
@@ -24,9 +25,8 @@ export function getValidAttackTargets(state: GameState, unitId: string, useSpeci
 
   const targets: HexCoordinates[] = [];
 
-  let rangeBonus = 0;
-  if ((unit.equippedArtifacts || []).includes('art_arco')) rangeBonus += 1;
-  if ((unit.equippedArtifacts || []).includes('art_anel') && (unit.unitClass === 'Alquimista' || unit.unitClass === 'Clerigo')) rangeBonus += 1;
+  // MESMA fonte que `attack()`: era aqui que os dois lados divergiam.
+  const rangeBonus = artifactMods(unit).attackRange;
 
   const behavior = UNIT_BEHAVIORS[unit.unitClass];
 
