@@ -32,6 +32,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
   const selectedAbility = useGameStore(state => state.selectedAbility);
   const boardUnits = useGameStore(state => state.boardUnits);
   const dyingUnits = useGameStore(state => state.dyingUnits);
+  const cursorHex = useGameStore(state => state.cursorHex);
 
   // Camada de desenho: ver `dyingLayer.ts`.
   const desenhadaEm = (q: number, r: number) => unidadeDesenhadaEm(q, r, boardUnits, dyingUnits);
@@ -41,6 +42,10 @@ export const HexGrid: React.FC<HexGridProps> = ({
       {hexes.map((hex) => {
         const { x, y } = hexToPixel(hex);
         const isSelected = selectedHex?.q === hex.q && selectedHex?.r === hex.r;
+        // Cursor de teclado. Desenhado POR CIMA do realce em vez de substituí-lo:
+        // quem joga no teclado precisa ver ao mesmo tempo onde está o cursor e
+        // o que a casa oferece (movimento, ataque, invocação).
+        const sobCursor = cursorHex?.q === hex.q && cursorHex?.r === hex.r;
         const { unit, ehCorpo } = desenhadaEm(hex.q, hex.r);
         // Com um corpo em cima, a casa não acende. Para o motor ela já está
         // livre — e está mesmo, o clique continua valendo —, mas acender por
@@ -78,6 +83,14 @@ export const HexGrid: React.FC<HexGridProps> = ({
                 isHovered ? 'fill-white/40 stroke-white/80' : 'fill-slate-100/20 stroke-white/35'
               }`}
             />
+
+            {sobCursor && (
+              <polygon
+                points={hexPolygonPoints()}
+                className="fill-none stroke-white stroke-[5px] pointer-events-none animate-pulse"
+                style={{ filter: 'drop-shadow(0 0 10px rgba(255,255,255,0.8))' }}
+              />
+            )}
 
             {/* Efeitos Visuais Premium sobre o Tile (Auras Temáticas) */}
             {hasPoison && (

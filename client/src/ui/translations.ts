@@ -27,6 +27,19 @@ const en = {
   or: 'or',
   copyright: '© 2026 Hexum Studios',
 
+  // Atalhos
+  shortcuts: 'Shortcuts',
+  close: 'Close',
+  keyMoveCursor: 'Move the cursor across the board',
+  keyActivate: 'Act on the hex under the cursor — same as clicking it',
+  keyNextUnit: 'Next unit that can still act',
+  keyPrevUnit: 'Previous unit that can still act',
+  keyPickCard: 'Pick the card in that hand slot',
+  keyCancel: 'Clear selection',
+  keyEndTurn: 'End your turn',
+  keyInspect: 'Toggle inspect mode',
+  keyHelp: 'Show this list',
+
   // BattleHUD
   leaveBattlefield: 'Leave Battlefield?',
   quitConfirmPvP: 'This action will be recorded as an immediate defeat in PvP.',
@@ -157,6 +170,19 @@ const pt: Dicionario = {
   battlefield: 'Campo de Batalha',
   or: 'ou',
   copyright: '© 2026 Hexum Studios',
+
+  // Atalhos
+  shortcuts: 'Atalhos',
+  close: 'Fechar',
+  keyMoveCursor: 'Move o cursor pelo tabuleiro',
+  keyActivate: 'Age na casa sob o cursor — o mesmo que clicar nela',
+  keyNextUnit: 'Próxima unidade que ainda pode agir',
+  keyPrevUnit: 'Unidade anterior que ainda pode agir',
+  keyPickCard: 'Escolhe a carta daquela posição na mão',
+  keyCancel: 'Limpa a seleção',
+  keyEndTurn: 'Passa o turno',
+  keyInspect: 'Liga e desliga o modo inspeção',
+  keyHelp: 'Mostra esta lista',
 
   // BattleHUD
   leaveBattlefield: 'Abandonar Batalha?',

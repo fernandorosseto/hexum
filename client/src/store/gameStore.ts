@@ -106,6 +106,11 @@ export interface GameStore extends GameState {
   setMatchStarted: (started: boolean) => void;
   clearLobbySession: () => void;
   selectedHex: HexCoordinates | null;
+  /**
+   * Casa sob o cursor de TECLADO. Estado de vista, como `dyingUnits`: o motor
+   * não sabe que existe, e ele não entra no `partialize` do `persist`.
+   */
+  cursorHex: HexCoordinates | null;
   selectedCard: string | null;
   targetHex: HexCoordinates | null;
   selectedAbility: string | null;
@@ -117,9 +122,13 @@ export interface GameStore extends GameState {
   isAiThinking: boolean;
   isInspectMode: boolean;
   toggleInspectMode: () => void;
+  /** Painel com a lista de atalhos. Vista pura, fora do `persist`. */
+  showShortcutHelp: boolean;
+  toggleShortcutHelp: () => void;
   isHandExpanded: boolean;
   toggleHandExpanded: () => void;
   setSelectedHex: (hex: HexCoordinates | null) => void;
+  setCursorHex: (hex: HexCoordinates | null) => void;
   setSelectedCard: (cardId: string | null) => void;
   setTargetHex: (hex: HexCoordinates | null) => void;
   setSelectedAbility: (ability: string | null) => void;
@@ -383,6 +392,8 @@ export const useGameStore = create<GameStore>()(
 
       isInspectMode: false,
       toggleInspectMode: () => set(state => ({ isInspectMode: !state.isInspectMode })),
+      showShortcutHelp: false,
+      toggleShortcutHelp: () => set(state => ({ showShortcutHelp: !state.showShortcutHelp })),
 
       isHandExpanded: false,
       toggleHandExpanded: () => set(state => ({ isHandExpanded: !state.isHandExpanded })),
@@ -396,6 +407,8 @@ export const useGameStore = create<GameStore>()(
       setSandboxMode: (enabled) => set({ sandboxMode: enabled }),
 
       setSelectedHex: (hex) => set({ selectedHex: hex, targetHex: null, selectedAbility: null }),
+      cursorHex: null,
+      setCursorHex: (hex) => set({ cursorHex: hex }),
       setSelectedCard: (cardId) => set({ selectedCard: cardId, selectedHex: null, targetHex: null, selectedAbility: null }),
       setTargetHex: (hex) => set({ targetHex: hex }),
       setSelectedAbility: (ability) => set({ selectedAbility: ability }),

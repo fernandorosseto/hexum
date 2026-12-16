@@ -3,6 +3,7 @@ import { BattleHUD } from './ui/BattleHUD';
 import { HandUI } from './ui/HandUI';
 import { BattleLog } from './ui/BattleLog';
 import { CardDetailsUI } from './ui/CardDetailsUI';
+import { ShortcutHelp } from './ui/ShortcutHelp';
 import { SandboxUI } from './ui/SandboxUI';
 import { MainMenu } from './ui/MainMenu';
 import { GameOverUI } from './ui/GameOverUI';
@@ -10,6 +11,7 @@ import { LobbyPage } from './ui/LobbyPage';
 import { useBot } from './hooks/useBot';
 import { useMultiplayer } from './hooks/useMultiplayer';
 import { useGameStore } from './store/gameStore';
+import { translations } from './ui/translations';
 import { useAuth } from './hooks/useAuth';
 import { LoginPage } from './ui/LoginPage';
 import { useEffect } from 'react';
@@ -96,6 +98,7 @@ function App() {
 
       {/* CAMADA 0: Tabuleiro fullscreen (ocupa TODA a tela) */}
       <HexMap />
+      <ShortcutHelp />
 
       {/* CAMADA 1: HUD Compacto (topo, sobreposto) */}
       <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none">
@@ -172,6 +175,22 @@ function App() {
           </button>
         </div>
       )}
+
+      {/* Atalhos: sem um botão, só quem já sabe que existem os descobre. */}
+      <motion.button
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 0.5 }}
+        whileHover={{ opacity: 1, scale: 1.05 }}
+        onClick={() => useGameStore.getState().toggleShortcutHelp()}
+        title={translations[language].shortcuts}
+        aria-label={translations[language].shortcuts}
+        className="fixed bottom-4 right-4 z-50 p-2 bg-black/50 backdrop-blur-md border border-white/10 rounded-lg shadow-xl pointer-events-auto items-center gap-2 group transition-all hidden md:flex"
+      >
+        <span className="text-lg">⌨️</span>
+        <span className="text-[10px] text-white/70 group-hover:text-white font-bold tracking-widest uppercase">
+          {translations[language].shortcuts}
+        </span>
+      </motion.button>
 
       {/* Botão de Feedback Flutuante (Beta - Desktop only) */}
       <motion.button
