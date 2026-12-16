@@ -83,7 +83,11 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       get().addLog(moveMsg, unit.playerId);
       checkAutoPass();
     } catch (err) {
-      console.warn("Erro de Regra:", err instanceof Error ? err.message : err);
+      // Recusa do motor vai para o log: antes só havia `console.warn`, então do
+      // lado do jogador o clique simplesmente não fazia nada.
+      const motivo = err instanceof Error ? err.message : String(err);
+      console.warn("Erro de Regra:", motivo);
+      get().addLog(motivo, get().currentTurnPlayerId);
       action.set({ selectedHex: null, selectedAbility: null });
     }
   },
@@ -194,7 +198,9 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       }
       checkAutoPass();
     } catch (err) {
-      console.warn("Erro de Ataque:", err instanceof Error ? err.message : err);
+      const motivo = err instanceof Error ? err.message : String(err);
+      console.warn("Erro de Ataque:", motivo);
+      get().addLog(motivo, get().currentTurnPlayerId);
       action.set({ selectedHex: null, targetHex: null, selectedAbility: null, isResolving: false });
     }
   },
@@ -232,7 +238,9 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       setTimeout(() => action.set({ animatingUnits: {} }), 600);
       checkAutoPass();
     } catch (err) {
-      console.warn("Erro de Cura:", err instanceof Error ? err.message : err);
+      const motivo = err instanceof Error ? err.message : String(err);
+      console.warn("Erro de Cura:", motivo);
+      get().addLog(motivo, get().currentTurnPlayerId);
       action.set({ selectedHex: null });
     }
   },
@@ -490,7 +498,9 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       get().addLog(offeringMsg, currentGameState.currentTurnPlayerId);
       checkAutoPass();
     } catch (err) {
-      console.warn("Erro ao oferecer carta:", err instanceof Error ? err.message : err);
+      const motivo = err instanceof Error ? err.message : String(err);
+      console.warn("Erro ao oferecer carta:", motivo);
+      get().addLog(motivo, get().currentTurnPlayerId);
     }
   },
 
@@ -509,7 +519,9 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       setTimeout(() => set({ animatingUnits: {} }), 600);
       checkAutoPass();
     } catch (err) {
-      console.warn("Erro ao curar:", err instanceof Error ? err.message : err);
+      const motivo = err instanceof Error ? err.message : String(err);
+      console.warn("Erro ao curar:", motivo);
+      get().addLog(motivo, get().currentTurnPlayerId);
     }
   }
 }
