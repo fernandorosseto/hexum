@@ -2,6 +2,7 @@ import type { GameState, Unit } from './types';
 import { applyFinalDamage } from './unitBehaviors';
 import { getHexDistance, getHexNeighbors, isInsideBoard } from './hexMath';
 import type { HexCoordinates } from './hexMath';
+import { nextUnitId } from './unitIds';
 
 // ══════════════════════════════════════════════
 //  Interface do Handler de Feitiço
@@ -26,6 +27,16 @@ const AuraRunica: SpellHandler = {
   }
 };
 
+/**
+ * Alcance da Cadeia de Relâmpagos, contado a partir do Rei de quem conjura.
+ *
+ * Exportado porque `getValidSpawnCoordinates` precisa do MESMO número: enquanto
+ * só o handler conhecia o limite, a UI realçava inimigos distantes e o motor
+ * recusava o clique depois (regra de ouro §3.2 — a regra não pode viver só de
+ * um lado).
+ */
+export const RAIO_MAX_DIST_FROM_KING = 5;
+
 const CadeiaDeRelampagos: SpellHandler = {
   execute(state, playerId, targetHex) {
     const targetUnit = findUnitAtHex(state, targetHex);
@@ -34,7 +45,9 @@ const CadeiaDeRelampagos: SpellHandler = {
     const myKing = Object.values(state.boardUnits).find(u => u.unitClass === 'Rei' && u.playerId === playerId);
     if (myKing && !state.sandboxMode) {
       const dist = getHexDistance(myKing.position, targetHex);
-      if (dist > 5) throw new Error(state.language === 'en' ? "Target out of range (max 5 hexes from the King)." : "Alvo fora de alcance (máx 5 hexágonos do Rei).");
+      if (dist > RAIO_MAX_DIST_FROM_KING) throw new Error(state.language === 'en'
+        ? `Target out of range (max ${RAIO_MAX_DIST_FROM_KING} hexes from the King).`
+        : `Alvo fora de alcance (máx ${RAIO_MAX_DIST_FROM_KING} hexágonos do Rei).`);
     }
 
     applyFinalDamage(targetUnit, 2, state);
@@ -94,7 +107,7 @@ const MuralhaDeGelo: SpellHandler = {
       if (wallsSpawned >= 3) break;
       const occupant = findUnitAtHex(state, hex);
       if (!occupant && isInsideBoard(hex)) {
-        const wallId = `u_${Math.random().toString(36).substr(2, 5)}_muralha`;
+        const wallId = nextUnitId(state, 'muralha');
         state.boardUnits[wallId] = {
           id: wallId, playerId, cardId: 'spl_muralha', unitClass: 'Estrutura' as any,
           hp: 6, maxHp: 6, attack: 0, position: hex, buffs: [], roundsInField: 0,

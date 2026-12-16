@@ -84,6 +84,12 @@ export interface GameState {
   language?: 'en' | 'pt';
 
   sandboxMode?: boolean;
+  /**
+   * Contador de unidades já criadas nesta partida. Fonte dos ids de invocação —
+   * ver `nextUnitId` em `unitIds.ts` para o porquê de ele morar no estado.
+   * Opcional porque partidas salvas antes dele não o têm.
+   */
+  unitSeq?: number;
   winner?: string; // Player que ganhou
   /** Por que a partida acabou — usado pela tela de fim de jogo. */
   winReason?: WinReason;

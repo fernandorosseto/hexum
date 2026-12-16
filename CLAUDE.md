@@ -225,6 +225,9 @@ Registro do que estava quebrado, para não regredir. Cada item tem teste.
 | Log do medo acumulava entre turnos | `combatLogs` limpo antes da checagem |
 | Partida podia não terminar: `drawCard` era no-op com baralho vazio | **derrota por baralho vazio**; `winReason` (`king` / `deckout` / `surrender`) explica o fim na tela de resultado |
 | Mão crescia sem limite | **limite de 5 cartas na virada do turno**: `endTurn` para em `END_PHASE` e o jogador escolhe o descarte (`discardCard`) |
+| `getValidMoveCoordinates` oferecia casa FORA do tabuleiro: a janela de busca é um losango de raio 3 ao redor da unidade, e para quem está na borda metade dela cai fora. `moveTo` recusava depois ("Destination out of board bounds!") | `isInsideBoard` no helper. Invisível para o humano (o `HexGrid` só desenha o que é de dentro), mas era 15,8% de jogada ilegal na geração da IA, roubando vaga no corte de `ROOT_BREADTH`, que é feito ANTES da filtragem |
+| `spl_raio` (Cadeia de Relâmpagos) exigia alvo a ≤5 do Rei só no handler; `getValidSpawnCoordinates` realçava inimigo longe demais e o clique era recusado depois | limite virou `RAIO_MAX_DIST_FROM_KING`, exportado, e os dois lados leem dele |
+| Id de unidade invocada vinha de `Math.random`, e `stateKey` inclui `u.id`: a MESMA invocação a partir do MESMO estado gerava chaves diferentes e a tabela de transposição nunca reaproveitava o ramo | `nextUnitId` (`shared/src/unitIds.ts`), contador que mora no estado (`unitSeq`, copiado no clone) |
 
 ### IA (`shared/src/aiEngine.ts`)
 
@@ -259,6 +262,7 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | `persist` guardava `currentView`, `lobbyId`, `myRole`, `isPvP`…: um reload reabria sessão PvP morta | persiste só a partida |
 | Estado final da animação sobrescrevia ações feitas durante a janela | `actionGuard` + `isResolving` |
 | A animação era dona do estado de jogo: o wrapper agendava o resultado num `setTimeout` e qualquer ação na janela o cancelava — o ataque não acontecia, com a ação do atacante já gasta | separação simulação/apresentação: o wrapper aplica o resultado na hora e a animação virou desenho puro; o morto fica na tela por `dyingUnits` |
+| Recusa do motor em movimento, ataque e cura parava num `console.warn`: do lado de quem joga o clique não fazia nada, sem uma palavra. É a classe de bug mais cara daqui (§3.5 manda olhar o console justamente por isso) | o motivo vai para o log de combate, como o caminho da carta já fazia |
 | Unidades do Sandbox nasciam sem `abilityCooldown` (especial sempre disponível) | descoberto ao tipar o store; corrigido |
 | `HexMap` montava um `GameState` falso com `as any`, sem `players` nem `sandboxMode` | estado de preview derivado do estado real |
 
@@ -308,6 +312,7 @@ A suíte de auto-jogo virou instrumento de medição. O que ela mostrou:
 | Buscar por ply de ação é a arquitetura errada | **Falso.** Profundidade 4 vence profundidade 2 em 63,3% (IC95 51,1–75,5). Profundidade converte em força |
 | Ordenação de jogadas e determinismo valem pouco | **Falso.** Mesma profundidade, IA nova vence a antiga em 58,3% (n=300) e 59,2% (n=120) |
 | Tirar a trapaça da IA (enxergar a mão e o baralho do adversário, e a ordem do próprio) enfraquece a IA | **Falso, nas duas metades.** 200 partidas cada, profundidade 3, lado alternado. Só a mão do adversário escondida: quem espia vence 46,0% (IC95 39,1–52,9). Mão **e** ordem do próprio baralho escondidas: 50,5% (IC95 43,6–57,4). Empate nos dois. A informação oculta não valia força nenhuma — o conteúdo da mão entrava na eval só pelo termo de economia (10 + custo×25, contra ~600 de uma peça), e nos nós do adversário a busca raramente chega fundo o bastante para a carta importar: gasta um ply só para passar o turno. A IA ficou honesta de graça |
+| Parar de gerar jogada ilegal e devolver a tabela de transposição à IA vira força | **Falso — vira custo, não força.** 200 partidas, profundidade 3, lado alternado, árbitro único: motor novo vence 50,5% (IC95 43,6–57,4), empate. O que mudou foi o preço: 23,2 → 18,0 ms por jogada em profundidade 3 e 21,0 → 17,1 ms em profundidade 4 (−22% e −19%), com 15,8% → 0,0% de jogada ilegal na geração. Com a eval sendo boa e o corte em `ROOT_BREADTH` = 24, perder ~16% das vagas não custava partida: sobra desconto de tempo, que vira profundidade quando o orçamento aperta |
 
 Ganho total do cliente, ponta a ponta: **67,5%** (IC95 57,2–77,8) — nova em
 profundidade 4 contra antiga em profundidade 3.
@@ -390,9 +395,11 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    forçado no turno 5, contra nenhum em nove partidas antes. Falta decidir se o
    limite sobe para 6 ou 7, e isso se mede (vitória com 5 contra 6 contra 7).
 8. **Dívidas técnicas da IA**, nenhuma exigindo reescrita:
-   - Ids de unidade invocada usam `Math.random`, então o mesmo `PLAY_CARD` gera
-     chaves diferentes e a tabela de transposição não reaproveita esses ramos.
-     Consertar dá mais poda de graça, que vira mais profundidade.
+   - ~~Ids de unidade invocada usam `Math.random`.~~ **Resolvido:** `nextUnitId`
+     tira o id de um contador que mora no estado (`unitSeq`), então a mesma
+     invocação a partir do mesmo estado dá o mesmo id e a tabela de transposição
+     reaproveita o ramo. Medido junto com o filtro de borda: custo por jogada
+     caiu ~20%, força não mudou (ver a tabela de medições na §6).
    - ~~A busca enxerga a mão e o baralho do adversário.~~ **Resolvido:**
      `getBestAction` planeja sobre `redactStateFor(state, playerId)`. A opção
      `omniscient` existe só para medir e nunca é ligada em produção. Carta

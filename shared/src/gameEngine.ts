@@ -3,10 +3,11 @@ import { getHexDistance, getHexNeighbors, isInsideBoard, BOARD_RADIUS } from './
 import type { HexCoordinates } from './hexMath';
 import { ARTIFACTS, SPELLS, getUnitCard, tryGetUnitCard } from './cardLibrary';
 import { UNIT_BEHAVIORS, checkEffectTrigger, handleUnitDeath, addCombatLog } from './unitBehaviors';
-import { SPELL_REGISTRY } from './spellHandlers';
+import { SPELL_REGISTRY, RAIO_MAX_DIST_FROM_KING } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
 import { getValidAttackTargets } from './getValidAttackTargets';
 import { rng } from './rng';
+import { nextUnitId } from './unitIds';
 
 // ══════════════════════════════════════════════
 //  Utilitários
@@ -14,7 +15,12 @@ import { rng } from './rng';
 
 let idCounter = 0;
 
-/** Id curto e sem colisão: contador monotônico + ruído aleatório. */
+/**
+ * Id curto e sem colisão: contador monotônico + ruído aleatório.
+ *
+ * Só serve ao `matchId`, que quer ser único entre clientes e nunca é lido pela
+ * busca. Id de UNIDADE não passa por aqui: ver `nextUnitId` em `unitIds.ts`.
+ */
 function makeId(prefix: string, suffix = ''): string {
   idCounter += 1;
   const noise = Math.random().toString(36).slice(2, 7);
@@ -83,7 +89,16 @@ export function getValidSpawnCoordinates(state: GameState, playerId: string, car
     
     // Feitiços de ATAQUE (Inimigos)
     if (['spl_raio', 'spl_raizes'].includes(cardId)) {
-      return boardUnits.filter(u => u.playerId !== playerId).map(u => u.position);
+      const inimigos = boardUnits.filter(u => u.playerId !== playerId);
+      // Cadeia de Relâmpagos tem alcance e Raízes não. Sem este filtro a UI
+      // acendia inimigos longe demais e o clique era recusado pelo handler
+      // depois — 31 realces mentirosos em 30 partidas medidas.
+      if (cardId === 'spl_raio' && myKing && !state.sandboxMode) {
+        return inimigos
+          .filter(u => getHexDistance(myKing.position, u.position) <= RAIO_MAX_DIST_FROM_KING)
+          .map(u => u.position);
+      }
+      return inimigos.map(u => u.position);
     }
 
     // Transfusão Sombria (Adjacente ao Rei, qualquer lado)
@@ -217,7 +232,7 @@ function createInitialPlayer(id: string) {
 
 function addInitialUnit(state: GameState, playerId: string, heroId: string, pos: HexCoordinates) {
   const card = getUnitCard(heroId);
-  const id = makeId('u', card.unitClass.toLowerCase());
+  const id = nextUnitId(state, card.unitClass.toLowerCase());
   state.boardUnits[id] = {
     id, playerId, cardId: heroId, unitClass: card.unitClass,
     hp: card.baseHp, maxHp: card.baseHp, attack: card.baseAttack, position: pos,
@@ -289,6 +304,7 @@ export function cloneGameState(state: GameState): GameState {
     // o idioma dos logs e das mensagens de erro depois do clone.
     language: state.language,
     sandboxMode: state.sandboxMode,
+    unitSeq: state.unitSeq,
     winner: state.winner,
     winReason: state.winReason,
     players: newPlayers,
@@ -593,6 +609,13 @@ export function getValidMoveCoordinates(state: GameState, unitId: string, useSpe
       const targetPos = { q: unit.position.q + q, r: unit.position.r + r, s: unit.position.s + (-q - r) };
       const dist = getHexDistance(unit.position, targetPos);
       if (dist === 0) continue;
+      // A janela de busca é um losango ao redor da unidade, então para quem está
+      // na borda metade dela cai fora do tabuleiro. `moveTo` recusa essas casas
+      // ("Destination out of board bounds!"), e sem este filtro o helper as
+      // oferecia mesmo assim: invisível para o humano (o HexGrid só desenha o
+      // que é de dentro) e caro para a IA, que gerava ~16% de jogadas ilegais e
+      // as deixava roubar vaga no corte de ROOT_BREADTH, feito ANTES da filtragem.
+      if (!isInsideBoard(targetPos)) continue;
 
       if (behavior.isValidMovePosition(unit, targetPos, dist, state, useSpecial)) {
         const collision = Object.values(state.boardUnits).some(u =>
@@ -755,7 +778,7 @@ export function playCard(state: GameState, playerId: string, cardId: string, tar
         : "Hexagon already occupied.");
     }
 
-    const newUnitId = `u_${Math.random().toString(36).substr(2, 5)}_${unitCard.unitClass.toLowerCase()}`;
+    const newUnitId = nextUnitId(newState, unitCard.unitClass.toLowerCase());
     newState.boardUnits[newUnitId] = {
       id: newUnitId, playerId, cardId, unitClass: unitCard.unitClass,
       hp: unitCard.baseHp, maxHp: unitCard.baseHp, attack: unitCard.baseAttack,
