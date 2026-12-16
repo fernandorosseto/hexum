@@ -66,7 +66,10 @@ tests/
   firestoreRules.test.ts   regras de segurança contra o emulador
 
 client/src/
-  art/tokens.ts            paleta, o corte de 30°, a grade — FONTE ÚNICA da aparência
+  art/tokens.ts            paleta, o corte de 30°, a grade, tipografia, espaço,
+                           elevação e os dois TEMAS — FONTE ÚNICA da aparência
+  art/tema.ts              aplica o tema no <html>; `varTema` leva a reserva junto
+  art/Fundo.tsx            o fundo: gradiente + vinheta + trama vetorial
   art/UnitGlyph.tsx        os glifos das unidades (vetor, recolorível)
   art/glyphMap.ts          classe → glifo, como dado
   art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
@@ -199,6 +202,21 @@ client/src/
   a forma exata do bug que a §3.2 existe para impedir. Artefato novo não precisa
   de linha de motor: há teste que registra um em tempo de execução e cobra o
   efeito.
+- **A SUPERFÍCIE É CLARA e o TEMA é troca de token, não segundo código.**
+  O padrão é o tabuleiro claro sobre mesa escura (`TEMA_PADRAO = 'claro'` em
+  `art/tokens.ts`): a parte clara é o TABULEIRO, e o fundo escurece justamente
+  para ele ter onde aparecer — a primeira versão pôs os dois em pedra clara e o
+  tabuleiro sumiu dentro do fundo. Nenhum componente pergunta "estou no
+  escuro?": todos leem `varTema(...)`, que devolve `var(--tema-x, reserva)`,
+  e `aplicarTema()` escreve as variáveis no `<html>` antes do primeiro render,
+  como `aplicarModoDeAnimacao` faz com a animação. Verificado no navegador:
+  trocar as variáveis vira o tabuleiro inteiro sem recarregar.
+  O corte de 30° também tem uma fonte só — `pontosHexagonoChanfrado` para o
+  SVG, `corteCss` para o CSS, e as duas pernas do `.cortado` são escritas por
+  `aplicarTema` a partir de `CORTE_TAN`. Não crave um `clip-path` à mão.
+  O chanfro do TILE é menor que o de painel (`CHANFRO_TILE`): no tabuleiro o
+  corte vira vão entre casas, e largo demais o tabuleiro deixa de ler como
+  trama hexagonal.
 - **A APARÊNCIA SAI DOS TOKENS, e a arte é vetor.** `client/src/art/tokens.ts`
   é a fonte única de cor, do chanfro de 30° e da grade; `art/UnitGlyph.tsx` é o
   único lugar onde existe desenho de unidade. Não crave cor num componente e não
@@ -387,10 +405,11 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    carrega o estado, valida o turno, roda o redutor de `shared/` e grava o
    documento público + um documento privado por jogador. Isso exige **plano
    Blaze** (pós-pago; a cota gratuita cobre o uso de um jogo desse porte).
-2. **Assets pesados — metade resolvida.** `muralha_gelo.png` (6,4 MB) e as oito
-   artes de unidade (~3 MB) saíram: viraram glifo vetorial, e `dist/` caiu de
-   19 MB para 9,6 MB. O que sobra é `hexum.png` (8,9 MB), o logo do menu, que a
-   Fase 7.8 do plano troca por um lockup vetorial — e aí a dívida morre inteira.
+2. **Assets pesados — quase toda resolvida.** `muralha_gelo.png` (6,4 MB), as
+   oito artes de unidade (~3 MB) e `background.jpg` saíram: viraram glifo e
+   fundo vetoriais, e `dist/` caiu de 19 MB para 9,5 MB. O que sobra é
+   `hexum.png` (8,9 MB), o logo do menu — ou seja, **a dívida inteira é um
+   arquivo só** —, que a Fase 7.8 do plano troca por um lockup vetorial.
    Não é "reexportar em WebP": é desenhar de novo em vetor, que é o que faz o
    logo funcionar a 32px no favicon e a 1200px na loja.
 3. **Efeitos probabilísticos quase invisíveis.** `checkEffectTrigger` devolve

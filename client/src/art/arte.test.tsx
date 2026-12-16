@@ -67,9 +67,11 @@ describe('peso: a arte de unidade não é mais raster', () => {
     expect(Object.keys(rasters)).toEqual([]);
   });
 
-  it('os únicos rasters que restam são os do menu, que a Fase 7.8 ainda troca', () => {
+  it('o único raster que resta é o logo, que a Fase 7.8 ainda troca', () => {
+    // `background.jpg` saiu na 7.2: o fundo virou gradiente + vinheta + trama
+    // vetorial (`art/Fundo.tsx`). Sobra `hexum.png`, e com ele morre a dívida.
     const rasters = Object.keys(import.meta.glob('../assets/**/*.{png,jpg,jpeg,webp}')).sort();
-    expect(rasters).toEqual(['../assets/background.jpg', '../assets/hexum.png']);
+    expect(rasters).toEqual(['../assets/hexum.png']);
   });
 });
 

@@ -5,7 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { logout } from '../firebase/auth';
 import { translations } from './translations';
 import heroImg from '../assets/hexum.png';
-import backgroundImg from '../assets/background.jpg';
+import { Fundo } from '../art/Fundo';
 
 // ── Avatar dropdown (estilo Google) ───────────────────────
 const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ user }) => {
@@ -144,16 +144,9 @@ export const MainMenu: React.FC = () => {
   const t = translations[language];
 
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-hidden"
-      style={{
-        backgroundImage: `url(${backgroundImg})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-    >
-      {/* Overlay */}
-      <div className="absolute inset-0 bg-black/60" />
+    <div className="fixed inset-0 z-50 overflow-hidden">
+      {/* Menu ainda é escuro: a 7.6 o alinha ao tema e a prop sai daqui. */}
+      <Fundo tema="escuro" />
 
       {/* ── Top bar ── */}
       <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 md:px-8 py-4">

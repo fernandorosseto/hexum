@@ -4,6 +4,8 @@ import { BOARD_RADIUS, HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { unidadeDesenhadaEm } from './dyingLayer';
 import { ANIMACOES_LIGADAS } from '../art/motion';
+import { CHANFRO_TILE, pontosHexagonoChanfrado } from '../art/tokens';
+import { varTema } from '../art/tema';
 
 interface HexGridProps {
   validMoves: HexCoordinates[];
@@ -13,15 +15,17 @@ interface HexGridProps {
   handleHexClick: (hex: HexCoordinates) => void;
 }
 
-const hexPolygonPoints = () => {
-  const points = [];
-  for (let i = 0; i < 6; i++) {
-    const angle_deg = 60 * i - 30; // Pointy top
-    const angle_rad = Math.PI / 180 * angle_deg;
-    points.push(`${HEX_SIZE * Math.cos(angle_rad)},${HEX_SIZE * Math.sin(angle_rad)}`);
-  }
-  return points.join(' ');
-};
+/**
+ * O TILE, com O CORTE.
+ *
+ * Os seis cantos do hexágono cortados a 30° — a mesma geometria de
+ * `corteCss`, que corta painel e carta. É o que amarra o tabuleiro ao resto da
+ * UI: um print do tabuleiro e um print de um painel são reconhecíveis como o
+ * mesmo jogo. Calculado uma vez, porque `HEX_SIZE` é constante.
+ *
+ * Ver `Design_Visual.md` §7 e `art/tokens.ts`.
+ */
+const PONTOS_TILE = pontosHexagonoChanfrado(HEX_SIZE, CHANFRO_TILE);
 
 export const HexGrid: React.FC<HexGridProps> = ({ 
   validMoves, validAttacks, validSpawns, chargePathHexes, handleHexClick 
@@ -40,6 +44,27 @@ export const HexGrid: React.FC<HexGridProps> = ({
 
   return (
     <g className="pointer-events-auto">
+      {/*
+        A SOMBRA DO TABULEIRO, desenhada sobre a silhueta real das 37 casas e
+        deslocada para baixo e para a direita — a mesma fonte de luz, do alto à
+        esquerda, que dá o gradiente do tile e a sombra da peça. Sem ela o
+        tabuleiro flutua sobre o fundo; com ela ele está apoiado.
+      */}
+      <g filter="url(#tabuleiro-sombra)" className="pointer-events-none" aria-hidden>
+        {hexes.map((hex) => {
+          const { x, y } = hexToPixel(hex);
+          return (
+            <polygon
+              key={`sombra-${hex.q}-${hex.r}`}
+              points={PONTOS_TILE}
+              transform={`translate(${x + 10}, ${y + 14})`}
+              fill={varTema('aro')}
+              opacity={0.3}
+            />
+          );
+        })}
+      </g>
+
       {hexes.map((hex) => {
         const { x, y } = hexToPixel(hex);
         const isSelected = selectedHex?.q === hex.q && selectedHex?.r === hex.r;
@@ -73,21 +98,37 @@ export const HexGrid: React.FC<HexGridProps> = ({
             onClick={(e) => { e.stopPropagation(); handleHexClick(hex); }}
             className="cursor-pointer"
           >
-            {/* Hexágono Base */}
+            {/*
+              A FACE DO TILE. Superfície, não arte: gradiente de faixa estreita
+              com a luz vindo do alto à esquerda, e a aresta num tom de pedra.
+              Nenhuma cor literal — tudo sai de `--tema-*`, então o tema escuro
+              é troca de valor, não um segundo caminho de código.
+            */}
             <polygon
-              points={hexPolygonPoints()}
-              className={`transition-all duration-150 stroke-[2.5px] ${
-                isSelected ? 'stroke-yellow-400 fill-yellow-200/30 stroke-[4.5px]' :
-                isAttackTarget ? 'stroke-red-500 fill-red-500/20 stroke-[3.5px]' :
-                isMoveTarget && !unit ? 'stroke-emerald-500 fill-emerald-500/20 stroke-[3px]' :
-                isSpawnTarget ? 'stroke-cyan-500 fill-cyan-500/20 stroke-[3px]' :
-                isHovered ? 'fill-white/40 stroke-white/80' : 'fill-slate-100/20 stroke-white/35'
-              }`}
+              points={PONTOS_TILE}
+              fill={isHovered ? 'url(#tile-face-hover)' : 'url(#tile-face)'}
+              stroke={varTema('aresta')}
+              strokeOpacity={isHovered ? 0.85 : 0.45}
+              strokeWidth={2}
+              className="transition-all duration-150"
             />
+
+            {/* O realce de SINAL vai por cima da face, nunca no lugar dela. */}
+            {(isSelected || isAttackTarget || (isMoveTarget && !unit) || isSpawnTarget) && (
+              <polygon
+                points={PONTOS_TILE}
+                className={`pointer-events-none transition-all duration-150 ${
+                  isSelected ? 'stroke-yellow-400 fill-yellow-200/30 stroke-[4.5px]' :
+                  isAttackTarget ? 'stroke-red-500 fill-red-500/20 stroke-[3.5px]' :
+                  isMoveTarget && !unit ? 'stroke-emerald-500 fill-emerald-500/20 stroke-[3px]' :
+                  'stroke-cyan-500 fill-cyan-500/20 stroke-[3px]'
+                }`}
+              />
+            )}
 
             {sobCursor && (
               <polygon
-                points={hexPolygonPoints()}
+                points={PONTOS_TILE}
                 className="fill-none stroke-white stroke-[5px] pointer-events-none animate-pulse"
                 style={{ filter: 'drop-shadow(0 0 10px rgba(255,255,255,0.8))' }}
               />
@@ -96,35 +137,35 @@ export const HexGrid: React.FC<HexGridProps> = ({
             {/* Efeitos Visuais Premium sobre o Tile (Auras Temáticas) */}
             {hasPoison && (
               <polygon
-                points={hexPolygonPoints()}
+                points={PONTOS_TILE}
                 className="fill-green-500/5 stroke-green-400/30 stroke-[2.5px] animate-pulse pointer-events-none"
                 style={{ filter: 'drop-shadow(0 0 6px rgba(74,222,128,0.45))' }}
               />
             )}
             {hasBurn && (
               <polygon
-                points={hexPolygonPoints()}
+                points={PONTOS_TILE}
                 className="fill-red-500/5 stroke-orange-500/35 stroke-[2.5px] animate-pulse pointer-events-none"
                 style={{ filter: 'drop-shadow(0 0 6px rgba(249,115,22,0.45))' }}
               />
             )}
             {hasStun && (
               <polygon
-                points={hexPolygonPoints()}
+                points={PONTOS_TILE}
                 className="fill-cyan-500/5 stroke-cyan-400/25 stroke-[2.5px] pointer-events-none"
                 style={{ filter: 'drop-shadow(0 0 6px rgba(6,182,212,0.35))' }}
               />
             )}
             {hasInvulnerable && (
               <polygon
-                points={hexPolygonPoints()}
+                points={PONTOS_TILE}
                 className="fill-yellow-500/5 stroke-yellow-400/40 stroke-[3px] animate-pulse pointer-events-none"
                 style={{ filter: 'drop-shadow(0 0 8px rgba(253,224,71,0.5))' }}
               />
             )}
             {hasSickness && (
               <polygon
-                points={hexPolygonPoints()}
+                points={PONTOS_TILE}
                 className="fill-blue-950/10 stroke-blue-500/15 stroke-[1.5px] pointer-events-none"
               />
             )}

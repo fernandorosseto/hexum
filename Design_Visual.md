@@ -99,6 +99,14 @@ tabuleiro de verdade numa mesa bem iluminada em vez de uma masmorra — e é o q
 O tema escuro continua existindo: com os tokens, é uma troca de valores, não uma
 reescrita. Mas o **padrão deve ser o claro**.
 
+**Feito na 7.2 — e com uma correção que só o navegador mostrou.** A primeira
+versão pôs o FUNDO também em pedra clara (`PEDRA[100]`→`[200]`), e o tabuleiro
+sumiu dentro dele: tile a `#F2F5F8` sobre fundo a `#DDE3EA` não é contraste, é a
+mesma coisa duas vezes. "Superfície clara" é o TABULEIRO; a mesa em volta
+escurece (`PEDRA[300]`→`[400]`) justamente para o tabuleiro ter onde aparecer.
+O tema escuro foi verificado como troca de variáveis em tempo de execução: o
+tabuleiro inteiro vira sem recarregar e sem um segundo caminho de código.
+
 ---
 
 ## 4. Personagens: a técnica
@@ -171,7 +179,8 @@ Valores exatos. Vivem em `client/src/art/tokens.ts`, espelhados no `:root` do
 | --- | --- | --- |
 | `PEDRA[50]` | `#F2F5F8` | tabuleiro claro, casa livre |
 | `PEDRA[100]` | `#DDE3EA` | texto sobre escuro, aresta do tile |
-| `PEDRA[300]` | `#8E9AA8` | texto secundário, traço frio |
+| `PEDRA[300]` | `#8E9AA8` | texto secundário, traço frio, **a mesa no tema claro** |
+| `PEDRA[200]` | `#C4CDD8` | o degrau entre `100` e `300`, acrescentado na 7.2 |
 | `PEDRA[400]` | `#5C6977` | peça exausta (o cinza que diz "já jogou") |
 | `PEDRA[600]` | `#2E3742` | painel, carta |
 | `PEDRA[700]` | `#232A33` | painel recuado |
@@ -251,6 +260,18 @@ estado por cima. Então:
   é brilho, é consistência de luz.
 - **O corte na aresta do tile**, que amarra o tabuleiro ao resto da UI.
 
+**Feito na 7.2.** O corte do tile sai da MESMA função que o corte de painel
+(`pontosHexagonoChanfrado` e `corteCss`, em `art/tokens.ts`), e há teste
+provando que as doze arestas do tile chanfrado continuam nos seis ângulos
+permitidos — não há como o corte inventar um ângulo fora da família por
+acidente.
+
+Uma ressalva medida no navegador: o chanfro do tile é **menor** que o de painel
+(`CHANFRO_TILE` = 0,09 contra `CHANFRO` = 0,18). No tabuleiro o corte vira VÃO
+entre casas vizinhas, porque duas casas cortam o mesmo canto; a 0,18 o vão fica
+largo a ponto de o tabuleiro parar de ler como trama hexagonal e virar um
+punhado de octógonos soltos.
+
 ### O sistema de sinal — o maior ganho disponível
 
 Nove cores viram **um metal mais a forma**:
@@ -275,6 +296,12 @@ Sai a fotografia. Entra: **gradiente chapado da pedra + vinheta + um padrão
 hexagonal de baixíssimo contraste** (≤4% de luminância), parado. Resolve três
 coisas de uma vez — contraste com o tabuleiro, peso do arquivo, e o fundo parar
 de competir com o jogo.
+
+**Feito na 7.2**, em `art/Fundo.tsx`, nas cinco telas que carregavam a foto.
+Duas honestidades: o peso era o MENOR dos três motivos (a foto tinha 99 kB, não
+os megabytes do logo), e a trama precisou ficar bem menor que o previsto — na
+escala do tabuleiro ela lia como um segundo tabuleiro atrás do primeiro, em vez
+de textura.
 
 `hexum.png` (8,9 MB) vira um **lockup vetorial**: a palavra desenhada em cima
 de um hexágono cortado, em latão sobre pedra. Um logo de jogo de tabuleiro não

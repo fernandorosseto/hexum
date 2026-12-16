@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { registerWithEmail, loginWithEmail, loginWithGoogle } from '../firebase/auth';
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
-import backgroundImg from '../assets/background.jpg';
+import { Fundo } from '../art/Fundo';
 import heroImg from '../assets/hexum.png';
 
 type AuthTab = 'login' | 'register';
@@ -84,14 +84,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto py-8"
-      style={{
-        backgroundImage: `url(${backgroundImg})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-    >
+    <div className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto py-8">
+      <Fundo tema="escuro" />
       {/* Language Selector Top Right */}
       <div className="absolute top-4 right-4 z-50">
         <button
@@ -101,9 +95,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
           <span>{language === 'pt' ? '🇧🇷 PT' : '🇺🇸 EN'}</span>
         </button>
       </div>
-
-      {/* Dark overlay */}
-      <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
 
       {/* Animated ambient glow */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">

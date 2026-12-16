@@ -10,7 +10,7 @@ import { useGameStore } from '../store/gameStore';
 import { createLobby, joinLobbyByCode, subscribeToLobby } from '../firebase/firestore';
 import { createInitialState } from 'shared';
 import { translations } from './translations';
-import backgroundImg from '../assets/background.jpg';
+import { Fundo } from '../art/Fundo';
 
 type LobbyTab = 'create' | 'join';
 
@@ -103,11 +103,8 @@ export const LobbyPage: React.FC = () => {
   // ── Tela de espera (host aguardando guest) ─────────────────
   if (waitingLobbyId) {
     return (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center"
-        style={{ backgroundImage: `url(${backgroundImg})`, backgroundSize: 'cover' }}
-      >
-        <div className="absolute inset-0 bg-black/65" />
+      <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <Fundo tema="escuro" />
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -158,11 +155,8 @@ export const LobbyPage: React.FC = () => {
 
   // ── Tela principal (criar / entrar) ───────────────────────
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ backgroundImage: `url(${backgroundImg})`, backgroundSize: 'cover' }}
-    >
-      <div className="absolute inset-0 bg-black/65" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <Fundo tema="escuro" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}

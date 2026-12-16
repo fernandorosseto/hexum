@@ -5,7 +5,7 @@ import { getFearStatus } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { UnitGlyph } from '../art/UnitGlyph';
 import { ANIMACOES_LIGADAS, entradaDePeca } from '../art/motion';
-import { esmalteDe, PEDRA } from '../art/tokens';
+import { esmalteDe, PEDRA, sombraDePeca } from '../art/tokens';
 import { HEX_SIZE } from './HexUtils';
 import { BuffIcon } from '../assets/icons/VectorIcons';
 import { LightningAnimation } from '../animations';
@@ -63,9 +63,13 @@ export const UnitSprite: React.FC<Props> = ({
   const exhaustedStroke = PEDRA[400];
   const auraColor = esmalte.escuro;
 
-  let groupFilter = '';
-  if (isSelected) groupFilter = 'drop-shadow(0px 0px 20px rgba(250,204,21,0.6))';
-  else if (isTargetable) groupFilter = targetColor === 'green' ? 'drop-shadow(0px 0px 16px rgba(34,197,94,0.7))' : 'drop-shadow(0px 0px 16px rgba(239,68,68,0.7))';
+  // A peça está APOIADA no tabuleiro: sombra curta, para baixo e para a
+  // direita, na mesma luz do alto à esquerda que dá o gradiente do tile. É a
+  // consistência da luz que lê como "polido" — ver `SOMBRA_PECA` nos tokens.
+  const sombraApoio = sombraDePeca();
+  let groupFilter = sombraApoio;
+  if (isSelected) groupFilter = `${sombraApoio} drop-shadow(0px 0px 20px rgba(250,204,21,0.6))`;
+  else if (isTargetable) groupFilter = targetColor === 'green' ? `${sombraApoio} drop-shadow(0px 0px 16px rgba(34,197,94,0.7))` : `${sombraApoio} drop-shadow(0px 0px 16px rgba(239,68,68,0.7))`;
 
   let animClass = '';
   if (ANIMACOES_LIGADAS) {
@@ -155,7 +159,7 @@ export const UnitSprite: React.FC<Props> = ({
       */}
       <g
         transform={`translate(${glifoOffset}, ${glifoOffset})`}
-        color={isMovementSpent ? PEDRA[400] : '#FFFFFF'}
+        color={isMovementSpent ? PEDRA[400] : PEDRA[50]}
         opacity={isMovementSpent ? 0.55 : 1}
       >
         <UnitGlyph unitClass={unit.unitClass} size={glifoLado} />

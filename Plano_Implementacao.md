@@ -103,22 +103,29 @@ peça sobre o fundo final que se descobre se ela funciona.
 - [x] 15 testes: toda classe desenha, nenhum glifo crava cor, nenhum raster de unidade volta, e desligar animação não muda uma regra.
 - [x] Medido: `dist/` 19 → 9,6 MB; turno da IA 12–16s → 4,4s.
 
-### 7.1 Tokens completos
+### 7.1 Tokens completos · **FEITO**
 
 Nada muda de aparência; tudo passa a ter um lugar.
 
-- [ ] Estender `art/tokens.ts`: escala tipográfica, espaçamento, elevação, raio e o **chanfro de 30°** como função utilitária (CSS `clip-path` e `points` de SVG saindo da mesma fonte).
-- [ ] Espelhar tudo em `:root` e **varrer o `client/` por cor literal** (`#`, `rgb(`, classes de cor do Tailwind) que não venha dos tokens.
-- [ ] Teste de guarda: componente novo com cor literal falha a suíte.
+- [x] Estender `art/tokens.ts`: escala tipográfica (`TIPO`), espaçamento (`ESPACO`), elevação (`ELEVACAO`, `SOMBRA_PECA`), raio (`RAIO`) e o **chanfro de 30°** como função utilitária — `corteCss()` para o CSS e `pontosHexagonoChanfrado()` para o SVG, da mesma conta.
+- [x] Espelhar em `:root`, e o `.cortado` do CSS recebe as duas pernas do corte de `aplicarTema()` — não há segundo número para manter igual.
+- [x] Varredura de cor literal em `art/`, com teste de guarda que falha se um arquivo novo cravar cor. **A varredura de `board/` fica para a 7.3**: o que resta de literal lá é o sistema de sinal, que é justamente o que a 7.3 troca. O `client/` inteiro (painéis, menus, mão) entra na 7.6.
 
-### 7.2 A superfície: fundo, tabuleiro e tile
+### 7.2 A superfície: fundo, tabuleiro e tile · **FEITO**
 
 O maior ganho de percepção por menos desenho.
 
-- [ ] Trocar `background.jpg` por gradiente + vinheta + padrão hexagonal de baixíssimo contraste, parado.
-- [ ] Tabuleiro **claro** como padrão (ver `Design_Visual.md` §3), tema escuro preservado como troca de tokens.
-- [ ] Tile com o corte na aresta, faixa de luminosidade estreita, uma fonte de luz do alto à esquerda.
-- [ ] Teste de tabuleiro cheio: 14 peças + badges + um feitiço ativo.
+- [x] `background.jpg` saiu. Entrou `art/Fundo.tsx`: gradiente + vinheta + trama hexagonal vetorial, parada, nas cinco telas que usavam a foto.
+- [x] Tabuleiro **claro** como padrão (`TEMA_PADRAO`), tema escuro preservado — e verificado no navegador como troca de variáveis em tempo de execução, sem recarregar e sem segundo caminho de código.
+- [x] Tile com o corte na aresta (`CHANFRO_TILE`), faixa de luminosidade estreita e uma fonte de luz do alto à esquerda — o mesmo vetor no gradiente do tile, na sombra do tabuleiro e na sombra da peça.
+- [x] Teste de tabuleiro cheio: 14 peças, badges, veneno, escudo, enjoo, realce de alcance e alvo hostil (`board/tabuleiroCheio.test.tsx`).
+- [x] 27 testes novos ao todo; `dist/` 9,6 → 9,5 MB.
+
+> Três coisas foram ajustadas depois de ver no navegador, não na prancheta: o
+> fundo claro demais (não contrastava com o tile, que era o ponto), o chanfro
+> do tile a 0,18 (virava vão largo e o tabuleiro deixava de ler como trama) e a
+> trama na escala do tabuleiro (lia como um segundo tabuleiro atrás do
+> primeiro).
 
 ### 7.3 O sistema de sinal
 
