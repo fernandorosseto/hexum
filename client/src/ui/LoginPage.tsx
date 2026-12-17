@@ -2,6 +2,13 @@
 //  ui/LoginPage.tsx
 //  Página de login/registro — exibida antes do MainMenu
 //  Requer autenticação para acessar o jogo
+//
+//  A 7.6 trocou o âmbar do Tailwind (`from-amber-600 to-amber-500`, o halo
+//  `rgba(245,158,11,0.45)`, as duas auras `blur-[120px]`) pelo LATÃO de
+//  verdade, que é uma cor só e vem dos tokens. Os emoji ⚔️ 🛡️ ⏳ ⚠️ viraram
+//  desenho. A ÚNICA cor literal que fica nesta tela é a do logotipo do
+//  Google: marca de terceiro se reproduz como a marca manda, e recolorir
+//  seria o erro oposto.
 // ============================================================
 
 import React, { useState } from 'react';
@@ -11,6 +18,14 @@ import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
 import { Fundo } from '../art/Fundo';
 import heroImg from '../assets/hexum.png';
+import { Painel } from './Painel';
+import { Botao } from './Botao';
+import { Abas } from './Abas';
+import { Campo } from './Campo';
+import { Titulo, Rotulo } from './Tipografia';
+import { IconeAlerta, IconePorta, IconeEscudo } from '../art/Icone';
+import { corteCss, LATAO, TIPO, ESPACO, ELEVACAO } from '../art/tokens';
+import { varTema } from '../art/tema';
 
 type AuthTab = 'login' | 'register';
 
@@ -86,181 +101,170 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto py-8">
       <Fundo tema="escuro" />
-      {/* Language Selector Top Right */}
+
       <div className="absolute top-4 right-4 z-50">
         <button
           onClick={() => setLanguage(language === 'pt' ? 'en' : 'pt')}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-bold text-slate-300 transition-colors shadow-lg"
+          aria-label={t.language}
+          style={{
+            padding: `${ESPACO.xs}px ${ESPACO.md}px`,
+            clipPath: corteCss(6),
+            border: 'none', cursor: 'pointer',
+            background: varTema('molduraAlta'), color: varTema('molduraTexto'),
+            fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+            fontWeight: TIPO.peso.display, letterSpacing: TIPO.rastreio.largo,
+          }}
         >
-          <span>{language === 'pt' ? '🇧🇷 PT' : '🇺🇸 EN'}</span>
+          {language === 'pt' ? 'PT' : 'EN'}
         </button>
-      </div>
-
-      {/* Animated ambient glow */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-amber-500/5 rounded-full blur-[120px] animate-pulse" />
-        <div className="absolute bottom-1/4 left-1/4 w-[300px] h-[300px] bg-indigo-700/8 rounded-full blur-[80px] animate-pulse" style={{ animationDelay: '1s' }} />
       </div>
 
       <motion.div
         initial={{ opacity: 0, y: 32 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="relative z-10 w-full max-w-md mx-4 flex flex-col items-center gap-6"
+        className="relative z-10 w-full max-w-md mx-4 flex flex-col items-center"
+        style={{ gap: ESPACO.xl }}
       >
-        {/* Logo */}
-        <motion.div
+        <motion.img
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.1, duration: 0.5 }}
-          className="relative"
-        >
-          <div className="absolute inset-x-0 -top-8 -bottom-8 bg-amber-500/10 blur-[60px] rounded-full" />
-          <img
-            src={heroImg}
-            alt="HEXUM"
-            className="relative w-56 md:w-72 h-auto object-contain drop-shadow-[0_0_30px_rgba(245,158,11,0.15)]"
-          />
-        </motion.div>
+          src={heroImg}
+          alt="HEXUM"
+          className="w-56 md:w-72 h-auto object-contain"
+          style={{ filter: `drop-shadow(${ELEVACAO.alta})` }}
+        />
 
-        {/* Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.45 }}
-          className="w-full bg-[#0a0d12]/90 border border-white/8 rounded-2xl shadow-[0_20px_80px_rgba(0,0,0,0.7)] overflow-hidden"
+          className="w-full"
         >
-          {/* Top accent line */}
-          <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-amber-500/60 to-transparent" />
-
-          <div className="px-7 pt-6 pb-7">
-            {/* Header */}
-            <div className="mb-5 text-center">
-              <h1 className="text-lg font-black text-white tracking-[0.2em] uppercase">
-                {tab === 'login' ? t.enterBattle : t.joinCombat}
-              </h1>
-              <p className="text-slate-500 text-xs tracking-widest mt-1 uppercase">
-                {tab === 'login' ? t.loginDesc : t.registerDesc}
-              </p>
-            </div>
-
-            {/* Tabs */}
-            <div className="flex bg-black/40 rounded-xl p-1 gap-1 mb-5">
-              {(['login', 'register'] as AuthTab[]).map((tName) => (
-                <button
-                  key={tName}
-                  onClick={() => { setTab(tName); clearError(); }}
-                  className={`flex-1 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all duration-200 ${
-                    tab === tName
-                      ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.15)]'
-                      : 'text-slate-500 hover:text-slate-300'
-                  }`}
-                >
-                  {tName === 'login' ? `⚔️ ${t.login}` : `🛡️ ${t.register}`}
-                </button>
-              ))}
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleEmailSubmit} className="space-y-3">
-              <AnimatePresence mode="wait">
-                {tab === 'register' && (
-                  <motion.div
-                    key="name-field"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <input
-                      type="text"
-                      placeholder={t.playerNamePlaceholder}
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 focus:bg-white/8 transition-all"
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <input
-                type="email"
-                placeholder={t.emailPlaceholder}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition-all"
-              />
-              <input
-                type="password"
-                placeholder={t.passwordPlaceholder}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition-all"
-              />
-
-              {/* Error message */}
-              <AnimatePresence>
-                {error && (
-                  <motion.p
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    className="text-red-400 text-xs font-semibold px-1 flex items-center gap-1.5"
-                  >
-                    <span>⚠️</span> {error}
-                  </motion.p>
-                )}
-              </AnimatePresence>
-
-              {/* Submit */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3.5 mt-1 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-white font-black text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_35px_rgba(245,158,11,0.45)] transition-all duration-200 active:scale-[0.98]"
-              >
-                {loading
-                  ? `⏳ ${t.pleaseWait}`
-                  : tab === 'login' ? `⚔️ ${t.enterBattle}` : `🛡️ ${t.createAccount}`}
-              </button>
-
-              {/* Divider */}
-              <div className="flex items-center gap-3 py-1">
-                <div className="flex-1 h-px bg-white/8" />
-                <span className="text-slate-600 text-xs uppercase tracking-widest">{t.or}</span>
-                <div className="flex-1 h-px bg-white/8" />
+          <Painel perna={16} elevacao="alta">
+            <div style={{ padding: `${ESPACO.xl}px ${ESPACO.xl}px ${ESPACO.xxl}px` }}>
+              <div style={{ textAlign: 'center', marginBottom: ESPACO.xl }}>
+                <Titulo como="h1" tamanho={TIPO.titulo}>
+                  {tab === 'login' ? t.enterBattle : t.joinCombat}
+                </Titulo>
+                <div style={{ marginTop: ESPACO.xs }}>
+                  <Rotulo tamanho={10}>
+                    {tab === 'login' ? t.loginDesc : t.registerDesc}
+                  </Rotulo>
+                </div>
               </div>
 
-              {/* Google */}
-              <button
-                type="button"
-                onClick={handleGoogle}
-                disabled={loading}
-                className="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 disabled:opacity-50 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-3 transition-all active:scale-[0.98]"
+              <Abas
+                nome={t.login}
+                valor={tab}
+                aoTrocar={(id: AuthTab) => { setTab(id); clearError(); }}
+                style={{ marginBottom: ESPACO.xl }}
+                opcoes={[
+                  { id: 'login', rotulo: t.login, icone: <IconePorta size={14} /> },
+                  { id: 'register', rotulo: t.register, icone: <IconeEscudo size={14} /> },
+                ]}
+              />
+
+              <form
+                onSubmit={handleEmailSubmit}
+                style={{ display: 'flex', flexDirection: 'column', gap: ESPACO.md }}
               >
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                  <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
-                  <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
-                  <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
-                  <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
-                </svg>
-                {t.continueWithGoogle}
-              </button>
-            </form>
-          </div>
+                <AnimatePresence mode="wait">
+                  {tab === 'register' && (
+                    <motion.div
+                      key="name-field"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <Campo
+                        type="text"
+                        placeholder={t.playerNamePlaceholder}
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <Campo
+                  type="email"
+                  placeholder={t.emailPlaceholder}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+                <Campo
+                  type="password"
+                  placeholder={t.passwordPlaceholder}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                />
+
+                <AnimatePresence>
+                  {error && (
+                    <motion.p
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: ESPACO.sm, margin: 0,
+                        fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+                        fontWeight: TIPO.peso.forte, color: LATAO.claro,
+                      }}
+                    >
+                      <IconeAlerta size={14} /> {error}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+
+                <Botao type="submit" tom="latao" tamanho="grande" esticar disabled={loading}>
+                  {loading
+                    ? t.pleaseWait
+                    : tab === 'login' ? t.enterBattle : t.createAccount}
+                </Botao>
+
+                <div className="flex items-center" style={{ gap: ESPACO.md }}>
+                  <div className="flex-1" style={{ height: 1, background: varTema('molduraAresta') }} />
+                  <Rotulo tamanho={10}>{t.or}</Rotulo>
+                  <div className="flex-1" style={{ height: 1, background: varTema('molduraAresta') }} />
+                </div>
+
+                <Botao
+                  type="button"
+                  tom="neutro"
+                  tamanho="grande"
+                  esticar
+                  onClick={handleGoogle}
+                  disabled={loading}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: ESPACO.md }}
+                >
+                  {/* A marca do Google é de TERCEIRO: reproduz-se nas cores
+                      dela, e é a única cor literal desta tela. */}
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+                    <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
+                    <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
+                    <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
+                    <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+                  </svg>
+                  {t.continueWithGoogle}
+                </Botao>
+              </form>
+            </div>
+          </Painel>
         </motion.div>
 
-        {/* Footer */}
-        <motion.p
+        <motion.div
           initial={{ opacity: 0 }}
-          animate={{ opacity: 0.3 }}
+          animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
-          className="text-[10px] text-slate-400 uppercase tracking-[0.2em]"
         >
-          {t.copyright}
-        </motion.p>
+          <Rotulo tamanho={10}>{t.copyright}</Rotulo>
+        </motion.div>
       </motion.div>
     </div>
   );

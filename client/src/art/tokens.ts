@@ -72,8 +72,29 @@ export const CORTE_TAN = Math.tan(Math.PI / 6);
 /** A grade em que todo glifo é desenhado. Ver `UnitGlyph.tsx`. */
 export const GRADE = { lado: 24, margem: 2, traco: 2 } as const;
 
-/** Escala tipográfica modular. Nada de tamanho intermediário inventado. */
+/**
+ * Escala tipográfica modular. Nada de tamanho intermediário inventado.
+ *
+ * DUAS famílias, e a divisão de trabalho entre elas é regra, não gosto:
+ * `texto` é Inter e carrega tudo que se LÊ — regra de carta, log de combate,
+ * nome de carta, e TODO NÚMERO. `display` é Cinzel, uma capitular romana
+ * inscricional, e só aparece em CAIXA ALTA e grande: título de tela,
+ * cabeçalho, rótulo de faixa. Medido lado a lado antes de escolher (ver
+ * `assets/fontes/README.md`): as minúsculas de Cinzel são versaletes e um
+ * nome de carta fica mais difícil de varrer nela, e os algarismos têm
+ * desenho de texto, que estraga o relógio do HUD. É a única coisa na tela
+ * que diz "gravado em metal" sem desenhar nada — e para isso basta o pouco
+ * em que ela aparece.
+ *
+ * As duas são hospedadas no repositório. O `@import` do Google Fonts que
+ * havia aqui era requisição externa e bloqueante, e o único erro de console
+ * que sobrava na verificação de navegador da auditoria.
+ */
 export const TIPO = {
+  familia: {
+    display: "'Cinzel', Georgia, serif",
+    texto: "'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif",
+  },
   micro: 12,
   corpo: 14,
   base: 16,
@@ -85,6 +106,23 @@ export const TIPO = {
 
 /** Espaçamento. Múltiplos de 4, que é a metade do passo do glifo. */
 export const ESPACO = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 40 } as const;
+
+/**
+ * O VÉU: o escurecimento que separa um diálogo do resto da tela, e o degradê
+ * que faz a mão se ler por cima do tabuleiro no celular.
+ *
+ * É a MESMA tinta da pedra mais escura (`PEDRA[900]`, que é rgb(20,24,29)),
+ * com alfa. Existe como token porque eram seis valores diferentes espalhados
+ * (`bg-black/60`, `bg-black/70`, `bg-black/80`, `bg-black/20`, dois `rgba`
+ * escritos à mão) para dizer a mesma coisa: "o que está atrás não é o
+ * assunto agora". Véu não é cor nova, é profundidade.
+ */
+export const VEU = {
+  forte: 'rgba(20, 24, 29, 0.86)',
+  base: 'rgba(20, 24, 29, 0.82)',
+  fraco: 'rgba(20, 24, 29, 0.45)',
+  tenue: 'rgba(20, 24, 29, 0.20)',
+} as const;
 
 /**
  * Raio de canto. Quase zero de propósito: o jogo corta cantos, não os
@@ -144,6 +182,19 @@ export interface Tema {
   aro: string;
   texto: string;
   textoFraco: string;
+  /**
+   * A MOLDURA. O tabuleiro é claro e a moldura é escura — é a mesma decisão
+   * da §3 do `Design_Visual.md`, uma camada acima: o HUD, os menus e os
+   * diálogos são o que SEGURA o tabuleiro, e para segurar precisam recuar.
+   * Não dá para derivar de `faceAlta`: no tema escuro a mesa já é a pedra
+   * mais escura, e uma moldura de PEDRA[900] sumiria dentro dela — por isso
+   * a moldura é token de tema, e sobe um degrau quando a mesa desce.
+   */
+  moldura: string;
+  molduraAlta: string;
+  molduraAresta: string;
+  molduraTexto: string;
+  molduraTextoFraco: string;
 }
 
 export const TEMAS: Record<'claro' | 'escuro', Tema> = {
@@ -159,6 +210,11 @@ export const TEMAS: Record<'claro' | 'escuro', Tema> = {
     aro: PEDRA[600],
     texto: PEDRA[900],
     textoFraco: PEDRA[400],
+    moldura: PEDRA[900],
+    molduraAlta: PEDRA[800],
+    molduraAresta: PEDRA[600],
+    molduraTexto: PEDRA[50],
+    molduraTextoFraco: PEDRA[300],
   },
   escuro: {
     destaque: LATAO.claro,
@@ -172,6 +228,11 @@ export const TEMAS: Record<'claro' | 'escuro', Tema> = {
     aro: PEDRA[900],
     texto: PEDRA[50],
     textoFraco: PEDRA[300],
+    moldura: PEDRA[700],
+    molduraAlta: PEDRA[600],
+    molduraAresta: PEDRA[400],
+    molduraTexto: PEDRA[50],
+    molduraTextoFraco: PEDRA[200],
   },
 };
 

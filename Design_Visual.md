@@ -337,6 +337,89 @@ CLAUDE.md em outra casa.
 
 ---
 
+## 6-A. A moldura: painéis, botões e tipografia
+
+A carta e a peça já estavam resolvidas quando o resto da interface ainda era
+Tailwind cru. A 7.6 fechou essa distância.
+
+### Duas fontes, e a de display paga caro
+
+**Inter** para texto, **Cinzel 700** para display, as duas hospedadas no
+repositório (`client/src/assets/fontes/`, OFL 1.1). O `@import` do Google
+Fonts saiu: fonte de tela não é dependência de rede, e aquele import era o
+único erro de console que o projeto tinha.
+
+Cinzel é capitular romana inscricional. Ela paga em CAIXA ALTA e GRANDE, e
+custa em qualquer outro lugar — a minúscula dela é versalete e o algarismo
+tem desenho de texto, que estraga o relógio do HUD. Por isso **ela não sai
+solta em `style`**: sai por `ui/Tipografia.tsx` (`Titulo` e `Rotulo`), que já
+trazem a caixa alta e o rastreio junto. **Número e nome de carta não passam
+por ali.**
+
+### Uma primitiva por controle, e o corte em todas
+
+`Painel`, `Botao`, `Abas`, `Campo`, `BotaoFlutuante`, `Girando`. Antes, cada
+tela montava a sua: `bg-slate-900/95 backdrop-blur-xl border border-white/10
+rounded-2xl` aqui, `bg-black/40 rounded-xl` ali, `bg-[#0a0d12] rounded-3xl`
+acolá. Catorze arquivos, ~550 cores literais, e nenhum deles cortado em 30°.
+
+Duas regras dentro disso:
+
+- **A aresta é camada, não `border`.** `clip-path` corta a borda do CSS fora
+  junto com o canto; por isso `Painel` desenha duas camadas, a de baixo
+  servindo de moldura de 1px.
+- **Numa tela, só UMA ação é a ação.** O latão não se repete: o resto é
+  `neutro` ou `fantasma`. É o que faz "Start Battle" se ler de longe num
+  menu de cinco botões.
+
+### Cor de jogador fala de JOGADOR, e de mais nada
+
+O HUD dizia que o p1 era verde (`#0b622f`) e o p2 roxo (`#602471`) enquanto o
+tabuleiro já pintava azul e vermelho: **dois pares de cor de jogador rodando
+ao mesmo tempo**, que é a mesma forma do bug da arte raster. E o contrário
+também acontecia — a mana era azul (a cor do p1, inclusive para a mana do p2),
+o relógio era azul quando ativo e vermelho quando curto, a vitória era
+esmeralda e a derrota roxa, e o selo de "conjurar" do Simulador era roxo
+contra o vermelho de "equipar".
+
+Hoje:
+
+| O que se diz | Como se diz |
+| --- | --- |
+| De quem é a peça, a carta, a entrada de log | **Esmalte**, sempre por `esmalteDe` |
+| Recurso, ação principal, urgência, acerto | **Latão** |
+| Moldura, superfície, texto, estado inativo | **Pedra**, pelas chaves `moldura*` do tema |
+| "O que está atrás não é o assunto" | **`VEU`**, o escurecimento com alfa |
+
+Vitória e derrota se distinguem por **forma**: o mesmo glifo do Rei, com o aro
+inteiro ou **rompido**, de pé ou tombado. Sobrevive a `grayscale(1)`, que é o
+teste.
+
+### Ícone de interface é um quarto conjunto, e sabe que é
+
+`art/Icone.tsx`. Os outros três — `UnitGlyph` (a peça), `CardGlyph` (a carta),
+`Marca` (⚔ e ♥, que são DADO DE REGRA) — são arte de jogo. Este é navegação:
+nada aqui é regra, e por isso ele pode existir sem nunca aparecer no tabuleiro.
+
+Ele nasceu porque o menu, o tutorial e os botões flutuantes vinham com emoji:
+⚔️ 🛠️ 👥 🃏 📖 📩 ⏱️ ⌨️ 👑 💎 📜 🇧🇷 🇺🇸. Em texto corrido de menu emoji
+continua aceitável; **como sinalização, não** — sai colorido numa fonte e
+chapado em outra, muda de largura por plataforma e não obedece ao tema. A
+bandeira tinha um problema a mais: **língua não é país**. Hoje se diz PT/EN.
+
+### A rede
+
+`client/src/ui/superficie.test.ts` falha se um componente de `ui/` ou o `App`
+nomear cor — hexadecimal, `rgba(` ou classe de paleta do Tailwind. A ÚNICA
+isenção é o logotipo do Google na tela de login, e ela é de princípio: marca
+de terceiro se reproduz nas cores da marca, e recolori-la para o latão do jogo
+seria o erro oposto.
+
+`client/src/animations/` fica de fora por enquanto, declaradamente: são ~110
+literais, e redesenhar cada efeito é o trabalho da 7.7.
+
+---
+
 ## 7. Tiles, tabuleiro e o sistema de sinal
 
 ### O tile não é arte, é superfície

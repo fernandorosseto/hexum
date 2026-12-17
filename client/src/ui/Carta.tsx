@@ -147,6 +147,10 @@ export const Carta: React.FC<CartaProps> = ({
           <div style={{
             display: 'flex', alignItems: 'center', gap: ESPACO.xs,
             padding: `${ESPACO.xs}px ${ESPACO.sm}px`,
+            // O selo de cópias mora no canto superior DIREITO, por cima da
+            // borda: sem esta folga ele cobria o fim do nome, e nomes longos
+            // ("Landsknecht") passavam por baixo dele em vez de reticenciar.
+            paddingRight: copias > 0 ? 20 : ESPACO.sm,
           }}>
             <Custo valor={dados.custo} lado={m.nome + 8} />
             <span style={{

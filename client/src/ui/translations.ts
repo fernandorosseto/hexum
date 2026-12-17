@@ -171,6 +171,8 @@ const en = {
 
   // Textos que tinham ficado crus em português dentro do JSX — a UI em inglês
   // mostrava "Aguardando jogadas..." e "Carregando...".
+  battleLog: 'Battle log',
+  language: 'Language',
   waitingMoves: 'Waiting for moves...',
   loading: 'Loading...',
   passTurnTitle: 'Pass Turn',
@@ -359,6 +361,8 @@ const pt: Dicionario = {
   deckClickHint: 'Clique numa carta para incluir. Clique de novo para tirar.',
   deckCopies: 'cópias',
 
+  battleLog: 'Registro de combate',
+  language: 'Idioma',
   waitingMoves: 'Aguardando jogadas...',
   loading: 'Carregando...',
   passTurnTitle: 'Passar Turno',

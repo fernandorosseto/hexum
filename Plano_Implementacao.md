@@ -200,11 +200,25 @@ desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
 - [x] ⚔ e ♥ viraram desenho (`art/Marca.tsx`), na mão, no detalhe e nas badges do tabuleiro. Emoji é fonte de terceiro: o de espadas cruzadas caía para um contorno fino e lia como um "x" solto ao lado do número.
 - [x] Mortos na passagem: `UNIT_ART_COLORS` (oito temas de cor por classe), `ARTIFACT_ICONS`/`SPELL_ICONS` (emoji), `assets/icons/VectorIcons.tsx`. E `\\n` literal em quatro descrições de `cardLibrary.ts`, que saía como "\n" na tela.
 
-### 7.6 HUD, menus e tipografia
+### 7.6 HUD, menus e tipografia — **FEITO**
 
-- [ ] Painéis, botões, log de combate e placar com o corte e os tokens.
-- [ ] Escolher a fonte de display (a de texto pode continuar Inter) e aplicar a escala modular.
-- [ ] Tela de fim de jogo, lobby e construtor de deck alinhados.
+- [x] **Cinco primitivas, e as telas montadas sobre elas:** `ui/Painel.tsx`, `ui/Botao.tsx`, `ui/Abas.tsx`, `ui/Campo.tsx`, `ui/BotaoFlutuante.tsx`, mais `ui/Tipografia.tsx` (`Titulo`, `Rotulo`) e `ui/Girando.tsx`. Cada tela montava a sua: `bg-slate-900/95 border-white/10 rounded-2xl` aqui, `bg-black/40 rounded-xl` ali, `bg-[#0a0d12] rounded-3xl` acolá — catorze arquivos, nenhum cortado em 30°.
+- [x] **A barra segmentada era a mesma escrita três vezes**, em três cores (âmbar na dificuldade, índigo no lobby, âmbar no login). Virou `Abas`. É a §3.2 do `CLAUDE.md` em forma de aparência.
+- [x] **Fontes hospedadas no repositório** (`client/src/assets/fontes/`, OFL 1.1): Inter variável para texto, **Cinzel 700** para display. Sai o `@import` do Google Fonts — que o proxy do ambiente bloqueava e que era o único erro de console do projeto. Cinzel **não** serve para número nem nome de carta (minúscula dela é versalete, e o algarismo tem desenho de texto que estraga o relógio): por isso a display só sai por `Titulo` e `Rotulo`.
+- [x] **O HUD dizia que o p1 era VERDE e o p2 ROXO** (`#0b622f`, `#602471`) enquanto o tabuleiro pintava azul e vermelho — dois pares de cor de jogador rodando ao mesmo tempo. Hoje o dono sai de `esmalteDe`, como a peça e a carta. O mesmo valia para o log de combate (`bg-blue-950`/`bg-red-950`) e para o Simulador (`bg-blue-600`/`bg-red-600`).
+- [x] **A mana era azul** — a cor do p1, usada também para a mana do p2. Virou latão, no mesmo hexágono do custo da carta: mana é recurso, não é dono. E o relógio, que era azul/vermelho, virou texto de moldura mais latão na urgência, com o **pavio** do rodapé informando por comprimento.
+- [x] **Vitória era esmeralda e derrota roxa** — um terceiro par de cor de jogador, e o roxo era o roxo antigo do p2. Hoje a vitória sai no esmalte de quem venceu e a derrota na pedra; 👑 e 💀 viraram o glifo do REI, com o **aro inteiro ou rompido** e o glifo de pé ou tombado. Forma, não matiz.
+- [x] **O menu tinha seis famílias de cor** (índigo, esmeralda, âmbar, ardósia, roxo e o par de jogador) e oito emoji de navegação. Hoje há UM destaque — o latão da ação principal — e os ícones são `art/Icone.tsx`, vetor que obedece ao tema. A língua se diz por PT/EN: língua não é país.
+- [x] Lobby, login, Como Jogar, atalhos, Simulador, construtor de baralho e os botões flutuantes, todos sobre `Painel`/`Botao`/`Abas`/`Campo`.
+- [x] Token novo: **`VEU`** (o escurecimento de diálogo e o degradê da mão no celular). Eram seis valores à mão para dizer a mesma coisa.
+- [x] **`ui/AuthModal.tsx` morreu**: era uma segunda tela de login, sem nenhuma referência desde que `LoginPage` existe — 218 linhas e 48 literais de cor esperando para divergir.
+- [x] **Rede nova** (`client/src/ui/superficie.test.ts`): a varredura falha se um componente de `ui/` ou o `App` nomear cor. A ÚNICA isenção é o logotipo do Google, e ela é de princípio — marca de terceiro se reproduz nas cores da marca.
+- [x] Três defeitos achados no navegador e corrigidos no mesmo passo: a fileira de mana desenhava sempre seis pontos e os bloqueados sumiam no tabuleiro (hoje desenha o teto); o selo de cópias cobria o fim do nome da carta no construtor; e `Esc` não fechava o painel de atalhos — a tecla que o próprio painel documenta.
+
+> Fica para a 7.7 o que é de animação: `client/src/animations/` ainda tem ~110
+> literais de cor, e redesenhar cada efeito é justamente o trabalho daquela
+> fase. A varredura nova cobre `ui/` e o `App`; `animations/` entra quando os
+> efeitos entrarem.
 
 ### 7.7 Animação, uma a uma
 

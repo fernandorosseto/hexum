@@ -1,3 +1,22 @@
+// ============================================================
+//  ui/MainMenu.tsx
+//  A porta de entrada.
+//
+//  O que a 7.6 corrigiu aqui — e era a tela com mais dívida do projeto (88
+//  cores literais):
+//
+//  1. **Cada botão tinha o SEU matiz**: índigo em "Start Battle", esmeralda em
+//     "Play vs Friend", ardósia nos outros, âmbar no avatar e no seletor de
+//     dificuldade. Seis famílias de cor numa tela só, nenhuma delas do jogo.
+//     Hoje há UM destaque — o latão da ação principal — e o resto é pedra.
+//     Numa tela, só UMA ação é a ação (ver `ui/Botao.tsx`).
+//  2. **⚔️ 🛠️ 👥 🃏 📖 📩 🇧🇷 🇺🇸 eram a sinalização do menu.** Emoji em texto
+//     de menu é aceitável (§4), mas aqui eles ERAM o ícone de navegação, e o
+//     ⚔️ competia com a marca de ataque que a 7.5 fez virar desenho. Hoje são
+//     traços vetoriais, e a língua se diz por PT/EN, não por bandeira — língua
+//     não é país.
+//  3. `rounded-2xl`/`rounded-xl` em tudo, zero corte de 30°.
+// ============================================================
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore, type Difficulty } from '../store/gameStore';
@@ -6,8 +25,59 @@ import { logout } from '../firebase/auth';
 import { translations } from './translations';
 import heroImg from '../assets/hexum.png';
 import { Fundo } from '../art/Fundo';
+import { Painel } from './Painel';
+import { Abas } from './Abas';
+import { Rotulo } from './Tipografia';
+import { MarcaAtaque } from '../art/Marca';
+import {
+  IconeOficina, IconeDupla, IconeBaralho, IconeLivro, IconeCarta, IconeSair,
+} from '../art/Icone';
+import { corteCss, LATAO, PEDRA, TIPO, ESPACO, ELEVACAO, RAIO } from '../art/tokens';
+import { varTema } from '../art/tema';
 
-// ── Avatar dropdown (estilo Google) ───────────────────────
+/**
+ * Um item do menu. Era cinco botões com cinco molduras de cor diferentes.
+ * `principal` é o único que ganha latão — e só há um na tela.
+ */
+const ItemDeMenu: React.FC<{
+  icone: React.ReactNode;
+  titulo: string;
+  sub: string;
+  principal?: boolean;
+  onClick: () => void;
+}> = ({ icone, titulo, sub, principal = false, onClick }) => (
+  <button
+    onClick={onClick}
+    style={{
+      display: 'flex', alignItems: 'center', gap: ESPACO.lg, width: '100%',
+      padding: `${principal ? ESPACO.lg : ESPACO.md}px ${ESPACO.lg}px`,
+      clipPath: corteCss(principal ? 12 : 10),
+      border: 'none', textAlign: 'left', cursor: 'pointer',
+      background: principal ? LATAO.base : varTema('molduraAlta'),
+      color: principal ? PEDRA[900] : varTema('molduraTexto'),
+      boxShadow: principal ? ELEVACAO.media : ELEVACAO.baixa,
+      fontFamily: TIPO.familia.texto,
+    }}
+  >
+    <span style={{ display: 'flex', flexShrink: 0, opacity: principal ? 1 : 0.8 }}>{icone}</span>
+    <span style={{ display: 'block' }}>
+      <span style={{
+        display: 'block', fontSize: principal ? TIPO.base : TIPO.corpo,
+        fontWeight: TIPO.peso.display, letterSpacing: '0.02em',
+      }}>
+        {titulo}
+      </span>
+      <span style={{
+        display: 'block', marginTop: 2, fontSize: TIPO.micro - 1,
+        opacity: principal ? 0.72 : 0.55,
+      }}>
+        {sub}
+      </span>
+    </span>
+  </button>
+);
+
+// ── Avatar dropdown ───────────────────────────────────────
 const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ user }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -23,12 +93,20 @@ const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ us
   }, []);
 
   const initial = (user?.displayName ?? user?.email ?? '?')[0].toUpperCase();
+  const selo = (lado: number): React.CSSProperties => ({
+    width: lado, height: lado, flexShrink: 0,
+    borderRadius: RAIO.pilula,
+    background: LATAO.base, color: PEDRA[900],
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+    fontFamily: TIPO.familia.display, fontWeight: TIPO.peso.negro,
+    fontSize: Math.round(lado * 0.45),
+  });
 
   return (
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(v => !v)}
-        className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-black text-white text-sm shadow-[0_2px_12px_rgba(0,0,0,0.5)] hover:shadow-[0_0_0_3px_rgba(245,158,11,0.35)] transition-all duration-200 select-none"
+        style={{ ...selo(38), border: 'none', cursor: 'pointer', boxShadow: ELEVACAO.baixa }}
         aria-label={t.profile}
       >
         {initial}
@@ -41,37 +119,55 @@ const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ us
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 top-12 w-60 bg-[#111318] border border-white/10 rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.7)] overflow-hidden z-50"
+            className="absolute right-0 top-12 w-60 z-50"
           >
-            {/* User info */}
-            <div className="px-4 py-4 border-b border-white/8 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-black text-white text-base flex-shrink-0">
-                {initial}
+            <Painel perna={12} elevacao="alta">
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: ESPACO.md,
+                padding: ESPACO.lg,
+                borderBottom: `1px solid ${varTema('molduraAresta')}`,
+              }}>
+                <div style={selo(40)}>{initial}</div>
+                <div className="min-w-0" style={{ fontFamily: TIPO.familia.texto }}>
+                  <p className="truncate" style={{
+                    margin: 0, fontSize: TIPO.corpo, fontWeight: TIPO.peso.negro,
+                    color: varTema('molduraTexto'),
+                  }}>
+                    {user?.displayName ?? 'Player'}
+                  </p>
+                  <p className="truncate" style={{
+                    margin: 0, fontSize: TIPO.micro, color: varTema('molduraTextoFraco'),
+                  }}>
+                    {user?.email}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="text-white font-bold text-sm truncate">{user?.displayName ?? 'Player'}</p>
-                <p className="text-slate-500 text-xs truncate">{user?.email}</p>
-              </div>
-            </div>
 
-            {/* Actions */}
-            <div className="p-2">
-              <button
-                onClick={async () => {
-                  useGameStore.getState().resetGame();
-                  useGameStore.getState().setCurrentView('MENU');
-                  localStorage.removeItem('hexum-game-state-v2');
-                  await logout();
-                  setOpen(false);
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/8 transition-all text-sm font-medium text-left"
-              >
-                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1" />
-                </svg>
-                {t.signOut}
-              </button>
-            </div>
+              <div style={{ padding: ESPACO.sm }}>
+                <button
+                  onClick={async () => {
+                    useGameStore.getState().resetGame();
+                    useGameStore.getState().setCurrentView('MENU');
+                    localStorage.removeItem('hexum-game-state-v2');
+                    await logout();
+                    setOpen(false);
+                  }}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: ESPACO.md, width: '100%',
+                    padding: `${ESPACO.sm}px ${ESPACO.md}px`,
+                    clipPath: corteCss(6),
+                    border: 'none', background: 'transparent', cursor: 'pointer',
+                    textAlign: 'left',
+                    fontFamily: TIPO.familia.texto, fontSize: TIPO.corpo,
+                    fontWeight: TIPO.peso.forte,
+                    color: varTema('molduraTextoFraco'),
+                  }}
+                >
+                  <IconeSair size={16} />
+                  {t.signOut}
+                </button>
+              </div>
+            </Painel>
           </motion.div>
         )}
       </AnimatePresence>
@@ -104,34 +200,21 @@ const DifficultyPicker: React.FC = () => {
 
   return (
     <div className="w-full">
-      <p className="text-white/25 text-[10px] font-black tracking-[0.3em] uppercase mb-2 px-1">
+      <Rotulo tamanho={10} style={{ display: 'block', marginBottom: ESPACO.sm, paddingLeft: ESPACO.xs }}>
         {t.difficulty}
-      </p>
-      <div
-        role="radiogroup"
-        aria-label={t.difficulty}
-        className="flex gap-1 p-1 bg-black/30 border border-white/8 rounded-xl"
-      >
-        {niveis.map(nivel => {
-          const ativo = nivel.id === difficulty;
-          return (
-            <button
-              key={nivel.id}
-              role="radio"
-              aria-checked={ativo}
-              onClick={() => setDifficulty(nivel.id)}
-              className={`flex-1 px-2 py-2 rounded-lg text-[11px] font-bold tracking-wide transition-all duration-200 ${
-                ativo
-                  ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 shadow-[0_0_16px_rgba(245,158,11,0.15)]'
-                  : 'text-slate-500 hover:text-slate-300 border border-transparent hover:bg-white/5'
-              }`}
-            >
-              {nivel.label}
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-slate-600 text-[11px] mt-1.5 px-1 leading-snug min-h-[2.2em]">
+      </Rotulo>
+      <Abas
+        nome={t.difficulty}
+        valor={difficulty}
+        aoTrocar={setDifficulty}
+        opcoes={niveis.map(n => ({ id: n.id, rotulo: n.label }))}
+      />
+      <p style={{
+        margin: `${ESPACO.xs}px 0 0`, paddingLeft: ESPACO.xs,
+        minHeight: '2.2em', lineHeight: 1.35,
+        fontFamily: TIPO.familia.texto, fontSize: TIPO.micro - 1,
+        color: varTema('molduraTextoFraco'),
+      }}>
         {atual.hint}
       </p>
     </div>
@@ -143,28 +226,42 @@ export const MainMenu: React.FC = () => {
   const { user } = useAuth();
   const t = translations[language];
 
+  const linkDeFeedback = () => window.open('https://forms.gle/c9ReRbd2SAc5dggr7', '_blank');
+
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
-      {/* Menu ainda é escuro: a 7.6 o alinha ao tema e a prop sai daqui. */}
+      {/* O menu é CHROME: fica escuro mesmo no tema claro, como a moldura. */}
       <Fundo tema="escuro" />
 
       {/* ── Top bar ── */}
       <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 md:px-8 py-4">
-        <span className="text-white/30 text-xs font-black tracking-[0.35em] uppercase select-none">
-          Hexum
-        </span>
-        <div className="flex items-center gap-3">
+        <Rotulo tamanho={TIPO.micro} style={{ color: varTema('molduraTextoFraco') }}>Hexum</Rotulo>
+        <div className="flex items-center" style={{ gap: ESPACO.md }}>
           <button
             onClick={() => setLanguage(language === 'pt' ? 'en' : 'pt')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-bold text-slate-300 transition-colors"
+            style={{
+              padding: `${ESPACO.xs}px ${ESPACO.md}px`,
+              clipPath: corteCss(6),
+              border: 'none', cursor: 'pointer',
+              background: varTema('molduraAlta'), color: varTema('molduraTexto'),
+              fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+              fontWeight: TIPO.peso.display, letterSpacing: TIPO.rastreio.largo,
+            }}
+            aria-label={t.language}
           >
-            <span>{language === 'pt' ? '🇧🇷 PT' : '🇺🇸 EN'}</span>
+            {language === 'pt' ? 'PT' : 'EN'}
           </button>
           <button
-            onClick={() => window.open('https://forms.gle/c9ReRbd2SAc5dggr7', '_blank')}
-            className="hidden md:flex items-center gap-1.5 text-slate-500 hover:text-slate-300 text-xs tracking-wider transition-colors"
+            onClick={linkDeFeedback}
+            className="hidden md:flex items-center"
+            style={{
+              gap: ESPACO.sm, border: 'none', background: 'transparent', cursor: 'pointer',
+              color: varTema('molduraTextoFraco'),
+              fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+              letterSpacing: TIPO.rastreio.largo, textTransform: 'uppercase',
+            }}
           >
-            <span>📩</span>
+            <IconeCarta size={16} />
             <span>{t.feedback}</span>
           </button>
           <UserAvatar user={user} />
@@ -174,22 +271,20 @@ export const MainMenu: React.FC = () => {
       {/* ── Main content — two-column on md+, single column on mobile ── */}
       <div className="relative z-10 h-full flex flex-col md:flex-row items-center justify-center gap-0 md:gap-12 lg:gap-20 px-4 md:px-12 lg:px-20 pt-16">
 
-        {/* LEFT — Hero art */}
+        {/* LEFT — Hero art. Continua raster: é a dívida 2 da §7, e a fase 7.8
+            a troca por um lockup vetorial. */}
         <motion.div
           initial={{ opacity: 0, x: -24 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.55, ease: 'easeOut' }}
           className="flex-shrink-0 flex items-center justify-center w-full md:w-auto"
         >
-          <div className="relative group">
-            {/* Glow */}
-            <div className="absolute inset-0 bg-amber-500/10 blur-[70px] scale-110 rounded-full transition-all duration-1000 group-hover:bg-amber-500/15" />
-            <img
-              src={heroImg}
-              alt="Hexum"
-              className="relative w-[220px] sm:w-[280px] md:w-[340px] lg:w-[400px] xl:w-[440px] h-auto object-contain drop-shadow-[0_8px_40px_rgba(0,0,0,0.6)] transition-transform duration-700 group-hover:scale-[1.02]"
-            />
-          </div>
+          <img
+            src={heroImg}
+            alt="Hexum"
+            className="relative w-[220px] sm:w-[280px] md:w-[340px] lg:w-[400px] xl:w-[440px] h-auto object-contain"
+            style={{ filter: `drop-shadow(${ELEVACAO.alta})` }}
+          />
         </motion.div>
 
         {/* RIGHT — Actions */}
@@ -197,103 +292,78 @@ export const MainMenu: React.FC = () => {
           initial={{ opacity: 0, x: 24 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.55, ease: 'easeOut', delay: 0.08 }}
-          className="flex flex-col gap-3 w-full max-w-sm md:max-w-[320px] lg:max-w-[360px]"
+          className="flex flex-col w-full max-w-sm md:max-w-[320px] lg:max-w-[360px]"
+          style={{ gap: ESPACO.md }}
         >
-          {/* Title (mobile only, desktop shows in the art) */}
-          <div className="md:hidden text-center mb-1">
-            <h1 className="text-white/80 text-xs font-black tracking-[0.4em] uppercase">{t.battlefield}</h1>
+          <div className="md:hidden text-center">
+            <Rotulo tamanho={TIPO.micro} style={{ color: varTema('molduraTexto') }}>
+              {t.battlefield}
+            </Rotulo>
           </div>
 
-          {/* Play button */}
-          <button
+          <ItemDeMenu
+            principal
+            icone={<MarcaAtaque size={22} />}
+            titulo={t.startBattle}
+            sub={t.quickMatch}
             onClick={() => setCurrentView('PLAY')}
-            className="group relative w-full flex items-center gap-4 px-5 py-4 bg-indigo-900/40 hover:bg-indigo-800/60 border border-indigo-500/25 hover:border-indigo-400/60 rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:shadow-[0_0_32px_rgba(99,102,241,0.25)] transition-all duration-250 active:scale-[0.98] overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-600/0 via-indigo-500/5 to-indigo-600/0 opacity-0 group-hover:opacity-100 transition-opacity" />
-            <span className="text-2xl relative z-10">⚔️</span>
-            <div className="text-left relative z-10">
-              <p className="text-white font-black text-base tracking-wide">{t.startBattle}</p>
-              <p className="text-indigo-300/50 text-[11px] font-medium mt-0.5">
-                {t.quickMatch}
-              </p>
-            </div>
-          </button>
+          />
 
-          {/* Difficulty */}
           <DifficultyPicker />
 
-          {/* Divider */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1 h-px bg-white/6" />
-            <span className="text-white/15 text-[10px] tracking-widest uppercase">{t.or}</span>
-            <div className="flex-1 h-px bg-white/6" />
+          <div className="flex items-center" style={{ gap: ESPACO.md }}>
+            <div className="flex-1" style={{ height: 1, background: varTema('molduraAresta') }} />
+            <Rotulo tamanho={10}>{t.or}</Rotulo>
+            <div className="flex-1" style={{ height: 1, background: varTema('molduraAresta') }} />
           </div>
 
-          {/* Sandbox button */}
-          <button
+          <ItemDeMenu
+            icone={<IconeOficina />}
+            titulo={t.warSimulator}
+            sub={t.trainingGround}
             onClick={() => setCurrentView('SANDBOX')}
-            className="group w-full flex items-center gap-4 px-5 py-3.5 bg-slate-900/30 hover:bg-slate-800/50 border border-white/8 hover:border-white/20 rounded-2xl transition-all duration-250 active:scale-[0.98]"
-          >
-            <span className="text-xl opacity-60 group-hover:opacity-100 transition-opacity">🛠️</span>
-            <div className="text-left">
-              <p className="text-slate-300 group-hover:text-white font-bold text-sm transition-colors">{t.warSimulator}</p>
-              <p className="text-slate-600 text-[11px] group-hover:text-slate-500 transition-colors">{t.trainingGround}</p>
-            </div>
-          </button>
-
-          {/* PvP button */}
-          <button
+          />
+          <ItemDeMenu
+            icone={<IconeDupla />}
+            titulo={t.playVsFriend}
+            sub={t.privateRoom}
             onClick={() => setCurrentView('PVP')}
-            className="group w-full flex items-center gap-4 px-5 py-3.5 bg-emerald-900/20 hover:bg-emerald-900/35 border border-emerald-700/25 hover:border-emerald-500/50 rounded-2xl transition-all duration-250 active:scale-[0.98]"
-          >
-            <span className="text-xl opacity-70 group-hover:opacity-100 transition-opacity">👥</span>
-            <div className="text-left">
-              <p className="text-emerald-300 group-hover:text-emerald-200 font-bold text-sm transition-colors">{t.playVsFriend}</p>
-              <p className="text-emerald-800 text-[11px] group-hover:text-emerald-600 transition-colors">{t.privateRoom}</p>
-            </div>
-          </button>
-
-          {/* Construtor de Baralho */}
-          <button
+          />
+          <ItemDeMenu
+            icone={<IconeBaralho />}
+            titulo={t.deckBuilder}
+            sub={t.deckBuilderSub}
             onClick={() => setCurrentView('DECK')}
-            className="group w-full flex items-center gap-4 px-5 py-3.5 bg-slate-900/30 hover:bg-slate-800/50 border border-white/8 hover:border-white/20 rounded-2xl transition-all duration-250 active:scale-[0.98]"
-          >
-            <span className="text-xl opacity-60 group-hover:opacity-100 transition-opacity">🃏</span>
-            <div className="text-left">
-              <p className="text-slate-300 group-hover:text-white font-bold text-sm transition-colors">{t.deckBuilder}</p>
-              <p className="text-slate-600 text-[11px] group-hover:text-slate-500 transition-colors">{t.deckBuilderSub}</p>
-            </div>
-          </button>
-
+          />
           {/* Como Jogar — permanente, para quem volta depois de um mês. A
               primeira visita abre o painel sozinho (ver App.tsx). */}
-          <button
+          <ItemDeMenu
+            icone={<IconeLivro />}
+            titulo={t.howToPlay}
+            sub={t.howToPlaySub}
             onClick={() => useGameStore.getState().openHowToPlay()}
-            className="group w-full flex items-center gap-4 px-5 py-3.5 bg-slate-900/30 hover:bg-slate-800/50 border border-white/8 hover:border-white/20 rounded-2xl transition-all duration-250 active:scale-[0.98]"
-          >
-            <span className="text-xl opacity-60 group-hover:opacity-100 transition-opacity">📖</span>
-            <div className="text-left">
-              <p className="text-slate-300 group-hover:text-white font-bold text-sm transition-colors">{t.howToPlay}</p>
-              <p className="text-slate-600 text-[11px] group-hover:text-slate-500 transition-colors">{t.howToPlaySub}</p>
-            </div>
-          </button>
+          />
 
-          {/* Mobile feedback link */}
           <div className="md:hidden flex justify-center pt-1">
             <button
-              onClick={() => window.open('https://forms.gle/c9ReRbd2SAc5dggr7', '_blank')}
-              className="text-[10px] text-slate-600 hover:text-slate-400 transition-colors flex items-center gap-1.5"
+              onClick={linkDeFeedback}
+              className="flex items-center"
+              style={{
+                gap: ESPACO.sm, border: 'none', background: 'transparent', cursor: 'pointer',
+                color: varTema('molduraTextoFraco'),
+                fontFamily: TIPO.familia.texto, fontSize: 10,
+                letterSpacing: TIPO.rastreio.largo, textTransform: 'uppercase',
+              }}
             >
-              <span>📩</span>
-              <span className="tracking-widest uppercase">{t.sendFeedback}</span>
+              <IconeCarta size={16} />
+              <span>{t.sendFeedback}</span>
             </button>
           </div>
         </motion.div>
       </div>
 
-      {/* Bottom copyright */}
       <div className="absolute bottom-4 left-0 right-0 flex justify-center z-10 pointer-events-none">
-        <p className="text-white/12 text-[10px] tracking-[0.3em] uppercase">{t.copyright}</p>
+        <Rotulo tamanho={10}>{t.copyright}</Rotulo>
       </div>
     </div>
   );

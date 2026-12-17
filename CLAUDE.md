@@ -77,8 +77,19 @@ client/src/
   art/CardGlyph.tsx        os 21 glifos de carta (10 artefatos, 11 feitiços)
   art/cardGlyphMap.ts      id de carta → glifo, como dado
   art/Marca.tsx            ⚔ e ♥ como DESENHO, não emoji
+  art/Icone.tsx            os ícones do CHROME (menu, tutorial, botões).
+                           NÃO é arte de jogo — ver §4
   ui/cartaDados.ts         id de carta → o que a carta mostra. UMA vez
   ui/Carta.tsx             a carta: um componente, três tamanhos, três telas
+  ui/Painel.tsx            a superfície cortada a 30°. Duas camadas: a aresta
+                           é desenho, porque clip-path come o `border`
+  ui/Botao.tsx             latao | neutro | fantasma — e só UM latão por tela
+  ui/Abas.tsx              a barra segmentada (dificuldade, lobby, login)
+  ui/Campo.tsx             o input, com aro de foco por boxShadow
+  ui/BotaoFlutuante.tsx    FAB do celular e barra do desktop
+  ui/Tipografia.tsx        Titulo e Rotulo — ONDE a Cinzel pode aparecer
+  ui/Girando.tsx           "carregando", em hexágono e não em círculo
+  assets/fontes/           Inter + Cinzel no repositório (OFL 1.1)
   scripts/folhaDeContato.mjs  `npm run arte` — a folha de contato, o olho
                            oficial do projeto (lê os glifos do código)
   art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
@@ -310,6 +321,44 @@ client/src/
   `art/Marca.tsx`, pelo mesmo motivo de os glifos serem vetor: forma que
   obedece ao tema e sobrevive à silhueta. Vale para qualquer sinal de regra —
   emoji continua aceitável em texto de menu, não em dado de jogo.
+- **A MOLDURA SAI DE CINCO PRIMITIVAS, E COR DE JOGADOR FALA DE JOGADOR.**
+  `ui/Painel.tsx`, `ui/Botao.tsx`, `ui/Abas.tsx`, `ui/Campo.tsx` e
+  `ui/BotaoFlutuante.tsx`. Tela nova monta sobre elas — não escreve
+  `bg-slate-900/95 border border-white/10 rounded-2xl` de novo, que era o que
+  catorze arquivos faziam, cada um com a sua cor e nenhum cortado em 30°. Duas
+  regras dentro disso: a aresta é CAMADA e não `border` (o `clip-path` corta a
+  borda do CSS fora junto com o canto, por isso `Painel` desenha duas camadas);
+  e numa tela só UMA ação é a ação, então o latão não se repete. E a armadilha
+  que custou mais: o HUD dizia que o p1 era VERDE (`#0b622f`) e o p2 ROXO
+  (`#602471`) enquanto o tabuleiro pintava azul e vermelho — **dois pares de
+  cor de jogador rodando ao mesmo tempo**, a mesma forma do bug da arte raster.
+  O contrário também: a mana era AZUL (a cor do p1, inclusive para a mana do
+  p2), o relógio era azul/vermelho, a vitória era esmeralda e a derrota roxa.
+  Hoje: dono = esmalte, por `esmalteDe`; recurso, ação principal e urgência =
+  latão; moldura e texto = as chaves `moldura*` do tema; e o escurecimento de
+  diálogo = `VEU`, nos tokens. Vitória e derrota se distinguem por FORMA (o aro
+  do selo inteiro ou rompido), não por matiz. Há varredura
+  (`client/src/ui/superficie.test.ts`) que falha se um componente de `ui/` ou o
+  `App` nomear cor; a única isenção é o logotipo do Google, porque marca de
+  terceiro se reproduz nas cores da marca. `animations/` fica de fora de
+  propósito até a 7.7.
+- **A DISPLAY É CINZEL, E ELA NÃO SAI SOLTA.** Duas fontes, hospedadas no
+  repositório (`client/src/assets/fontes/`, OFL 1.1): Inter para texto, Cinzel
+  700 para display — e o `@import` do Google Fonts saiu, com ele o único erro
+  de console do projeto. Cinzel é capitular romana: paga em caixa alta e
+  grande, e CUSTA em qualquer outro lugar, porque a minúscula dela é versalete
+  e o algarismo tem desenho de texto. Por isso ela só aparece por
+  `ui/Tipografia.tsx` (`Titulo`, `Rotulo`), que já trazem a caixa alta e o
+  rastreio. **Número e nome de carta não passam por ali** — o relógio do HUD em
+  Cinzel é ilegível, e isso foi medido antes de escolher.
+- **`art/Icone.tsx` É O QUARTO CONJUNTO, E NÃO É ARTE DE JOGO.** `UnitGlyph` é
+  a peça, `CardGlyph` é a carta, `Marca` é ⚔ e ♥ (que são DADO DE REGRA), e
+  `Icone` é navegação. Não use `Marca` nem `BuffGlyph` para decorar botão: o
+  escudo de `BuffGlyph` é o Escudo Sagrado do motor, e repeti-lo num botão de
+  "criar conta" é a mesma confusão que pintar a casa para dizer o que a peça
+  tem. O conjunto nasceu porque o menu, o tutorial e os botões flutuantes
+  vinham com ⚔️ 🛠️ 👥 🃏 📖 📩 ⏱️ ⌨️ 👑 💎 📜 — e a bandeira 🇧🇷/🇺🇸 tinha um
+  problema a mais, porque **língua não é país**. Hoje se diz PT/EN.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 

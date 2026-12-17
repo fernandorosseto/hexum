@@ -1,6 +1,14 @@
 // ============================================================
 //  ui/LobbyPage.tsx
 //  Tela de sala PvP: criar sala (host) ou entrar por código (guest)
+//
+//  A 7.6 tirou daqui a sexta família de cor da interface: tudo era ÍNDIGO
+//  (`from-indigo-600 to-indigo-500`, `border-indigo-500/30`, o halo
+//  `rgba(99,102,241,0.3)`), que não é cor de nada no jogo — nem esmalte, nem
+//  latão, nem pedra. E os ícones eram emoji (⚔️ 🏰 🚪 📋 ⏳ ⚠️). Hoje a ação é
+//  latão, a superfície é `Painel`, e o erro se diz por FORMA: o triângulo de
+//  alerta, que sobrevive a `grayscale(1)` — vermelho de erro, aqui, seria o
+//  esmalte do p2 falando de outra coisa.
 // ============================================================
 
 import React, { useState, useEffect } from 'react';
@@ -11,6 +19,15 @@ import { createLobby, joinLobbyByCode, subscribeToLobby } from '../firebase/fire
 import { createInitialState } from 'shared';
 import { translations } from './translations';
 import { Fundo } from '../art/Fundo';
+import { Painel } from './Painel';
+import { Abas } from './Abas';
+import { Campo } from './Campo';
+import { Botao } from './Botao';
+import { Titulo, Rotulo } from './Tipografia';
+import { Girando } from './Girando';
+import { IconeAlerta, IconeCopiar, IconeVoltar, IconeTorre, IconePorta } from '../art/Icone';
+import { corteCss, LATAO, TIPO, ESPACO } from '../art/tokens';
+import { varTema } from '../art/tema';
 
 type LobbyTab = 'create' | 'join';
 
@@ -110,44 +127,56 @@ export const LobbyPage: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           className="relative z-10 w-full max-w-sm mx-4 text-center"
         >
-          <div className="bg-[#0a0d12]/90 border border-white/8 rounded-2xl p-8 shadow-[0_20px_80px_rgba(0,0,0,0.7)]">
-            <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-indigo-500/60 to-transparent mb-6 -mt-8 mx-0 absolute top-0 left-0 right-0 rounded-t-2xl" />
+          <Painel perna={16} elevacao="alta">
+            <div style={{
+              padding: ESPACO.xxl,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: ESPACO.lg,
+            }}>
+              <Girando size={56} />
 
-            {/* Spinner */}
-            <div className="flex justify-center mb-6">
-              <div className="relative w-16 h-16">
-                <div className="absolute inset-0 border-2 border-indigo-500/20 rounded-full" />
-                <div className="absolute inset-0 border-2 border-t-indigo-400 rounded-full animate-spin" />
-                <div className="absolute inset-2 border border-t-indigo-300/40 rounded-full animate-spin" style={{ animationDuration: '2s', animationDirection: 'reverse' }} />
+              <Rotulo tamanho={TIPO.micro}>{t.waitingOpponent}</Rotulo>
+
+              {/* O código: o único número grande da tela, em versalete e com
+                  rastreio largo — é para ser DITADO por voz. */}
+              <div style={{
+                width: '100%',
+                padding: `${ESPACO.md}px ${ESPACO.xl}px`,
+                clipPath: corteCss(10),
+                background: varTema('molduraAlta'),
+              }}>
+                <Rotulo tamanho={10}>{t.roomCode}</Rotulo>
+                <Titulo
+                  como="h2"
+                  tamanho={30}
+                  style={{ marginTop: ESPACO.xs, letterSpacing: '0.34em', color: LATAO.claro }}
+                >
+                  {roomCode || '...'}
+                </Titulo>
               </div>
+
+              <p style={{
+                margin: 0, fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+                lineHeight: 1.5, color: varTema('molduraTextoFraco'),
+              }}>
+                {t.roomCodeDesc}
+              </p>
+
+              <Botao
+                tom="latao"
+                tamanho="grande"
+                esticar
+                onClick={() => { if (roomCode) navigator.clipboard.writeText(roomCode); }}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: ESPACO.sm }}
+              >
+                <IconeCopiar size={16} />
+                {t.copyCode}
+              </Botao>
+
+              <Botao tom="fantasma" tamanho="pequeno" onClick={handleBack}>
+                {t.cancelBack}
+              </Botao>
             </div>
-
-            <p className="text-slate-400 text-xs uppercase tracking-widest mb-4">{t.waitingOpponent}</p>
-
-            {/* Código da sala */}
-            <div className="bg-black/50 border border-indigo-500/30 rounded-xl px-6 py-4 mb-6">
-              <p className="text-slate-500 text-[10px] uppercase tracking-widest mb-1">{t.roomCode}</p>
-              <p className="text-3xl font-black text-white tracking-[0.4em]">{roomCode || '...'}</p>
-            </div>
-
-            <p className="text-slate-600 text-xs mb-6">
-              {t.roomCodeDesc}
-            </p>
-
-            <button
-              onClick={() => { if (roomCode) navigator.clipboard.writeText(roomCode); }}
-              className="w-full py-3 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 rounded-xl text-indigo-400 text-sm font-bold tracking-widest uppercase transition-all mb-3"
-            >
-              📋 {t.copyCode}
-            </button>
-
-            <button
-              onClick={handleBack}
-              className="text-slate-600 hover:text-slate-400 text-xs transition-colors"
-            >
-              {t.cancelBack}
-            </button>
-          </div>
+          </Painel>
         </motion.div>
       </div>
     );
@@ -163,40 +192,41 @@ export const LobbyPage: React.FC = () => {
         animate={{ opacity: 1, y: 0 }}
         className="relative z-10 w-full max-w-sm mx-4"
       >
-        {/* Back */}
         <button
           onClick={handleBack}
-          className="flex items-center gap-2 text-slate-500 hover:text-slate-300 text-sm mb-4 transition-colors"
+          style={{
+            display: 'flex', alignItems: 'center', gap: ESPACO.sm,
+            marginBottom: ESPACO.md,
+            border: 'none', background: 'transparent', cursor: 'pointer',
+            fontFamily: TIPO.familia.texto, fontSize: TIPO.corpo,
+            color: varTema('molduraTextoFraco'),
+          }}
         >
-          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
+          <IconeVoltar size={16} />
           {t.backToMenu}
         </button>
 
-        <div className="bg-[#0a0d12]/90 border border-white/8 rounded-2xl overflow-hidden shadow-[0_20px_80px_rgba(0,0,0,0.7)]">
-          <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-indigo-500/60 to-transparent" />
+        <Painel perna={16} elevacao="alta">
+          <div style={{ padding: `${ESPACO.xl}px ${ESPACO.xl}px ${ESPACO.xxl}px` }}>
+            <Titulo como="h1" tamanho={TIPO.titulo}>{t.playVsFriendTitle}</Titulo>
+            <p style={{
+              margin: `${ESPACO.xs}px 0 ${ESPACO.xl}px`,
+              fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+              color: varTema('molduraTextoFraco'),
+            }}>
+              {t.privateRoom}
+            </p>
 
-          <div className="px-7 pt-6 pb-7">
-            <h1 className="text-white font-black text-lg tracking-wide mb-1">⚔️ {t.playVsFriendTitle}</h1>
-            <p className="text-slate-500 text-xs mb-5">{t.privateRoom}</p>
-
-            {/* Tabs */}
-            <div className="flex bg-black/40 rounded-xl p-1 gap-1 mb-5">
-              {(['create', 'join'] as LobbyTab[]).map(tName => (
-                <button
-                  key={tName}
-                  onClick={() => { setTab(tName); setError(''); }}
-                  className={`flex-1 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${
-                    tab === tName
-                      ? 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/40'
-                      : 'text-slate-500 hover:text-slate-300'
-                  }`}
-                >
-                  {tName === 'create' ? `🏰 ${t.createRoom}` : `🚪 ${t.join}`}
-                </button>
-              ))}
-            </div>
+            <Abas
+              nome={t.playVsFriendTitle}
+              valor={tab}
+              aoTrocar={(id: LobbyTab) => { setTab(id); setError(''); }}
+              style={{ marginBottom: ESPACO.xl }}
+              opcoes={[
+                { id: 'create', rotulo: t.createRoom, icone: <IconeTorre size={14} /> },
+                { id: 'join', rotulo: t.join, icone: <IconePorta size={14} /> },
+              ]}
+            />
 
             <AnimatePresence mode="wait">
               {tab === 'create' ? (
@@ -207,16 +237,16 @@ export const LobbyPage: React.FC = () => {
                   exit={{ opacity: 0, x: -10 }}
                   transition={{ duration: 0.15 }}
                 >
-                  <p className="text-slate-400 text-sm mb-5 leading-relaxed">
+                  <p style={{
+                    margin: `0 0 ${ESPACO.xl}px`,
+                    fontFamily: TIPO.familia.texto, fontSize: TIPO.corpo, lineHeight: 1.6,
+                    color: varTema('molduraTextoFraco'),
+                  }}>
                     {t.createRoomDesc}
                   </p>
-                  <button
-                    onClick={handleCreate}
-                    disabled={loading}
-                    className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:opacity-50 rounded-xl text-white font-black text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all active:scale-[0.98]"
-                  >
-                    {loading ? `⏳ ${t.creatingRoom}` : `🏰 ${t.createRoom}`}
-                  </button>
+                  <Botao tom="latao" tamanho="grande" esticar onClick={handleCreate} disabled={loading}>
+                    {loading ? t.creatingRoom : t.createRoom}
+                  </Botao>
                 </motion.div>
               ) : (
                 <motion.div
@@ -225,23 +255,31 @@ export const LobbyPage: React.FC = () => {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 10 }}
                   transition={{ duration: 0.15 }}
-                  className="space-y-3"
+                  style={{ display: 'flex', flexDirection: 'column', gap: ESPACO.md }}
                 >
-                  <input
+                  <Campo
                     type="text"
                     placeholder={t.enterCodePlaceholder}
                     value={joinCode}
                     onChange={e => setJoinCode(e.target.value.toUpperCase())}
                     maxLength={6}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-center text-lg font-black text-white placeholder-slate-600 tracking-[0.3em] focus:outline-none focus:border-indigo-500/50 transition-all uppercase"
+                    aria-label={t.roomCode}
+                    style={{
+                      textAlign: 'center',
+                      fontFamily: TIPO.familia.display, fontSize: TIPO.titulo,
+                      fontWeight: TIPO.peso.negro, letterSpacing: '0.3em',
+                      textTransform: 'uppercase',
+                    }}
                   />
-                  <button
+                  <Botao
+                    tom="latao"
+                    tamanho="grande"
+                    esticar
                     onClick={handleJoin}
                     disabled={loading || joinCode.length < 6}
-                    className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl text-white font-black text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-all active:scale-[0.98]"
                   >
-                    {loading ? `⏳ ${t.joining}` : `🚪 ${t.joinRoom}`}
-                  </button>
+                    {loading ? t.joining : t.joinRoom}
+                  </Botao>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -252,14 +290,19 @@ export const LobbyPage: React.FC = () => {
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="text-red-400 text-xs mt-3 flex items-center gap-1.5"
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: ESPACO.sm,
+                    margin: `${ESPACO.md}px 0 0`,
+                    fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+                    color: LATAO.claro,
+                  }}
                 >
-                  <span>⚠️</span> {error}
+                  <IconeAlerta size={14} /> {error}
                 </motion.p>
               )}
             </AnimatePresence>
           </div>
-        </div>
+        </Painel>
       </motion.div>
     </div>
   );
