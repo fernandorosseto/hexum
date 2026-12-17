@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import { aplicarModoDeAnimacao } from './art/motion.ts'
 import { aplicarTema } from './art/tema.ts'
+import { aplicarCursores } from './art/cursores.ts'
 
 // Marca o <html> antes do primeiro render: é o que a regra de CSS lê para
 // zerar `animation` e `transition` no jogo inteiro. Ver `art/motion.ts`.
@@ -13,6 +14,10 @@ aplicarModoDeAnimacao()
 // E o tema, pelo mesmo caminho: `data-tema` mais as variáveis `--tema-*`, que
 // é como o CSS e as classes utilitárias leem os tokens. Ver `art/tema.ts`.
 aplicarTema()
+
+// E os cursores do mouse: SVGs vetoriais gerados dos tokens, escritos em
+// `--cursor-*` para cobrir todas as telas sem mexer nos componentes.
+aplicarCursores()
 
 // `prefers-reduced-motion` tinha METADE do caminho: a regra de `index.css`
 // zera `animation` e `transition`, que é tudo que o CSS controla — e nenhum
