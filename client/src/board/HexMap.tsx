@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useEffect, useState } from 'react';
+import React, { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
   getValidMoveCoordinates, 
@@ -10,6 +10,7 @@ import type { GameState, HexCoordinates, Unit } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { useZoomPan } from '../hooks/useZoomPan';
 import { HexGrid } from './HexGrid';
+import { definirOrientacao, orientacaoDoTabuleiro, orientacaoParaCaixa, type Orientacao } from './HexUtils';
 import { UnitLayer } from './UnitLayer';
 import { SvgDefs, CamadaDeEfeitos } from '../animations';
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
@@ -37,6 +38,40 @@ export const HexMap: React.FC = () => {
   const myRole = useGameStore(state => state.myRole);
 
   const [dragConstraints, setDragConstraints] = useState({ left: -400, right: 400, top: -400, bottom: 400 });
+
+  /**
+   * A ORIENTAÇÃO da grade sai da FORMA da caixa, medida — não de um ponto de
+   * corte por largura de tela. `orientacaoParaCaixa` compara as duas
+   * projeções e devolve a que rende a casa maior ali: em pé no celular
+   * (estreito e alto), deitada no desktop (onde falta altura e sobra
+   * largura). Um ponto de corte erraria o tablet em pé e a janela estreita.
+   *
+   * Quem mede é só este componente, e ele re-renderiza a própria subárvore —
+   * que é onde vive todo mundo que projeta casa: tabuleiro, peças e efeitos.
+   */
+  const caixaRef = useRef<HTMLDivElement>(null);
+  const [orientacao, setOrientacao] = useState<Orientacao>(orientacaoDoTabuleiro);
+
+  useLayoutEffect(() => {
+    const el = caixaRef.current;
+    if (!el) return;
+    const medir = (largura: number, altura: number) => {
+      const nova = orientacaoParaCaixa(largura, altura);
+      if (nova === orientacaoDoTabuleiro()) return;
+      // A troca é SÍNCRONA no módulo e só depois vira estado: quem lê
+      // `hexToPixel` fora de componente (os efeitos) já encontra a nova.
+      definirOrientacao(nova);
+      setOrientacao(nova);
+    };
+    medir(el.clientWidth, el.clientHeight);
+    if (typeof ResizeObserver === 'undefined') return;
+    const observador = new ResizeObserver(([entrada]) => {
+      const { width, height } = entrada.contentRect;
+      medir(width, height);
+    });
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
 
   useEffect(() => {
     const updateConstraints = () => {
@@ -203,6 +238,7 @@ export const HexMap: React.FC = () => {
           óptico entre o HUD e a mão — medido, 143px de vão em cima contra 98
           embaixo. Daí a impressão de espaço desperdiçado no alto. */}
       <motion.div 
+        ref={caixaRef}
         className="absolute inset-0 flex items-center justify-center p-2 md:p-20 pt-14 md:pt-20 pb-[156px] md:pb-44 cursor-grab active:cursor-grabbing touch-none select-none"
         {...handlers}
         style={{ scale: springScale }}
@@ -217,10 +253,16 @@ export const HexMap: React.FC = () => {
         // consigo desselecionar o cavalo e selecionar outra peça".
         onClick={() => { setSelectedHex(null); setTargetHex(null); setSelectedCard(null); }}
       >
-        <svg viewBox={typeof window !== 'undefined' && window.innerWidth < 768 ? "-750 -700 1500 1400" : "-700 -650 1400 1300"} className="w-full h-full overflow-visible pointer-events-none">
+        {/* O viewBox acompanha a ORIENTAÇÃO, não o tamanho da tela: deitado
+            para a grade deitada, em pé para a grade em pé. Um viewBox na
+            forma errada faz o `preserveAspectRatio` ajustar pelo lado que
+            não limita, e o ganho da virada se perde inteiro. A margem é
+            folga para o realce e a mira, que passam um pouco da casa. */}
+        <svg viewBox={orientacao === 'topoChato' ? "-670 -750 1340 1500" : "-700 -650 1400 1300"} className="w-full h-full overflow-visible pointer-events-none">
           <SvgDefs />
 
           <HexGrid 
+            orientacao={orientacao}
             validMoves={validMoves}
             validAttacks={validAttacks}
             validSpawns={validSpawns}

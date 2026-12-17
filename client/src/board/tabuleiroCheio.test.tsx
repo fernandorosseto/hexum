@@ -53,6 +53,7 @@ describe('tabuleiro cheio', () => {
     <svg>
       <SvgDefs />
       <HexGrid
+        orientacao="topoChato"
         validMoves={movimentos}
         validAttacks={alvos}
         validSpawns={[casas[25]]}

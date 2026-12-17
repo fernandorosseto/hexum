@@ -132,6 +132,7 @@ client/src/
   store/sandboxActions.ts  ferramentas do modo Sandbox
   store/animationActions.ts cadeias de setTimeout que aplicam o estado final
   store/actionGuard.ts     invalida callbacks de uma ação já superada
+  board/HexUtils.ts        projeção casa->pixel e a ORIENTAÇÃO da grade
   hooks/useBot.ts          gatilho do turno da IA
   hooks/useMultiplayer.ts  sincronização PvP
   hooks/pvpSync.ts         regra pura de aceitação de snapshot remoto
@@ -220,6 +221,12 @@ metade destes defeitos de volta uma segunda vez.
   FAIXA, nunca por cor de fundo.
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
+- **A ORIENTAÇÃO DA GRADE SAI DA FORMA DA CAIXA**, medida — não de um ponto
+  de corte por tela. `orientacaoParaCaixa` (`board/HexUtils.ts`) compara as
+  duas projeções e devolve a que rende a casa maior: em pé no celular,
+  deitada no desktop. Quem mede é só o `HexMap`. **O hexágono da MARCA não
+  acompanha**: o padrão de `pontosHexagono*` é bico para cima, e girar o
+  padrão gira o favicon.
 
 ### Simulação e apresentação
 
@@ -290,6 +297,15 @@ metade destes defeitos de volta uma segunda vez.
 - **Toda seleção precisa de saída.** Carta escolhida esconde a mão no celular,
   então o toque fora das casas larga a seleção, e carta sem nenhuma casa válida
   é largada depois da recusa — a recusa continua sendo dita (§3.5).
+- **O MEIO DO HUD É UMA COLUNA DE GRADE**, não o que sobra de uma fila:
+  `minmax(0,1fr) auto minmax(0,1fr)`. E coluna estreita só centra se o
+  conteúdo couber — o que não cabe transborda e pinta por cima do vizinho,
+  sem erro nenhum. No celular o painel do jogador encolhe (a medalha some, a
+  mana vira número) justamente para caber.
+- **A MÃO É UM LEQUE quando não cabe.** A CAIXA da carta encolhe (`min-w`
+  libera o piso de `min-width:auto`) e a carta, de largura fixa, passa por
+  cima da vizinha; a ÚLTIMA não encolhe. Rolar escondia: carta que não se vê
+  não se considera. `npm run cliques` cobra 44 px de alvo exposto por carta.
 
 ---
 

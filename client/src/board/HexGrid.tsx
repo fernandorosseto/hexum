@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { generateHexMap, hexToPixel, HEX_SIZE } from './HexUtils';
+import { generateHexMap, hexToPixel, HEX_SIZE, giroDa, type Orientacao } from './HexUtils';
 import { BOARD_RADIUS, HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { unidadeDesenhadaEm } from './dyingLayer';
@@ -14,6 +14,8 @@ interface HexGridProps {
   validSpawns: HexCoordinates[];
   chargePathHexes: HexCoordinates[];
   handleHexClick: (hex: HexCoordinates) => void;
+  /** Em pé ou deitada. Quem mede a caixa e decide é o `HexMap`. */
+  orientacao: Orientacao;
 }
 
 /**
@@ -26,20 +28,34 @@ interface HexGridProps {
  *
  * Ver `Design_Visual.md` §7 e `art/tokens.ts`.
  */
-const PONTOS_TILE = pontosHexagonoChanfrado(HEX_SIZE, CHANFRO_TILE);
+const PONTOS_TILE: Record<Orientacao, string> = {
+  bicoParaCima: pontosHexagonoChanfrado(HEX_SIZE, CHANFRO_TILE, giroDa('bicoParaCima')),
+  topoChato: pontosHexagonoChanfrado(HEX_SIZE, CHANFRO_TILE, giroDa('topoChato')),
+};
 /** A casa selecionada: o MESMO tile, com o corte aberto. Ver `art/sinal.ts`. */
-const PONTOS_SELECAO = pontosSelecao(HEX_SIZE);
+const PONTOS_SELECAO: Record<Orientacao, string> = {
+  bicoParaCima: pontosSelecao(HEX_SIZE, CHANFRO_TILE, giroDa('bicoParaCima')),
+  topoChato: pontosSelecao(HEX_SIZE, CHANFRO_TILE, giroDa('topoChato')),
+};
 /**
  * Os quatro traços de mira do alvo. Ficam DENTRO da casa (`tracosDaMira` não
  * os empurra para fora): o realce de uma casa que invade a vizinha é pintado
  * por cima por ela, porque os tiles desenham em ordem de mapa. Foi assim que
  * dois dos quatro traços sumiram na primeira versão.
  */
-const MIRA = tracosDaMira(HEX_SIZE);
+const MIRA: Record<Orientacao, ReturnType<typeof tracosDaMira>> = {
+  bicoParaCima: tracosDaMira(HEX_SIZE, CHANFRO_TILE, giroDa('bicoParaCima')),
+  topoChato: tracosDaMira(HEX_SIZE, CHANFRO_TILE, giroDa('topoChato')),
+};
 
 export const HexGrid: React.FC<HexGridProps> = ({ 
-  validMoves, validAttacks, validSpawns, chargePathHexes, handleHexClick 
+  validMoves, validAttacks, validSpawns, chargePathHexes, handleHexClick, orientacao
 }) => {
+  // As três geometrias da casa, na orientação em uso. São constantes por
+  // orientação: calculadas uma vez no módulo, escolhidas aqui.
+  const pontosTile = PONTOS_TILE[orientacao];
+  const pontosSelecaoAtual = PONTOS_SELECAO[orientacao];
+  const mira = MIRA[orientacao];
   const hexes = useMemo(() => generateHexMap(BOARD_RADIUS), []);
   const [hoveredHex, setHoveredHex] = useState<HexCoordinates | null>(null);
 
@@ -88,7 +104,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
           return (
             <polygon
               key={`sombra-${hex.q}-${hex.r}`}
-              points={PONTOS_TILE}
+              points={pontosTile}
               transform={`translate(${x + 10}, ${y + 14})`}
               fill={varTema('aro')}
               opacity={0.3}
@@ -126,7 +142,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               é troca de valor, não um segundo caminho de código.
             */}
             <polygon
-              points={PONTOS_TILE}
+              points={pontosTile}
               fill={isHovered ? 'url(#tile-face-hover)' : 'url(#tile-face)'}
               stroke={varTema('aresta')}
               strokeOpacity={isHovered ? 0.85 : 0.45}
@@ -178,7 +194,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               {/* SELEÇÃO: aro de latão, e o corte da casa se abre. */}
               {isSelected && (
                 <polygon
-                  points={PONTOS_SELECAO}
+                  points={pontosSelecaoAtual}
                   fill={varTema('destaque')}
                   fillOpacity={0.2}
                   stroke={varTema('destaque')}
@@ -192,7 +208,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               {isMoveTarget && !unit && !isSelected && (
                 <>
                   <polygon
-                    points={PONTOS_TILE}
+                    points={pontosTile}
                     fill={varTema('texto')}
                     fillOpacity={0.09}
                     stroke={varTema('texto')}
@@ -209,7 +225,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               {/* INVOCAÇÃO: aresta TRACEJADA — "ainda não é seu". */}
               {isSpawnTarget && !unit && !isSelected && (
                 <polygon
-                  points={PONTOS_TILE}
+                  points={pontosTile}
                   fill="none"
                   stroke={varTema('destaque')}
                   strokeWidth={4}
@@ -224,7 +240,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
                   apoio, artefato): essa casa não acende como invocação, e
                   antes da 7.3 ela não ganhava sinal nenhum no tile — só o anel
                   colorido no sprite, que é justamente o que saiu. */}
-              {(isAttackTarget || (isSpawnTarget && unit)) && MIRA.map((t, i) => (
+              {(isAttackTarget || (isSpawnTarget && unit)) && mira.map((t, i) => (
                 <line
                   key={`mira-${i}`}
                   x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2}
@@ -237,7 +253,7 @@ export const HexGrid: React.FC<HexGridProps> = ({
               {/* CURSOR DE TECLADO: aro tracejado fino, por cima de tudo. */}
               {sobCursor && (
                 <polygon
-                  points={PONTOS_TILE}
+                  points={pontosTile}
                   fill="none"
                   stroke={varTema('destaque')}
                   strokeWidth={4}

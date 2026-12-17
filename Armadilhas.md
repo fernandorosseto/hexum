@@ -367,3 +367,81 @@
 
 ---
 
+
+## A virada do hexágono, o HUD espremido e o leque da mão (Fase 7.8-D)
+
+- **A ORIENTAÇÃO DA GRADE SAI DA FORMA DA CAIXA, e isso foi medido nas duas
+  pontas.** O tabuleiro de raio 3 mede `√3·(2R+1)` por `3R+2` lados — 12,12
+  por 11 — e cresce até encostar na PRIMEIRA borda. Num telefone, quem limita
+  é a largura: a grade deitada encostava nos lados e parava, e sobrava altura
+  sem uso. Medido a 390×760: casas em 363×328 px, 93% da largura e **43% da
+  altura**, com 166 px de vão vazio em cima. Virar 30° transpõe a conta e dá
+  **367×406** (94% e 53%), com a casa indo de 60 para 67 px de bico a bico —
+  28% mais área de tabuleiro.
+
+  A tentação era virar e pronto. Mas a medição do OUTRO lado desmentiu a
+  generalização: a 1280×800 quem limita é a ALTURA (o HUD em cima, a mão
+  embaixo), e ali a grade em pé é pior — a casa cairia de 49,5 para 44,9 px, e
+  o tabuleiro de 609 para 511 px de largura. Por isso a orientação não é uma
+  constante nem um ponto de corte por tela: `orientacaoParaCaixa` compara as
+  duas projeções na caixa medida e devolve a que rende a casa maior. Um ponto
+  de corte por largura erraria o tablet em pé e a janela estreita no desktop.
+
+  Quem mede é só o `HexMap`, com um `ResizeObserver` na própria caixa; ele
+  guarda a orientação no módulo (síncrono, para quem lê `hexToPixel` fora de
+  componente) e re-renderiza a própria subárvore, que é onde vivem tabuleiro,
+  peças e efeitos.
+
+  **O hexágono da MARCA não acompanha.** `pontosHexagono` e
+  `pontosHexagonoChanfrado` ganharam um parâmetro de giro, mas o PADRÃO
+  continua sendo bico para cima — é ele que desenha o pip de mana, o custo da
+  carta, o "carregando" e a geometria de `marcaCaminhos.ts`, que gera o
+  `favicon.svg` versionado. Girar o padrão para virar o tabuleiro giraria o
+  logotipo junto e derrubaria `art/marca.test.ts`. Há teste cobrando as duas
+  coisas: a família de ângulos da casa (0°, 60°, 120°) e que o padrão não
+  mudou.
+
+  A virada também trocou de eixo a ambiguidade do teclado. De bico para cima
+  não havia vizinho exatamente acima e havia exatamente à direita; de topo
+  chato é o contrário. Por isso o desempate de `hexNaDirecao` não pergunta a
+  orientação: ele guarda a âncora no eixo PERPENDICULAR ao da seta (a coluna
+  para quem sobe, a fileira para quem anda de lado) e, no primeiro passo —
+  onde os dois candidatos empatam de verdade —, desempata por coordenada, não
+  pela ordem em que `generateHexMap` varreu o tabuleiro. O teste roda nas duas
+  orientações.
+
+- **COLUNA ESTREITA NÃO CENTRA NADA: ela deixa transbordar, sem erro nenhum.**
+  O HUD era uma fila `flex` com o botão de sair na frente, então o bloco do
+  meio nascia empurrado pelo que vinha antes. Medido a 390×760: centro do
+  bloco em 241 px numa tela cujo centro é 195, e o painel do p2 vazando 7 px
+  para fora da direita. Virou grade de `minmax(0,1fr) auto minmax(0,1fr)`, que
+  reparte o que sobra em partes iguais — mas aí apareceu o segundo meio do
+  problema: `minmax(0,1fr)` deixa a trilha ficar MENOR que o conteúdo, e o
+  painel do p1 passou 21 px da própria coluna e pintou por cima do "T" de
+  "TURN 1". Nada no console, nada em teste unitário: só se vê em print.
+
+  A correção não foi mexer na grade, foi fazer o conteúdo caber: no celular a
+  medalha some (36 px que repetem o que o rótulo ao lado já diz) e a mana vira
+  número ao lado de UM ponto, em vez de uma fileira de até seis — que a 13 px
+  cada custava 88 px por lado. Com os dois painéis cheios a conta dava 433 px
+  numa barra de 374. O desktop continua com medalha e pontos.
+
+- **A MÃO É UM LEQUE quando não cabe.** Com quatro cartas num telefone de 390
+  a quarta ficava fora da tela: a faixa rolava (7.8-C), mas rolar ESCONDE, e
+  carta que não se vê não se considera. A saída foi a da mão de carta de
+  verdade: cada carta mora numa caixa que encolhe e a carta, de largura fixa,
+  passa por cima da vizinha. O que destravava isso era `min-width` — o piso
+  `auto` do item flex é o tamanho do conteúdo, e era ele que impedia o
+  encolher e forçava a rolagem.
+
+  Quem faz a conta é o flex, não o código: com três cartas nada encolhe e o
+  leque nem aparece. Medido a 390×760 — 4 cartas: 86 px expostos cada; 5
+  cartas: 65 px; 6 cartas (o limite de mão mais o descarte pendente): 52 px,
+  todas na tela e todas clicáveis. A ÚLTIMA não encolhe, para a da ponta
+  aparecer inteira.
+
+  Isso obrigou a rede a aprender a diferença: `npm run cliques` reprovava
+  carta coberta por carta, que aqui é o desenho. Hoje ele pergunta a coisa
+  certa — cada carta expõe pelo menos 44 px (o alvo de toque confortável) e
+  esse pedaço responde a `elementFromPoint`? Painel ou botão por cima
+  continua reprovando como antes.

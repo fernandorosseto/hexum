@@ -273,11 +273,32 @@ export function corteCss(perna = 16, cantos: CantosCortados = 'todos'): string {
   return `polygon(${pontos.join(', ')})`;
 }
 
-/** Os seis vértices de um hexágono de bico para cima, para `points` de SVG. */
-export function pontosHexagono(raio: number): string {
+/**
+ * A ORIENTAÇÃO do hexágono: onde cai o primeiro vértice, em graus.
+ *
+ * São duas, e elas NÃO são intercambiáveis:
+ *
+ * - `BICO_PARA_CIMA` é a da MARCA — vértice no topo e na base, arestas
+ *   verticais nos lados. É o padrão de todo mundo que desenha hexágono aqui:
+ *   o pip de mana, o custo da carta, o "carregando", a geometria do logotipo
+ *   e do favicon. **Trocar este padrão gira a marca junto** e faz
+ *   `client/public/favicon.svg` divergir do vetor — `art/marca.test.ts` cai.
+ * - `TOPO_CHATO` é a da CASA do tabuleiro — vértice à esquerda e à direita,
+ *   arestas horizontais em cima e embaixo. A grade de raio 3 nesta orientação
+ *   fica MAIS ALTA DO QUE LARGA, que é o que aproveita a tela do celular
+ *   (medido: 363×328 → 368×415 a 390×760, +28% de área).
+ *
+ * As duas são o mesmo hexágono girado 30°, então as arestas das duas
+ * continuam na família de ângulos do projeto. Ver `Design_Visual.md` §7.
+ */
+export const BICO_PARA_CIMA = -30;
+export const TOPO_CHATO = 0;
+
+/** Os seis vértices de um hexágono, para `points` de SVG. */
+export function pontosHexagono(raio: number, giro = BICO_PARA_CIMA): string {
   const pontos: string[] = [];
   for (let i = 0; i < 6; i++) {
-    const rad = (Math.PI / 180) * (60 * i - 30);
+    const rad = (Math.PI / 180) * (60 * i + giro);
     pontos.push(`${(raio * Math.cos(rad)).toFixed(2)},${(raio * Math.sin(rad)).toFixed(2)}`);
   }
   return pontos.join(' ');
@@ -291,10 +312,14 @@ export function pontosHexagono(raio: number): string {
  * como sair da família por acidente. `corte` é a fração do lado comida pelos
  * dois cantos somados, logo o recuo por canto é metade dela.
  */
-export function pontosHexagonoChanfrado(raio: number, corte = CHANFRO): string {
+export function pontosHexagonoChanfrado(
+  raio: number,
+  corte = CHANFRO,
+  giro = BICO_PARA_CIMA,
+): string {
   const v: Array<[number, number]> = [];
   for (let i = 0; i < 6; i++) {
-    const rad = (Math.PI / 180) * (60 * i - 30);
+    const rad = (Math.PI / 180) * (60 * i + giro);
     v.push([raio * Math.cos(rad), raio * Math.sin(rad)]);
   }
   const t = corte / 2;

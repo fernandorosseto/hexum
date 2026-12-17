@@ -4,6 +4,7 @@ import type { HexCoordinates } from 'shared';
 import { hexToPixel, HEX_SIZE } from '../board/HexUtils';
 import { DURACAO, SUAVIZACAO, tempo } from '../art/motion';
 import { LATAO, pontosHexagono } from '../art/tokens';
+import { giroDa, orientacaoDoTabuleiro } from '../board/HexUtils';
 
 /**
  * O BAQUE: o anel de impacto na casa atingida.
@@ -23,7 +24,7 @@ export const Baque: React.FC<{ alvo: HexCoordinates }> = ({ alvo }) => {
   return (
     <motion.g transform={`translate(${x}, ${y})`} className="pointer-events-none" data-efeito="baque" data-casa={`${alvo.q},${alvo.r}`}>
       <motion.polygon
-        points={pontosHexagono(raio)}
+        points={pontosHexagono(raio, giroDa(orientacaoDoTabuleiro()))}
         fill="none"
         stroke={LATAO.claro}
         strokeWidth={HEX_SIZE * 0.09}

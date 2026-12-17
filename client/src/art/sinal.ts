@@ -20,7 +20,7 @@
  * exatamente o par que o tabuleiro antigo usava para "pode mover" e "pode
  * atacar".
  */
-import { CHANFRO_TILE, pontosHexagonoChanfrado } from './tokens';
+import { BICO_PARA_CIMA, CHANFRO_TILE, pontosHexagonoChanfrado, TOPO_CHATO } from './tokens';
 
 /** Quanto o corte se abre na casa selecionada. */
 export const ABERTURA_DA_SELECAO = 2.6;
@@ -29,8 +29,8 @@ export const ABERTURA_DA_SELECAO = 2.6;
 export const TRACEJADO_INVOCACAO = '18 12';
 
 /** O contorno da casa selecionada: o mesmo tile, com o corte aberto. */
-export function pontosSelecao(raio: number, corte = CHANFRO_TILE): string {
-  return pontosHexagonoChanfrado(raio, Math.min(corte * ABERTURA_DA_SELECAO, 0.95));
+export function pontosSelecao(raio: number, corte = CHANFRO_TILE, giro = BICO_PARA_CIMA): string {
+  return pontosHexagonoChanfrado(raio, Math.min(corte * ABERTURA_DA_SELECAO, 0.95), giro);
 }
 
 export interface Traco { x1: number; y1: number; x2: number; y2: number }
@@ -46,12 +46,16 @@ export interface Traco { x1: number; y1: number; x2: number; y2: number }
  * permitidos. Fica alongado e empurrado para fora do centro para não disputar
  * espaço com a peça que está na casa.
  */
-export function tracosDaMira(raio: number, corte = CHANFRO_TILE): Traco[] {
-  const pts = pontosHexagonoChanfrado(raio, corte)
+export function tracosDaMira(raio: number, corte = CHANFRO_TILE, giro = BICO_PARA_CIMA): Traco[] {
+  const pts = pontosHexagonoChanfrado(raio, corte, giro)
     .split(' ')
     .map(p => p.split(',').map(Number) as [number, number]);
 
-  const CANTOS_LATERAIS = [0, 1, 3, 4];
+  // Quais são os quatro cantos "de canto" depende da orientação, porque
+  // marcar as duas PONTAS da casa devolveria o aro fechado que já significa
+  // "seleção". De bico para cima as pontas ficam em cima e embaixo (índices
+  // 2 e 5); de topo chato ficam à esquerda e à direita (índices 0 e 3).
+  const CANTOS_LATERAIS = giro === TOPO_CHATO ? [1, 2, 4, 5] : [0, 1, 3, 4];
   const ALONGAR = 3.4;   // o traço passa dos limites do chanfro
   // E fica DENTRO da casa. Empurrar para fora (1,06, na primeira versão) faz
   // o tile da casa vizinha, desenhado depois, pintar por cima: dois dos

@@ -2,6 +2,7 @@ import React from 'react';
 import type { Unit } from 'shared';
 import { hexToPixel, HEX_SIZE } from '../board/HexUtils';
 import { pontosHexagono } from '../art/tokens';
+import { giroDa, orientacaoDoTabuleiro } from '../board/HexUtils';
 import { varTema } from '../art/tema';
 
 /**
@@ -19,7 +20,7 @@ export const VeuDeNevoa: React.FC<{ unit: Unit }> = ({ unit }) => {
   return (
     <g transform={`translate(${x}, ${y})`} className="pointer-events-none" aria-hidden data-efeito="nevoa">
       <polygon
-        points={pontosHexagono(HEX_SIZE * 0.62)}
+        points={pontosHexagono(HEX_SIZE * 0.62, giroDa(orientacaoDoTabuleiro()))}
         fill={varTema('faceAlta')}
         opacity={0.5}
         style={{ filter: 'blur(10px)' }}
