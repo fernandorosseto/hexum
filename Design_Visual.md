@@ -36,9 +36,9 @@ existia um lugar para mudar o visual do jogo — existiam trinta.
 3 MB. Um jogo de tabuleiro de 37 casas baixava mais do que precisa um jogo de
 tiro.
 
-Medido depois da Fase 7.0: **19 MB → 9,6 MB**, e os 8,9 MB que sobram são um
-arquivo só, o logo do menu, que a Fase 7.8 ainda troca. O alvo final é
-**abaixo de 1 MB**.
+Medido depois da Fase 7.0: **19 MB → 9,6 MB**; os 8,9 MB que sobravam eram um
+arquivo só, o logo do menu, e ele saiu na Fase 7.8 (§9-A). **19 MB → 0,98 MB**,
+e não há mais um raster sequer em `client/src/assets/`.
 
 ---
 
@@ -515,13 +515,15 @@ os megabytes do logo), e a trama precisou ficar bem menor que o previsto — na
 escala do tabuleiro ela lia como um segundo tabuleiro atrás do primeiro, em vez
 de textura.
 
-`hexum.png` (8,9 MB) vira um **lockup vetorial**: a palavra desenhada em cima
-de um hexágono cortado, em latão sobre pedra. Um logo de jogo de tabuleiro não
-precisa ser uma pintura — precisa funcionar a 32px no favicon e a 1200px na
-loja, e é vetor que faz isso.
+**Feito na 7.8**, e descrito na §9-A: `hexum.png` (8,9 MB) virou um **lockup
+vetorial** — a palavra em Cinzel sobre o hexágono chanfrado do tile, em latão
+sobre pedra. Um logo de jogo de tabuleiro não precisa ser uma pintura; precisa
+funcionar a 16px no favicon e a 1024px na loja, e é vetor que faz isso, do
+mesmo arquivo.
 
-Isso mata a **dívida 2** do `CLAUDE.md` inteira, e não "mexe em arte" no sentido
-que a adiou: não há o que repintar, há o que desenhar de novo em vetor.
+Isso matou a **dívida 2** do `CLAUDE.md` inteira, e não "mexeu em arte" no
+sentido que a adiou: não havia o que repintar, havia o que desenhar de novo em
+vetor.
 
 ---
 
@@ -610,6 +612,64 @@ parte do projeto, e árbitro precisa conseguir ler o que está vendo.
 
 ---
 
+## 9-A. A marca: o campo, a coroa e a palavra
+
+O logo era `hexum.png`: 8,9 MB, 2816×1536, **mais pesado do que todo o resto do
+`dist/` somado** — e pintado no par de cor de jogador que a Fase 7.0 aposentou
+(verde e roxo), ou seja, a porta de entrada do jogo contradizia o azul e o
+vermelho do tabuleiro. Um raster desse tamanho também não serve ao que um logo
+precisa servir: não dá favicon de 16px e não dá ícone de loja de 1024px sem
+duas exportações separadas, que é como a marca passa a existir em três lugares.
+
+Hoje é vetor, e sai de um lugar só:
+
+| Arquivo | O que guarda |
+| --- | --- |
+| `art/marcaCaminhos.ts` | a GEOMETRIA, sem React e sem cor: `campoDaMarca()`, `coroaDaMarca()`, `vazioDaMarca()` e `faviconSvg()` |
+| `art/Logotipo.tsx` | `MarcaHexum` (só a marca) e `Logotipo` (o lockup: marca, régua e palavra) |
+| `scripts/marca.mjs` | `npm run marca` — escreve `public/favicon.svg`, a folha da marca (`--olho`) e os ícones de loja (`--loja`) |
+
+A marca são três peças, e cada uma repete uma regra que o jogo já usa:
+
+- **O campo** é o hexágono chanfrado a 30° — o mesmo `pontosHexagonoChanfrado`
+  do tile, com o chanfro do tile. A silhueta do logo é a silhueta do tabuleiro.
+- **A coroa** é o Rei: três pontas, faixa e joia. É a peça que decide a partida
+  (a condição de vitória principal), então é ela que vira marca.
+- **Os vazios são BURACO, não mancha**: a ranhura da faixa e a joia da coroa
+  são subcaminhos `fillRule="evenodd"`, pela mesma razão que o elmo e o capuz
+  deixaram de ser `fill="#000"` por cima na 7.4 — sobrevivem à silhueta, e no
+  favicon chapado continuam legíveis.
+
+E a palavra é **Cinzel 700 de verdade**, não contorno convertido: a fonte está
+no repositório e é a display do projeto, então o lockup escala sem segunda
+cópia da letra e sem um formato a mais para manter.
+
+### O primeiro desenho lia como MONTANHAS
+
+A primeira coroa tinha vales rasos, pico central muito mais alto e faixa quase
+invisível: a 32px era uma cordilheira dentro de um hexágono. O que consertou
+foram três coisas, nesta ordem: os vales descem até o topo da faixa (e não até
+meia altura); a faixa subiu de 8 para 23 de altura e ganhou ranhura e joia, que
+é o que diz "isto é metal trabalhado" e não "isto é relevo"; e a escala passou
+por 1,25 e 1,32 até parar em **1,14**, que é onde a coroa deixa de encostar na
+aresta do campo. Conferido a 128/64/32/20px e em silhueta, na folha da marca.
+
+### A rede
+
+`art/marca.test.ts` cobra quatro coisas, e a primeira é a §3.2 do `CLAUDE.md` em
+forma de desenho: **o `public/favicon.svg` versionado tem que ser exatamente o
+que o código gera**. Marca em dois lugares é a mesma forma de bug do artefato em
+cinco lugares — some um, o outro segue mentindo. Além disso o teste cobra que
+toda aresta da coroa esteja em `ANGULOS` (o desenho obedece à grade de 30°, como
+o resto), que o desenho caiba dentro do campo, e que o arquivo fique abaixo de
+1,2 kB.
+
+Os ícones de loja **não são versionados**: a fase existiu para tirar raster do
+repositório, e ícone de loja é entregável de publicação, não asset do app. São
+gerados sob demanda do mesmo vetor, quadrados e opacos (alfa no canto é recusa
+na App Store e moldura branca no Play), com a marca a 82% da tela — a margem que
+sobrevive ao recorte redondo do Android e ao canto arredondado do iOS.
+
 ## 10. Ferramentas e pipeline
 
 **Desenhar:** Figma (de graça, com componentes e variantes — o que importa aqui)
@@ -678,4 +738,4 @@ na fila, não.
   cor, nenhum raster de unidade volta, e desligar animação não muda uma regra.
 - Os gradientes de medalha e o `--p1-hex`/`--p2-hex` do CSS agora leem dos
   tokens: acabou o jogo com dois pares de cor de jogador.
-- `dist/`: **19 MB → 9,6 MB**.
+- `dist/`: **19 MB → 9,6 MB** (e → **0,98 MB** na 7.8).

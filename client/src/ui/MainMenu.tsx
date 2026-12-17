@@ -23,7 +23,7 @@ import { useGameStore, type Difficulty } from '../store/gameStore';
 import { useAuth } from '../hooks/useAuth';
 import { logout } from '../firebase/auth';
 import { translations } from './translations';
-import heroImg from '../assets/hexum.png';
+import { Logotipo } from '../art/Logotipo';
 import { Fundo } from '../art/Fundo';
 import { Painel } from './Painel';
 import { Abas } from './Abas';
@@ -279,10 +279,17 @@ export const MainMenu: React.FC = () => {
           transition={{ duration: 0.55, ease: 'easeOut' }}
           className="flex-shrink-0 flex items-center justify-center w-full md:w-auto"
         >
-          <img
-            src={heroImg}
-            alt="Hexum"
-            className="relative w-[220px] sm:w-[280px] md:w-[340px] lg:w-[400px] xl:w-[440px] h-auto object-contain"
+          {/*
+            O LOGO EM VETOR (`art/Logotipo.tsx`). Era um PNG de 8,9 MB — mais
+            pesado que todo o resto do `dist/` somado — e pintado no par de cor
+            de jogador APOSENTADO (verde e roxo), ou seja, a porta de entrada
+            contradizia o azul e vermelho do tabuleiro. A largura sai da
+            CLASSE, e o `Logotipo` não recebe `largura`: estilo inline ganha de
+            classe, e um `largura="100%"` aqui apagaria os cinco pontos de
+            corte de uma vez.
+          */}
+          <Logotipo
+            className="relative w-[220px] sm:w-[280px] md:w-[340px] lg:w-[400px] xl:w-[440px]"
             style={{ filter: `drop-shadow(${ELEVACAO.alta})` }}
           />
         </motion.div>

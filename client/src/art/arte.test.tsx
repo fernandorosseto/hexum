@@ -65,11 +65,13 @@ describe('peso: a arte de unidade não é mais raster', () => {
     expect(Object.keys(rasters)).toEqual([]);
   });
 
-  it('o único raster que resta é o logo, que a Fase 7.8 ainda troca', () => {
-    // `background.jpg` saiu na 7.2: o fundo virou gradiente + vinheta + trama
-    // vetorial (`art/Fundo.tsx`). Sobra `hexum.png`, e com ele morre a dívida.
+  it('NÃO sobrou raster nenhum: a dívida 2 fechou na 7.8', () => {
+    // `muralha_gelo.png` (6,4 MB) e as oito artes de unidade saíram na 7.4;
+    // `background.jpg` na 7.2 (o fundo virou vetor em `art/Fundo.tsx`); e
+    // `hexum.png` (8,9 MB), o logo, na 7.8 — virou `art/Logotipo.tsx`.
+    // Raster de arte aqui dentro é dívida reaberta, então o teto é ZERO.
     const rasters = Object.keys(import.meta.glob('../assets/**/*.{png,jpg,jpeg,webp}')).sort();
-    expect(rasters).toEqual(['../assets/hexum.png']);
+    expect(rasters).toEqual([]);
   });
 });
 

@@ -77,7 +77,7 @@ Implementada sobre **Firebase** (Auth anônima + Firestore) em vez do par Node.j
 
 - [x] **Regra de fim por baralho:** derrota por baralho vazio implementada — quem precisa comprar e não tem carta perde, e a tela de fim de jogo informa o motivo (`winReason`). Uma partida sem abate de Rei termina por volta do turno 35.
 - [x] **Limite de tamanho de mão:** 5 cartas na virada do turno; o excedente é descartado pelo próprio jogador (fase `END_PHASE`), e a IA resolve o próprio descarte.
-- [x] **Peso dos assets, metade:** `muralha_gelo.png` (6,4 MB) e as oito artes de unidade (~3 MB) saíram na Fase 7.0 e viraram glifo vetorial. `dist/`: 19 MB → 9,6 MB. O que sobra é `hexum.png` (8,9 MB), tratado na Fase 7.8.
+- [x] **Peso dos assets, metade:** `muralha_gelo.png` (6,4 MB) e as oito artes de unidade (~3 MB) saíram na Fase 7.0 e viraram glifo vetorial. `dist/`: 19 MB → 9,6 MB. O que sobrava era `hexum.png` (8,9 MB), que saiu na Fase 7.8 — `dist/` fechou em **0,98 MB** e a dívida 2 está encerrada.
 
 ---
 
@@ -232,11 +232,19 @@ desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
 - [x] **O que o olho pegou e nenhum teste pegaria**, medido em QUADRO CONGELADO no navegador (o SVG serializado no meio da animação, ver §9 do `Design_Visual.md`): o anel de impacto nascia DENTRO da medalha da peça e não aparecia; a flecha lia como poeira; e **o corpo não caía** — `quedaDeCorpo` existia e não era usado por ninguém, e quando passou a ser, o framer-motion escrevia `opacity="0"` como ATRIBUTO no SVG em vez de animar, porque `initial` só vale na montagem (hoje o grupo remonta por `key`).
 - [x] Efeitos legíveis de fora: `data-efeito`, `data-variante` e `data-corpo` no nó, como já havia `data-casa`/`data-dono`/`data-realce`. O navegador é o árbitro desta fase inteira — ele precisa conseguir dizer o que apareceu na tela e quando.
 
-### 7.8 O peso que sobra
+### 7.8 O peso que sobra — **FEITO**
 
-- [ ] `hexum.png` (8,9 MB) vira lockup **vetorial** — e com ele morre a dívida 2 inteira.
-- [ ] Alvo: `dist/` **abaixo de 1 MB**.
-- [ ] Favicon e ícones da loja saindo do mesmo vetor.
+- [x] `hexum.png` (8,9 MB) virou lockup **vetorial** — e com ele morreu a dívida 2 inteira. `art/marcaCaminhos.ts` tem a geometria (campo, coroa, vazios), `art/Logotipo.tsx` tem a marca e o lockup, e menu e login leem dali. **Não sobrou raster nenhum em `client/src/assets/`** — e há teste que cobra zero (`art/arte.test.tsx`).
+- [x] `dist/` **abaixo de 1 MB**: 9,6 MB → **981.489 bytes (0,98 MB)**. 8,9 MB saíram com o PNG; os últimos 94 kB saíram com o subconjunto **latino estendido** das duas fontes, que o jogo não usa (PT e EN cabem inteiros no latino básico — foi varrido no código).
+- [x] Favicon e ícones de loja saindo do mesmo vetor: `npm run marca` escreve `public/favicon.svg` (705 bytes, contra os 9,5 kB do raio roxo de template que estava lá), e `npm run marca -- --loja` rasteriza os PNG de loja (1024/512/192/180/32/16) em `client/arte/loja/`, fora do git — ícone de loja é entregável de publicação, não asset do app.
+
+Medido depois, no navegador: menu e login nos quatro tamanhos de tela, console limpo, `npm run cliques` verde nos quatro. O que a tela pegou e o teste não: `largura="100%"` no `Logotipo` apagava os cinco pontos de corte do Tailwind (estilo inline ganha de classe), e o lockup saía **maior no celular (358px) do que no desktop (300px)**. Corrigido: hoje 440 / 440 / 400 / 220.
+
+> O que sobra no `dist/` não é mais arte: 351 kB são o Firebase, e ele vem no
+> carregamento inicial (`modulepreload` no `index.html`) mesmo para quem só vai
+> jogar contra a IA, offline. Carregá-lo sob demanda é o maior ganho de peso
+> que ainda existe, e não é trabalho de identidade visual — fica anotado para
+> depois da Fase 7.
 
 ### 7.9 Som
 

@@ -41,6 +41,13 @@ tabuleiro recebem clique. Painel fixo com `pointer-events-auto` cobre casa sem
 pintar um pixel sobre ela, e nenhum teste unitário pega isso — jsdom não faz
 layout. Ver a armadilha do clique na §4.
 
+`npm run marca` regrava `client/public/favicon.svg` a partir da geometria da
+marca (`client/src/art/marcaCaminhos.ts`), pelo mesmo pipeline do app — favicon
+é arquivo solto que não pode importar componente, e sem isto a marca passa a
+existir em dois lugares. `-- --olho` escreve também a folha da marca (tamanhos,
+silhueta, lockup) e `-- --loja` rasteriza os ícones de loja em `client/arte/`,
+que está fora do git. `art/marca.test.ts` falha se o SVG versionado divergir.
+
 `npm run test:rules` sobe o emulador do Firestore (precisa de Java) com um
 project id `demo-`, aplica `firestore.rules` e verifica quem pode ler e escrever
 o quê. Roda offline e entra no CI.
@@ -83,6 +90,9 @@ client/src/
   art/CardGlyph.tsx        os 21 glifos de carta (10 artefatos, 11 feitiços)
   art/cardGlyphMap.ts      id de carta → glifo, como dado
   art/Marca.tsx            ⚔ e ♥ como DESENHO, não emoji
+  art/marcaCaminhos.ts     a GEOMETRIA da marca (campo, coroa, vazios) e o
+                           texto do favicon — sem React e sem cor
+  art/Logotipo.tsx         MarcaHexum (só a marca) e Logotipo (o lockup)
   art/Icone.tsx            os ícones do CHROME (menu, tutorial, botões).
                            NÃO é arte de jogo — ver §4
   ui/cartaDados.ts         id de carta → o que a carta mostra. UMA vez
@@ -100,6 +110,8 @@ client/src/
                            oficial do projeto (lê os glifos do código)
   scripts/cliqueNoTabuleiro.mjs  `npm run cliques` — as 37 casas recebem
                            clique? A rede contra painel que come o tabuleiro
+  scripts/marca.mjs        `npm run marca` — o favicon, a folha da marca e os
+                           ícones de loja, todos do MESMO vetor
   art/motion.ts            a FONTE ÚNICA do TEMPO: DURACAO, SUAVIZACAO,
                            ORCAMENTO e o interruptor ANIMACOES_LIGADAS
   animations/              as CINCO primitivas de efeito: Baque, Corte,
@@ -338,6 +350,23 @@ client/src/
   e o aro passou por três valores porque o que era nítido numa era invisível
   no outro. Teste unitário aqui cobre FIAÇÃO (toda classe desenha, nada crava
   cor, nenhuma classe repete o caminho de outra); "está bom" é olho.
+- **A MARCA SAI DE UM VETOR SÓ, E O FAVICON É GERADO.** O logo era
+  `hexum.png`: 8,9 MB, mais pesado que todo o resto do `dist/` somado, e
+  pintado no par de cor de jogador APOSENTADO (verde e roxo) — a porta de
+  entrada contradizia o azul e o vermelho do tabuleiro. Hoje a geometria mora
+  em `art/marcaCaminhos.ts` (campo = o hexágono chanfrado do TILE; coroa = o
+  Rei, que é a condição de vitória; vazios por `fillRule="evenodd"`, buraco e
+  não mancha, como os glifos desde a 7.4), `art/Logotipo.tsx` desenha, e
+  `npm run marca` escreve `public/favicon.svg` dali. **Não desenhe o favicon à
+  mão**: arquivo solto em `public/` não importa componente, então ou é gerado
+  ou a marca existe em dois lugares — a §3.2 em forma de desenho. Há teste que
+  compara o versionado com o que o código gera. Ícone de loja também sai daí
+  (`-- --loja`), e NÃO é versionado: a 7.8 existiu para tirar raster do
+  repositório. E a armadilha que só a tela pegou: `Logotipo` recebe `largura`
+  OU classe de largura, nunca as duas — estilo inline ganha de classe, e um
+  `largura="100%"` apagou os cinco pontos de corte do Tailwind de uma vez, com
+  o lockup saindo maior no celular (358px) do que no desktop (300px).
+
 - **A CARTA É UMA SÓ, E A LEITURA DO ID TAMBÉM.** `ui/Carta.tsx` desenha a
   carta na mão, no painel de detalhe e no construtor de baralho — três
   tamanhos de uma grade só (`Design_Visual.md` §6) — e `ui/cartaDados.ts` é
@@ -524,6 +553,10 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | O anel de baque nascia em `scale 0.35`, ou seja, DENTRO da medalha da peça: o impacto existia e não aparecia. E a flecha, com haste de 0,3 de casa e ponta de 7px, lia como poeira no ápice do arco | medidos em quadro congelado e redesenhados; `impacto` passou de 100 para 130ms (o ataque inteiro usa os 250ms do orçamento, e não mais 220) |
 | O corpo ficava ~130ms a mais na tela depois de ter terminado de tombar, invisível, com a casa ainda ocupada no desenho | o prazo de `dyingUnits` virou `DURACAO.morte`, não `impacto + morte` |
 | `prefers-reduced-motion` só valia para o CSS, e nenhum efeito novo é CSS | `MotionConfig reducedMotion="user"` na raiz, com teste que cobra a fiação |
+| O logo do menu e do login era `hexum.png`: 8,9 MB, mais pesado que todo o resto do `dist/` somado, e pintado no par de cor de jogador APOSENTADO (verde e roxo) — a porta de entrada contradizia o tabuleiro | `art/marcaCaminhos.ts` + `art/Logotipo.tsx`: marca e lockup em vetor. `dist/` 9,6 MB → 0,98 MB, e `client/src/assets/` sem raster nenhum (teste cobra zero) |
+| `public/favicon.svg` era o raio roxo do template do Vite (9,5 kB), que não é a marca de nada | gerado da mesma geometria por `npm run marca` (705 bytes), com teste que falha se o versionado divergir do código |
+| `Logotipo` recebia `largura="100%"` **e** as classes `md:w-[340px] lg:w-[400px] …`: estilo inline ganha de classe, então os cinco pontos de corte eram letra morta e o lockup saía maior no celular (358px) do que no desktop (300px) | ou `largura`, ou classe — nunca as duas. Medido no navegador nos quatro tamanhos: 440 / 440 / 400 / 220 |
+| As duas fontes vinham com o subconjunto **latino estendido** (93 kB) para uma UI que fala só PT e EN | saíram. Varrido o código inteiro: nenhum caractere cai na faixa do estendido, e o que cai fora do latino (emoji, `═`, `≤`, `→`) já caía fora das duas |
 
 ### PvP, autenticação e infraestrutura
 
@@ -610,13 +643,18 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    carrega o estado, valida o turno, roda o redutor de `shared/` e grava o
    documento público + um documento privado por jogador. Isso exige **plano
    Blaze** (pós-pago; a cota gratuita cobre o uso de um jogo desse porte).
-2. **Assets pesados — quase toda resolvida.** `muralha_gelo.png` (6,4 MB), as
-   oito artes de unidade (~3 MB) e `background.jpg` saíram: viraram glifo e
-   fundo vetoriais, e `dist/` caiu de 19 MB para 9,5 MB. O que sobra é
-   `hexum.png` (8,9 MB), o logo do menu — ou seja, **a dívida inteira é um
-   arquivo só** —, que a Fase 7.8 do plano troca por um lockup vetorial.
-   Não é "reexportar em WebP": é desenhar de novo em vetor, que é o que faz o
-   logo funcionar a 32px no favicon e a 1200px na loja.
+2. ~~**Assets pesados.**~~ **RESOLVIDA (Fase 7.8).** `muralha_gelo.png`
+   (6,4 MB), as oito artes de unidade (~3 MB) e `background.jpg` já tinham
+   virado glifo e fundo vetoriais na 7.0; `hexum.png` (8,9 MB), o logo do
+   menu, virou lockup vetorial na 7.8. **`client/src/assets/` não tem mais
+   nenhum raster** — e `art/arte.test.tsx` cobra zero, não "menos". `dist/`:
+   19 MB → 9,6 MB → **0,98 MB**.
+
+   O que sobra no `dist/` não é arte: 351 kB são o Firebase, e ele vem no
+   carregamento inicial (`modulepreload` no `index.html`) mesmo para quem só
+   vai jogar offline contra a IA. Carregá-lo sob demanda é o maior ganho de
+   peso que ainda existe, e é trabalho de arquitetura, não de identidade
+   visual.
 3. **Efeitos probabilísticos quase invisíveis.** `checkEffectTrigger` devolve
    `(1 + roundsInField) / 100` — 1% no turno de invocação. É a chance de Atordoar
    do Cavaleiro e do Arqueiro, de Empurrar do Lanceiro, do Escudo Sagrado e da

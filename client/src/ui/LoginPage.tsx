@@ -17,7 +17,7 @@ import { registerWithEmail, loginWithEmail, loginWithGoogle } from '../firebase/
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
 import { Fundo } from '../art/Fundo';
-import heroImg from '../assets/hexum.png';
+import { Logotipo } from '../art/Logotipo';
 import { Painel } from './Painel';
 import { Botao } from './Botao';
 import { Abas } from './Abas';
@@ -126,15 +126,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
         className="relative z-10 w-full max-w-md mx-4 flex flex-col items-center"
         style={{ gap: ESPACO.xl }}
       >
-        <motion.img
+        {/*
+          Era `assets/hexum.png`, 8,9 MB de pintura raster servidos antes do
+          primeiro clique da tela de entrada. Hoje é o lockup vetorial
+          (`art/Logotipo.tsx`), que vem no bundle e escala em qualquer tela.
+        */}
+        <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.1, duration: 0.5 }}
-          src={heroImg}
-          alt="HEXUM"
-          className="w-56 md:w-72 h-auto object-contain"
-          style={{ filter: `drop-shadow(${ELEVACAO.alta})` }}
-        />
+        >
+          <Logotipo
+            className="w-56 md:w-72"
+            style={{ filter: `drop-shadow(${ELEVACAO.alta})` }}
+          />
+        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
