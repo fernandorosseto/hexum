@@ -418,6 +418,25 @@ seria o erro oposto.
 `client/src/animations/` fica de fora por enquanto, declaradamente: são ~110
 literais, e redesenhar cada efeito é o trabalho da 7.7.
 
+### A moldura flutua SOBRE o tabuleiro, e isso tem um preço
+
+HUD, mão, log e botões são camadas fixas por cima do tabuleiro. Duas regras,
+as duas pagas com bug de partida real:
+
+1. **Faixa que atravessa a tela não recebe clique.** A faixa da mão vai de
+   ponta a ponta, mas no desktop a mão encosta à direita: a metade vazia,
+   com `pointer-events-auto`, engolia o clique das quatro casas da fileira de
+   baixo — a fileira do Rei do p1 —, e o jogador não conseguia invocar ao lado
+   do próprio Rei. `pointer-events-none` na faixa, `auto` no conteúdo.
+2. **O tabuleiro reserva a altura da mão** (`md:pb-44`). Sem isso, em janela
+   baixa a carta cobre a casa de verdade, e aí não há `pointer-events` que
+   resolva.
+
+A rede é `npm run cliques`: as 37 casas, em quatro tamanhos de tela,
+`elementFromPoint` no centro de cada uma. É o tipo de bug que não aparece em
+teste unitário (jsdom não faz layout), nem no console, nem no log do jogo —
+o clique simplesmente não chega. Camada nova da 7.7 passa por essa rede.
+
 ---
 
 ## 7. Tiles, tabuleiro e o sistema de sinal

@@ -60,6 +60,14 @@ export function getValidSpawnCoordinates(state: GameState, playerId: string, car
   const myKing = boardUnits.find(u => u.unitClass === 'Rei' && u.playerId === playerId);
   const range = BOARD_RADIUS;
 
+  // MANA É REGRA, e o realce tem que obedecê-la (§3.2). Sem isto o helper
+  // acendia as casas de uma carta que o jogador não podia pagar: ele clicava na
+  // casa certa, `playCard` recusava com "Mana insuficiente" e, do lado de quem
+  // joga, invocar simplesmente não funcionava. A busca da IA já filtrava por
+  // custo antes de chamar aqui, então para ela nada muda.
+  const player = state.players[playerId];
+  if (!state.sandboxMode && player && player.mana < getCardManaCost(cardId)) return [];
+
   if (cardId.startsWith('unit_') || cardId.startsWith('hero_')) {
     if (state.sandboxMode) return getAllEmptyHexes(boardUnits, range);
     

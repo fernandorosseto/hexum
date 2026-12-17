@@ -109,6 +109,10 @@ export const HexGrid: React.FC<HexGridProps> = ({
         return (
           <g
             key={`face-${hex.q}-${hex.r}`}
+            // A casa em coordenada cúbica, no próprio nó: é por ela que o
+            // roteiro de navegador clica uma casa nomeada, e o navegador é o
+            // árbitro do projeto (§4). Não desenha nada.
+            data-casa={`${hex.q},${hex.r}`}
             transform={`translate(${x}, ${y})`}
             onMouseEnter={() => setHoveredHex(hex)}
             onMouseLeave={() => setHoveredHex(null)}
@@ -154,8 +158,23 @@ export const HexGrid: React.FC<HexGridProps> = ({
             || (isMoveTarget && !unit) || isSpawnTarget;
           if (!temSinal) return null;
 
+          // Que sinal esta casa está mostrando, legível de fora. É o que deixa
+          // o roteiro de navegador conferir REALCE contra o que o motor
+          // aceita, que é a divergência da §3.2 vista de perto.
+          const realce = [
+            isSelected && 'selecao',
+            isMoveTarget && !unit && 'movimento',
+            isAttackTarget && 'alvo',
+            isSpawnTarget && 'invocacao',
+          ].filter(Boolean).join(' ');
+
           return (
-            <g key={`sinal-${hex.q}-${hex.r}`} transform={`translate(${x}, ${y})`}>
+            <g
+              key={`sinal-${hex.q}-${hex.r}`}
+              data-casa={`${hex.q},${hex.r}`}
+              data-realce={realce}
+              transform={`translate(${x}, ${y})`}
+            >
               {/* SELEÇÃO: aro de latão, e o corte da casa se abre. */}
               {isSelected && (
                 <polygon

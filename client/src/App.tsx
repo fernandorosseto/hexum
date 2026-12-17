@@ -149,11 +149,25 @@ function App() {
           className="absolute inset-x-0 bottom-0 h-32 pointer-events-none md:hidden"
           style={{ background: `linear-gradient(to top, ${VEU.base}, ${VEU.fraco}, transparent)` }}
         />
+        {/*
+          A FAIXA DA MÃO NÃO RECEBE CLIQUE — só a mão recebe.
+          Ela atravessa a tela de ponta a ponta, mas no desktop a mão fica
+          encostada à direita (`md:justify-end`): a metade vazia da faixa
+          ficava por cima das QUATRO casas da fileira de baixo do tabuleiro e
+          engolia o clique delas. É a fileira do Rei do p1, então o que sumia
+          era invocar ao lado do próprio Rei, selecionar o próprio Rei e
+          atacar quem chegasse até lá — sem recusa nenhuma no log, porque o
+          clique nunca chegava ao motor. Medido no navegador: as casas
+          (-3,3), (-2,3), (-1,3) e (0,3) devolviam a faixa em
+          `elementFromPoint`, e no celular (uma coluna) nenhuma devolvia.
+        */}
         <div className={`
-          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-auto transition-all duration-400
-          ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:opacity-0 max-md:translate-y-20 max-md:pointer-events-none' : 'opacity-100 translate-y-0'}
+          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-none transition-all duration-400
+          ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:opacity-0 max-md:translate-y-20' : 'opacity-100 translate-y-0'}
         `}>
-          <HandUI />
+          <div className={`pointer-events-auto ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:pointer-events-none' : ''}`}>
+            <HandUI />
+          </div>
         </div>
       </div>
 

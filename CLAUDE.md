@@ -35,6 +35,12 @@ npm run test:rules   # firestore.rules no emulador (não precisa de credenciais)
 `npm test` roda `shared` e `client`. Para um só: `npm run test:shared` ou
 `npm run test:client`.
 
+`npm run cliques` abre o jogo no navegador (precisa de `npm run preview` noutro
+terminal e de um Chromium do Playwright) e confere UMA coisa: as 37 casas do
+tabuleiro recebem clique. Painel fixo com `pointer-events-auto` cobre casa sem
+pintar um pixel sobre ela, e nenhum teste unitário pega isso — jsdom não faz
+layout. Ver a armadilha do clique na §4.
+
 `npm run test:rules` sobe o emulador do Firestore (precisa de Java) com um
 project id `demo-`, aplica `firestore.rules` e verifica quem pode ler e escrever
 o quê. Roda offline e entra no CI.
@@ -92,6 +98,8 @@ client/src/
   assets/fontes/           Inter + Cinzel no repositório (OFL 1.1)
   scripts/folhaDeContato.mjs  `npm run arte` — a folha de contato, o olho
                            oficial do projeto (lê os glifos do código)
+  scripts/cliqueNoTabuleiro.mjs  `npm run cliques` — as 37 casas recebem
+                           clique? A rede contra painel que come o tabuleiro
   art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
   store/gameStore.ts       Zustand + persist + subscribeWithSelector
   store/combatActions.ts   wrappers que chamam o motor e agendam animações
@@ -359,6 +367,36 @@ client/src/
   tem. O conjunto nasceu porque o menu, o tutorial e os botões flutuantes
   vinham com ⚔️ 🛠️ 👥 🃏 📖 📩 ⏱️ ⌨️ 👑 💎 📜 — e a bandeira 🇧🇷/🇺🇸 tinha um
   problema a mais, porque **língua não é país**. Hoje se diz PT/EN.
+- **PAINEL FIXO COME CLIQUE DO TABULEIRO, E NÃO DEIXA RASTRO.** A faixa da mão
+  (`App.tsx`, camada 4) atravessa a tela de ponta a ponta, mas no desktop a mão
+  fica encostada à direita (`md:justify-end`): a metade vazia da faixa estava com
+  `pointer-events-auto` e ficava por cima das QUATRO casas da fileira de baixo —
+  a fileira do Rei do p1. Sumiam, de uma vez, invocar ao lado do próprio Rei,
+  selecionar o próprio Rei e atacar quem chegasse até lá. Sem recusa no log, sem
+  erro no console, sem teste possível: o clique nunca chegava ao motor, e jsdom
+  não faz layout. A regra: **faixa que atravessa a tela não recebe clique — quem
+  recebe é o conteúdo dentro dela**, e o tabuleiro reserva a altura da mão
+  (`md:pb-44` em `HexMap`), senão a carta cobre a casa de verdade em janela
+  baixa. A rede é `npm run cliques` (`client/scripts/cliqueNoTabuleiro.mjs`):
+  para cada uma das 37 casas, `elementFromPoint` no centro tem que devolver a
+  própria casa, em quatro tamanhos de tela. Falha no código antigo (4 casas no
+  desktop, 1 no laptop). As casas, as peças, as cartas e o REALCE têm
+  `data-casa` / `data-dono` / `data-classe` / `data-carta` / `data-realce` no
+  nó justamente para o navegador poder perguntar — é o árbitro (§4), então
+  precisa conseguir ler o tabuleiro. Realce novo entra nessa lista.
+- **O CAVALO NÃO PULA.** `isLine` diz a DIREÇÃO, não licença para atravessar
+  corpo. Até esta rodada o Cavaleiro era a única peça que passava por dentro de
+  outra — no movimento de 2 e na Investida —, enquanto o Lanceiro, com a mesma
+  linha reta e o mesmo alcance de Corcel, era barrado desde sempre. Hoje os três
+  caminhos (redutor, helper de realce e investida) chamam `bloqueiaCaminho`, uma
+  função só, e quem atravessa é quem carrega o Amuleto da Ilusão, pela flag da
+  carta. Quem salta por cima é o Assassino, e isso está no GDD. Na Investida, a
+  casa de chegada livre **não** autoriza o caminho: são duas checagens.
+- **REALCE NÃO MENTE SOBRE MANA.** `getValidSpawnCoordinates` acendia as casas de
+  invocação de carta que o jogador não podia pagar, e `playCard` recusava o
+  clique depois. Mana é regra, então o helper obedece a ela — mesma forma do
+  realce fora do tabuleiro e do caminho do Lanceiro (§3.2). A busca da IA já
+  filtrava por custo antes de chamar, então para ela nada mudou.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -406,6 +444,8 @@ Registro do que estava quebrado, para não regredir. Cada item tem teste.
 | `getValidMoveCoordinates` oferecia casa FORA do tabuleiro: a janela de busca é um losango de raio 3 ao redor da unidade, e para quem está na borda metade dela cai fora. `moveTo` recusava depois ("Destination out of board bounds!") | `isInsideBoard` no helper. Invisível para o humano (o `HexGrid` só desenha o que é de dentro), mas era 15,8% de jogada ilegal na geração da IA, roubando vaga no corte de `ROOT_BREADTH`, que é feito ANTES da filtragem |
 | `spl_raio` (Cadeia de Relâmpagos) exigia alvo a ≤5 do Rei só no handler; `getValidSpawnCoordinates` realçava inimigo longe demais e o clique era recusado depois | limite virou `RAIO_MAX_DIST_FROM_KING`, exportado, e os dois lados leem dele |
 | O bloqueio de caminho do **Lanceiro** existia só em `validateMove`: com o Corcel (movimento 2) e um inimigo no meio, `isValidMovePosition` acendia a casa e `moveTo` recusava o clique depois — a mesma forma do realce fora do tabuleiro, e a mesma §3.2 | a checagem entrou nas duas. Medido em auto-jogo: 10 de 5589 ofertas de movimento ilegais (0,18%) → 0 de 8194 (0,00%) |
+| O **Cavaleiro** atravessava unidade: `validateMove` só cobrava linha reta e alcance, e a Investida só cobrava a casa de CHEGADA. O Lanceiro, com a mesma linha reta, era barrado desde sempre | `bloqueiaCaminho` em `unitBehaviors.ts`, chamada pelo redutor, pelo helper de realce e pela investida; o Amuleto da Ilusão continua passando |
+| `getValidSpawnCoordinates` acendia casa de invocação para carta que o jogador não podia pagar, e `playCard` recusava o clique com "Mana insuficiente" | mana entrou no helper. Relatado como "não consigo colocar o Arqueiro" |
 | Id de unidade invocada vinha de `Math.random`, e `stateKey` inclui `u.id`: a MESMA invocação a partir do MESMO estado gerava chaves diferentes e a tabela de transposição nunca reaproveitava o ramo | `nextUnitId` (`shared/src/unitIds.ts`), contador que mora no estado (`unitSeq`, copiado no clone) |
 
 ### IA (`shared/src/aiEngine.ts`)
@@ -442,6 +482,7 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | Estado final da animação sobrescrevia ações feitas durante a janela | `actionGuard` + `isResolving` |
 | A animação era dona do estado de jogo: o wrapper agendava o resultado num `setTimeout` e qualquer ação na janela o cancelava — o ataque não acontecia, com a ação do atacante já gasta | separação simulação/apresentação: o wrapper aplica o resultado na hora e a animação virou desenho puro; o morto fica na tela por `dyingUnits` |
 | Recusa do motor em movimento, ataque e cura parava num `console.warn`: do lado de quem joga o clique não fazia nada, sem uma palavra. É a classe de bug mais cara daqui (§3.5 manda olhar o console justamente por isso) | o motivo vai para o log de combate, como o caminho da carta já fazia |
+| A faixa da mão (`pointer-events-auto` de ponta a ponta) cobria as quatro casas da fileira de baixo no desktop — a fileira do Rei do p1. Clique não chegava ao motor: nada acontecia, sem recusa no log | a faixa deixou de receber clique (só a mão recebe) e o tabuleiro reserva a altura dela. Rede nova: `npm run cliques` |
 | Unidades do Sandbox nasciam sem `abilityCooldown` (especial sempre disponível) | descoberto ao tipar o store; corrigido |
 | `HexMap` montava um `GameState` falso com `as any`, sem `players` nem `sandboxMode` | estado de preview derivado do estado real |
 

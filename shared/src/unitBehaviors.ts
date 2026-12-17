@@ -175,6 +175,24 @@ export function maxMoveDistFor(unit: Unit, baseMove: number): number {
   return baseMove + artifactMods(unit).moveRange;
 }
 
+/**
+ * O caminho até `destino` está obstruído para esta unidade?
+ *
+ * Uma única resposta para as três bocas que perguntam (o redutor, o helper de
+ * realce e a investida), porque era exatamente aí que Lanceiro e Cavaleiro
+ * divergiam: o primeiro tinha a checagem, o segundo não tinha nenhuma.
+ */
+export function bloqueiaCaminho(
+  state: GameState,
+  unit: Unit,
+  destino: HexCoordinates,
+  dist: number,
+): boolean {
+  if (dist <= 1) return false;
+  if (artifactHas(unit, 'ignoresBlockedPath')) return false;
+  return isPathBlocked(state, unit.position, destino);
+}
+
 // ══════════════════════════════════════════════
 //  Interface do Comportamento de Unidade
 // ══════════════════════════════════════════════
@@ -229,11 +247,21 @@ const CavaleiroBehavior: UnitBehavior = {
       if (dist > maxMoveDist) throw new RuleError('knight_move_max', { n: maxMoveDist });
       if (!isLine(unit.position, target)) throw new RuleError('knight_straight_line');
     }
+    // O CAVALO NÃO PULA. A linha reta diz a DIREÇÃO, não licença para
+    // atravessar corpo: até aqui o Cavaleiro era a única peça que passava por
+    // dentro de outra, no movimento de 2 e na Investida, enquanto o Lanceiro
+    // (mesma linha reta, mesmo alcance com Corcel) era barrado. Quem ignora o
+    // bloqueio é só quem carrega o Amuleto da Ilusão, pela flag da carta.
+    if (bloqueiaCaminho(state, unit, target, dist)) throw new RuleError('path_blocked');
   },
   isValidMovePosition(unit, targetPos, dist, state, useSpecial) {
-    if (useSpecial) return dist <= 3 && isLine(unit.position, targetPos);
+    const noAlcance = useSpecial ? dist <= 3 : dist <= maxMoveDistFor(unit, 2);
     // Movimento normal: até dist 2 (ou 3 com corcel) mas SEMPRE em linha reta
-    return dist <= maxMoveDistFor(unit, 2) && isLine(unit.position, targetPos);
+    if (!noAlcance || !isLine(unit.position, targetPos)) return false;
+    // Mesma checagem de `validateMove`, pela §3.2: realce que acende casa que o
+    // motor recusa é clique que não faz nada para o humano e jogada ilegal
+    // ocupando vaga no corte da busca da IA.
+    return !bloqueiaCaminho(state, unit, targetPos, dist);
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (useSpecial) {
@@ -253,6 +281,12 @@ const CavaleiroBehavior: UnitBehavior = {
       );
       if (collision) {
         throw new RuleError('charge_landing_occupied');
+      }
+      // E o CAMINHO até o pouso também: a casa de chegada estar livre não
+      // autoriza atravessar quem está antes dela. Com dist 3 e um corpo na
+      // casa 1, a investida passava por dentro dele e batia atrás.
+      if (bloqueiaCaminho(state, attacker, target.position, dist)) {
+        throw new RuleError('path_blocked');
       }
     }
   },

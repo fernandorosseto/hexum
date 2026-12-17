@@ -54,6 +54,12 @@ export const UnitLayer: React.FC = () => {
         return (
           <motion.g 
             key={`unit-group-${unit.id}`} 
+            // A PEÇA, legível de fora: casa, dono e classe no próprio nó. É o
+            // que deixa um roteiro de navegador ler o tabuleiro e clicar uma
+            // peça nomeada, e o navegador é o árbitro (§4). Não desenha nada.
+            data-casa={`${unit.position.q},${unit.position.r}`}
+            data-dono={unit.playerId}
+            data-classe={unit.unitClass}
             initial={false}
             animate={{ 
               x: x + thrustOffset.x, 
