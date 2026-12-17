@@ -80,6 +80,18 @@ describe('tabuleiro cheio', () => {
     expect(desenha().container.querySelectorAll('[data-unit-id]').length).toBe(14);
   });
 
+  it('as 7 peças do p2 têm aro entalhado, as 7 do p1 não', () => {
+    // O DONO, no tabuleiro cheio, dito por forma. Antes da 7.4 a resposta
+    // vinha só do esmalte: azul ou vermelho. Tirada a cor — daltonismo,
+    // impressão, escala de cinza — as catorze peças eram a mesma peça.
+    const { container } = desenha();
+    expect(container.querySelectorAll('[data-aro="entalhado"]').length).toBe(7);
+    for (const peca of container.querySelectorAll('[data-unit-id]')) {
+      const ehP2 = peca.getAttribute('data-unit-id')!.startsWith('p2-');
+      expect(!!peca.querySelector('[data-aro="entalhado"]'), peca.id).toBe(ehP2);
+    }
+  });
+
   it('as 37 casas desenham, cada uma com a sua sombra', () => {
     const { container } = desenha();
     // Uma face + uma sombra por casa; os realces vêm por cima e são extras.

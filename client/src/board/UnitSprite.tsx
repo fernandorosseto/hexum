@@ -6,6 +6,8 @@ import { useGameStore } from '../store/gameStore';
 import { UnitGlyph } from '../art/UnitGlyph';
 import { ANIMACOES_LIGADAS, entradaDePeca } from '../art/motion';
 import { esmalteDe, PEDRA, sombraDePeca } from '../art/tokens';
+import { AroEntalhado } from '../art/AroEntalhado';
+import { aroEhEntalhado } from '../art/aro';
 import { temaAtual, varTema } from '../art/tema';
 import { HEX_SIZE } from './HexUtils';
 import { LightningAnimation } from '../animations';
@@ -61,6 +63,11 @@ export const UnitSprite: React.FC<Props> = ({
   // sua — ciano/rosa aqui, verde/roxo no `--p1-hex` do CSS —, e o jogo
   // identificava dono com dois pares de cor ao mesmo tempo.
   const esmalte = esmalteDe(unit.playerId);
+  // O ARO DIZ DE QUEM É A PEÇA, e diz por FORMA: liso no p1, entalhado no p2.
+  // Sem isto o dono existia só no matiz do esmalte — em escala de cinza as
+  // duas peças eram idênticas. Mesma regra do tabuleiro (CLAUDE.md §4), agora
+  // na peça. Ver `art/aro.ts`.
+  const entalhado = aroEhEntalhado(unit.playerId);
   const activeGradient = isP1 ? 'url(#unit-p1-bg)' : 'url(#unit-p2-bg)';
   const exhaustedGradient = 'url(#unit-exhausted-bg)';
   const activeStroke = esmalte.claro;
@@ -165,6 +172,16 @@ export const UnitSprite: React.FC<Props> = ({
       >
         <UnitGlyph unitClass={unit.unitClass} size={glifoLado} />
       </g>
+
+      {/* Os DENTES do aro do p2, sobre o aro liso que os dois jogadores têm. */}
+      {entalhado && (
+        <AroEntalhado
+          raio={rBase}
+          cor={isMovementSpent ? exhaustedStroke : activeStroke}
+          espessura={HEX_SIZE * 6 / 90}
+          opacity={isMovementSpent ? 0.55 : 1}
+        />
+      )}
 
       {/* Escudo Protetor (Aura Branca) */}
       <AnimatePresence>

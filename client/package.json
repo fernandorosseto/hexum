@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "arte": "node scripts/folhaDeContato.mjs"
   },
   "dependencies": {
     "firebase": "^12.12.1",

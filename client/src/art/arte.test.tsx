@@ -41,12 +41,13 @@ describe('glifos das unidades', () => {
       const { container } = render(<UnitGlyph unitClass={classe} />);
       const svg = container.querySelector('svg')!;
       expect(svg.getAttribute('stroke'), classe).toBe('currentColor');
-      // Preto é permitido só como sombra interna (entalhe), sempre com opacidade.
+      // Nem preto: o entalhe interno virou BURACO (`fillRule`) na 7.4, então
+      // não existe mais um só motivo para um glifo nomear uma cor.
       const cravadas = [...container.querySelectorAll('[fill],[stroke]')].filter(el => {
         const f = el.getAttribute('fill');
         const t = el.getAttribute('stroke');
         const proibida = (v: string | null) =>
-          v !== null && v !== 'none' && v !== 'currentColor' && v !== '#000';
+          v !== null && v !== 'none' && v !== 'currentColor';
         return proibida(f) || proibida(t);
       });
       expect(cravadas.map(e => e.tagName), `${classe} crava cor no desenho`).toEqual([]);

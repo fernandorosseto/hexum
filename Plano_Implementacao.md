@@ -156,12 +156,39 @@ desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
 > selecionada quase sumia. O latão do destaque passou a ser do TEMA (escuro no
 > claro, claro no escuro).
 
-### 7.4 As peças, uma por vez
+### 7.4 As peças, uma por vez — FEITO
 
-- [ ] Trazer a **folha de contato** para o repositório (`npm run arte`): todos os glifos a 96/32/20px, em esmalte e em silhueta preta. É o olho oficial do projeto.
-- [ ] Redesenhar os nove glifos na ordem do pior para o melhor. Hoje os dois mais fracos são **Lanceiro** (lê como flecha) e **Estrutura** (lê como caixa).
-- [ ] Cada peça passa pelo teste de 32px e pelo de silhueta antes de entrar.
-- [ ] O aro entalhado do p2 (identificação sem depender de cor).
+- [x] Folha de contato no repositório: **`npm run arte`**
+      (`client/scripts/folhaDeContato.mjs`). Lê os glifos do CÓDIGO, por Vite
+      em `middlewareMode` + `ssrLoadModule` — mesmo pipeline do app, sem
+      segunda cópia dos caminhos. Escreve `client/arte/` (HTML + PNG), fora do
+      git. Duas partes: a tabela por classe e a **fila de confusão**, que é a
+      que decide — todas as peças lado a lado, sem rótulo, em silhueta.
+- [x] Quatro glifos redesenhados, todos acusados pela folha: **Lanceiro**
+      (era a flecha do Arqueiro em tamanho maior → arma de haste vertical com
+      orelhas), **Assassino** (pentágono chapado → adaga na diagonal),
+      **Estrutura** (caixa → muralha ameada) e **Cavaleiro** (frestas que
+      sumiam → frestas como buraco). Rei, Arqueiro, Alquimista e Clérigo
+      passaram; o Arqueiro só ganhou massa.
+- [x] Oito silhuetas distintas a 20px, sem rótulo e sem cor.
+- [x] O aro entalhado do p2: seis dentes nos ângulos do hexágono, em
+      `art/aro.ts` + `art/AroEntalhado.tsx`. A Muralha, que não tem medalha,
+      ganhou um **plinto** com os mesmos dentes. Verificado em
+      `grayscale(1)` no navegador: p2 com rim serrilhado, p1 com rim liso.
+
+> **A exceção do preto morreu.** A regra era "preto vale como entalhe interno,
+> sempre com opacidade". A folha de contato mostrou o preço no primeiro
+> render: mancha por cima só existe enquanto houver cor, então em silhueta o
+> elmo virava uma pá, o capuz um pentágono e a muralha uma caixa. O vazio
+> interno virou **buraco no próprio caminho** (`fillRule`) — sobrevive à
+> silhueta e deixa o esmalte do dono aparecer por dentro do glifo. As duas
+> isenções de `#000` nos testes foram fechadas.
+
+> **A folha e o jogo medem coisas diferentes, e as duas contam.** O dente do
+> aro foi de 0,12 (hexágono na folha) para 0,075 (nítido na folha, invisível
+> no jogo: nascia dentro da aura borrada da peça) e parou em 0,11. É o mesmo
+> gênero de erro que o `CLAUDE.md` §4 registra sobre medir no motor e não no
+> cliente.
 
 ### 7.5 As cartas
 

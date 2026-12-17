@@ -6,6 +6,8 @@ import { EstruturaGlyph } from '../art/UnitGlyph';
 import { entradaDePeca } from '../art/motion';
 import { esmalteDe, PEDRA, sombraDePeca } from '../art/tokens';
 import { temaAtual } from '../art/tema';
+import { AroEntalhado } from '../art/AroEntalhado';
+import { aroEhEntalhado } from '../art/aro';
 
 interface Props {
   unit: Unit;
@@ -22,6 +24,13 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }
   const y = -size * 0.58; 
 
   const esmalte = esmalteDe(unit.playerId);
+  // A Muralha não tem medalha — o glifo é desenhado direto, em tamanho de
+  // casa. Sem aro, o dono dela voltava a ser só matiz. Então ela ganha um
+  // PLINTO: o disco em que a peça se apoia, liso no p1 e com os mesmos seis
+  // dentes no p2. Achatado em Y porque é visto de viés, como a sombra.
+  const entalhado = aroEhEntalhado(unit.playerId);
+  const raioDoPlinto = HEX_SIZE * 0.68;
+  const espessuraDoPlinto = HEX_SIZE * 0.055;
 
   // Mesma regra do `UnitSprite`: só a SELEÇÃO acende, e acende em latão. O
   // clarão verde/vermelho de "é alvo" saiu — quem diz isso é a mira no tile
@@ -47,6 +56,18 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }
         fillOpacity={0.45}
         filter="blur(8px)" 
       />
+
+      <g transform={`translate(0, ${HEX_SIZE * 0.25}) scale(1, 0.34)`}>
+        {entalhado ? (
+          <AroEntalhado raio={raioDoPlinto} cor={esmalte.claro} espessura={espessuraDoPlinto / 0.34} />
+        ) : (
+          <circle
+            cx="0" cy="0" r={raioDoPlinto}
+            fill="none" stroke={esmalte.claro} strokeWidth={espessuraDoPlinto / 0.34}
+            data-aro="liso"
+          />
+        )}
+      </g>
 
       {/*
         A Muralha era um PNG de 6,4 MB — sozinho, um terço do `dist/`. Virou

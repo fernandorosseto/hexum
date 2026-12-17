@@ -55,3 +55,6 @@ shared/src/run100.ts
 shared/src/run10.ts
 shared/src/run100.js
 shared/src/run10.js
+
+# Folha de contato (npm run arte) — saída descartável, gerada do código
+client/arte/

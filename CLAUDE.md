@@ -72,6 +72,10 @@ client/src/
   art/Fundo.tsx            o fundo: gradiente + vinheta + trama vetorial
   art/UnitGlyph.tsx        os glifos das unidades (vetor, recolorível)
   art/glyphMap.ts          classe → glifo, como dado
+  art/aro.ts               o aro da medalha: liso no p1, entalhado no p2
+  art/AroEntalhado.tsx     os seis dentes, desenhados sobre o aro liso
+  scripts/folhaDeContato.mjs  `npm run arte` — a folha de contato, o olho
+                           oficial do projeto (lê os glifos do código)
   art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
   store/gameStore.ts       Zustand + persist + subscribeWithSelector
   store/combatActions.ts   wrappers que chamam o motor e agendam animações
@@ -246,6 +250,38 @@ client/src/
   coreografia antiga (`presentation.test.ts`, `cadeiaCorpo.test.tsx`) rodam com
   o módulo mockado em `true`: a rede tem que estar viva justamente na hora de
   religar. Efeito medido de desligar: turno da IA de 12–16s para ~4,4s.
+- **DETALHE INTERNO DO GLIFO É BURACO, NÃO MANCHA ESCURA.** Até a 7.4 as
+  frestas do elmo, o vão do capuz e as juntas da muralha eram `fill="#000"`
+  com opacidade POR CIMA, e a regra do `Design_Visual.md` abria exceção para
+  isso. A folha de contato (`npm run arte`) matou a exceção no primeiro
+  render: mancha por cima só existe enquanto houver cor, e no teste de
+  silhueta — e para quem não enxerga matiz, e para quem imprime — o elmo
+  virava uma pá chapada, o capuz um pentágono e a muralha uma caixa. Hoje o
+  vazio é `fillRule="evenodd"` no próprio caminho: sobrevive à silhueta e
+  ainda deixa o esmalte do dono aparecer por dentro do glifo. Nenhum arquivo
+  de `art/` nomeia cor nenhuma, preto incluído — há varredura de fonte que
+  falha, e ela ignora comentários de propósito (citar a doença não reprova a
+  cura).
+- **O DONO DA PEÇA TAMBÉM É FORMA.** `currentColor` faz a MESMA peça servir
+  aos dois jogadores, e deixa um buraco: se a única diferença é o matiz do
+  esmalte, tirada a cor as catorze peças são a mesma peça. O aro da medalha é
+  **liso no p1 e entalhado no p2** (`art/aro.ts`), seis dentes nos ângulos do
+  hexágono; a Muralha, que não tem medalha, ganha um **plinto** com os mesmos
+  dentes. Só `aroEhEntalhado` pergunta quem é o dono — não volte a comparar
+  `playerId === 'p2'` para decidir aparência, é a mesma forma do bug que a
+  §3.2 existe para impedir. Dois ajustes que custaram medição: vãos entre
+  dentes têm que ser ARCO (com reta o olho fecha em hexágono e o p2 vira peça
+  de outro formato), e o dente precisa passar da aura borrada da peça (0,075
+  era nítido na folha e invisível no jogo).
+- **A FOLHA DE CONTATO É O OLHO, E O JOGO É O ÁRBITRO.** `npm run arte` monta
+  todos os glifos a 96/32/20px, em esmalte dos dois lados e em silhueta, lendo
+  os glifos do CÓDIGO (Vite `ssrLoadModule`, o mesmo pipeline do app). A parte
+  que decide é a **fila de confusão**: todas as peças lado a lado, sem rótulo,
+  em silhueta — na tabela o olho já sabe o que está vendo antes de olhar. Mas
+  a folha não é a última palavra: ela e o tabuleiro medem coisas diferentes,
+  e o aro passou por três valores porque o que era nítido numa era invisível
+  no outro. Teste unitário aqui cobre FIAÇÃO (toda classe desenha, nada crava
+  cor, nenhuma classe repete o caminho de outra); "está bom" é olho.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
