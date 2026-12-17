@@ -1,7 +1,7 @@
 import type { HexCoordinates, Unit } from 'shared';
 // Import só de tipo: não cria ciclo em runtime.
 import type { GameStore } from './gameStore';
-import { ANIMACOES_LIGADAS } from '../art/motion';
+import { ANIMACOES_LIGADAS, DURACAO } from '../art/motion';
 
 export type AnimationType = 'attacking' | 'damaged' | 'healing' | 'lightning';
 
@@ -28,9 +28,19 @@ export interface ProjectileAnimation { id: string; source: HexCoordinates; targe
 export interface ThrustAnimation { attackerId: string; target: HexCoordinates; }
 
 // Novas Animações Especiais
-export interface CleaveAnimation { source: HexCoordinates; target: HexCoordinates; color: 'gold' | 'cyan'; }
+/**
+ * O corte largo. O `color: 'gold' | 'cyan'` saiu na 7.7: era o Rei dourado e
+ * o Clérigo ciano, duas tintas que não existem nos tokens. O corte sai no
+ * ESMALTE de quem golpeia, como tudo o mais que fala de dono.
+ */
+export interface CleaveAnimation { source: HexCoordinates; target: HexCoordinates; }
 export interface OverheadSlashAnimationData { source: HexCoordinates; target: HexCoordinates; }
-export interface ShadowSlashAnimation { target: HexCoordinates; }
+/**
+ * O corte do Assassino precisa da casa de ORIGEM, como todos os outros: é a
+ * direção que decide a rotação do traço. Sem ela o desenho saía sempre na
+ * horizontal, apontando para o leste, qualquer que fosse o lado do golpe.
+ */
+export interface ShadowSlashAnimation { source: HexCoordinates; target: HexCoordinates; }
 export interface ArcaneExplosionAnimation { epicenter: HexCoordinates; }
 
 // Animações de Cartas de Magia
@@ -64,52 +74,70 @@ const semCoreografia = (set: AnimationSet, get: AnimationGet, quem: AnimationAct
   get().addLog(msg, quem.playerId);
   set({ animatingUnits: {}, dyingUnits: {} });
 };
-export const scheduleProjectileAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+/**
+ * UMA COREOGRAFIA SÓ, e seis maneiras de abri-la.
+ *
+ * Os seis agendadores eram seis cadeias de `setTimeout` escritas à mão, cada
+ * uma com os seus números: 600+500 no projétil, 400+700+500 na investida,
+ * 100+300+500 no corte. Ninguém tinha decidido isso — e somado nas ~8 ações
+ * de um turno da IA dava os 12–16s de parede que fizeram a animação ser
+ * desligada por uma fase inteira.
+ *
+ * Agora o tempo vem do orçamento (`art/motion.ts`, `Design_Visual.md` §9):
+ * golpe, baque, e o corpo caindo por cima do que vier depois.
+ */
+const coreografia = (
+  set: AnimationSet,
+  get: AnimationGet,
+  attacker: AnimationActor,
+  animations: Record<string, AnimationType>,
+  attackMsg: string,
+  abrir: () => void,
+  fechar: () => void,
+) => {
   if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  const projectileId = `proj_${Math.random().toString(36).substr(2, 5)}`;
-  set({ activeProjectile: { id: projectileId, source: attacker.position, target: target.position, type: 'arrow', playerId: attacker.playerId } });
+  abrir();
   setTimeout(() => {
-    set({ activeProjectile: null, animatingUnits: animations });
+    fechar();
+    // O BAQUE: a peça recua e o anel abre na casa. O log entra aqui, junto do
+    // impacto — é o momento em que o jogador vê o que aconteceu.
+    set({ animatingUnits: animations });
     get().addLog(attackMsg, attacker.playerId);
-    setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-  }, 600);
+    setTimeout(() => set({ animatingUnits: {} }), DURACAO.impacto);
+    // O corpo cai DEPOIS, e por fora da janela de clique: morte é desenho, e
+    // o motor já tirou o morto do tabuleiro no instante do golpe.
+    //
+    // O prazo é `morte`, não `impacto + morte`: a queda começa aqui, junto do
+    // baque, e dura `morte`. Somando os dois o corpo já tinha terminado de
+    // tombar e o nó ficava mais 130ms na tela, invisível — medido em quadro
+    // congelado, com o corpo em `opacity: 0` e a casa ainda ocupada no
+    // desenho (o realce dela fica apagado enquanto houver corpo).
+    setTimeout(() => set({ dyingUnits: {} }), DURACAO.morte);
+  }, DURACAO.golpe);
+};
+
+export const scheduleProjectileAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+  coreografia(set, get, attacker, animations, attackMsg,
+    () => set({ activeProjectile: { id: `proj_${attacker.id}`, source: attacker.position, target: target.position, type: 'arrow', playerId: attacker.playerId } }),
+    () => set({ activeProjectile: null }));
 };
 
 export const scheduleThrustAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ activeThrust: { attackerId: attacker.id, target: target.position } });
-  setTimeout(() => {
-    set({ animatingUnits: animations });
-    get().addLog(attackMsg, attacker.playerId);
-    setTimeout(() => set({ activeThrust: null }), 350);
-    setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-  }, 250);
+  coreografia(set, get, attacker, animations, attackMsg,
+    () => set({ activeThrust: { attackerId: attacker.id, target: target.position } }),
+    () => set({ activeThrust: null }));
 };
 
 export const scheduleMageAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeArcaneExplosion: { epicenter: target.position } });
-    setTimeout(() => {
-      set({ activeArcaneExplosion: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 550); // tempo que a magia explode visualmente
-  }, 200); // 200ms animando a pulse magic
+  coreografia(set, get, attacker, animations, attackMsg,
+    () => set({ activeArcaneExplosion: { epicenter: target.position } }),
+    () => set({ activeArcaneExplosion: null }));
 };
 
 export const scheduleAssassinAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeShadowSlash: { target: target.position } });
-    setTimeout(() => {
-      set({ activeShadowSlash: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 450); // delay do Shadow Slash finishing
-  }, 100);
+  coreografia(set, get, attacker, animations, attackMsg,
+    () => set({ activeShadowSlash: { source: attacker.position, target: target.position } }),
+    () => set({ activeShadowSlash: null }));
 };
 
 /**
@@ -117,41 +145,22 @@ export const scheduleAssassinAttack = (set: AnimationSet, get: AnimationGet, att
  * quando chegamos aqui, então `fromPos` existe só para o corte sair do lugar
  * de onde ele partiu — a animação não move ninguém.
  */
-export const scheduleHeavyMelee = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, fromPos: HexCoordinates, didMove: boolean) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  const espera = didMove ? 400 : 200;
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeOverheadSlash: { source: fromPos, target: target.position } });
-    setTimeout(() => {
-      set({ activeOverheadSlash: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 700);
-  }, espera);
+export const scheduleHeavyMelee = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, fromPos: HexCoordinates) => {
+  coreografia(set, get, attacker, animations, attackMsg,
+    () => set({ activeOverheadSlash: { source: fromPos, target: target.position } }),
+    () => set({ activeOverheadSlash: null }));
 };
 
-export const scheduleCleaveAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, color: 'gold' | 'cyan') => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeCleave: { source: attacker.position, target: target.position, color } });
-    setTimeout(() => {
-      set({ activeCleave: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 300);
-  }, 100);
+export const scheduleCleaveAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
+  coreografia(set, get, attacker, animations, attackMsg,
+    () => set({ activeCleave: { source: attacker.position, target: target.position } }),
+    () => set({ activeCleave: null }));
 };
 
 export const scheduleMeleeAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ animatingUnits: animations });
-    get().addLog(attackMsg, attacker.playerId);
-    setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-  }, 200);
+  coreografia(set, get, attacker, animations, attackMsg,
+    () => set({ activeCleave: { source: attacker.position, target: target.position } }),
+    () => set({ activeCleave: null }));
 };
 
 /** Agendador genérico para o efeito visual de uma carta de magia. */
@@ -159,7 +168,7 @@ export const scheduleSpellCardAnimation = (
   set: AnimationSet,
   stateKey: string,
   target: HexCoordinates | HexCoordinates[],
-  duration: number = 800,
+  duration: number = DURACAO.feitico,
 ) => {
   if (!ANIMACOES_LIGADAS) { set({ dyingUnits: {} }); return; }
   set({ [stateKey]: target });

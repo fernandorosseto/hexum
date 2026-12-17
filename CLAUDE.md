@@ -100,7 +100,11 @@ client/src/
                            oficial do projeto (lê os glifos do código)
   scripts/cliqueNoTabuleiro.mjs  `npm run cliques` — as 37 casas recebem
                            clique? A rede contra painel que come o tabuleiro
-  art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
+  art/motion.ts            a FONTE ÚNICA do TEMPO: DURACAO, SUAVIZACAO,
+                           ORCAMENTO e o interruptor ANIMACOES_LIGADAS
+  animations/              as CINCO primitivas de efeito: Baque, Corte,
+                           Projetil, Conjuracao, VeuDeNevoa — e
+                           CamadaDeEfeitos, que desenha todas elas
   store/gameStore.ts       Zustand + persist + subscribeWithSelector
   store/combatActions.ts   wrappers que chamam o motor e agendam animações
   store/sandboxActions.ts  ferramentas do modo Sandbox
@@ -111,7 +115,7 @@ client/src/
   hooks/pvpSync.ts         regra pura de aceitação de snapshot remoto
   hooks/useAuth.ts         convidado (anônimo) ou Firebase, via VITE_AUTH_MODE
   firebase/*               config, auth, firestore
-  board/, ui/, units/, animations/
+  board/, ui/, units/
 ```
 
 **Fluxo:** clique → action do store → função pura do `shared` → `set({...newState})`.
@@ -266,14 +270,42 @@ client/src/
   MESMA peça servir ao p1 e ao p2 sem segunda arte, e há teste que falha se
   alguém cravar cor. Trocar a arte de uma classe é trocar o caminho em
   `UnitGlyph.tsx` e mais nada. Ver `Design_Visual.md`.
-- **A animação está DESLIGADA de propósito**, em `art/motion.ts`
-  (`ANIMACOES_LIGADAS = false`), para ser redesenhada uma a uma. Desligar é
-  seguro pelo mesmo motivo de sempre: animação é apresentação e não escreve
-  regra. Quem religar põe `true` e nada mais — o interruptor cobre
-  framer-motion, CSS, Tailwind e SMIL de uma vez. Os testes que guardam a
-  coreografia antiga (`presentation.test.ts`, `cadeiaCorpo.test.tsx`) rodam com
-  o módulo mockado em `true`: a rede tem que estar viva justamente na hora de
-  religar. Efeito medido de desligar: turno da IA de 12–16s para ~4,4s.
+- **O TEMPO SAI DE `art/motion.ts`, E O ORÇAMENTO É COBRADO.** É para a
+  duração o que `tokens.ts` é para a cor: enquanto cada efeito escolhia a sua,
+  o jogo tinha dezoito ritmos — a Investida levava 1,6s e o ataque simples
+  0,7s, sem decisão de ninguém. Efeito novo lê `DURACAO` e `SUAVIZACAO`, e
+  tem que responder à pergunta do orçamento (`Design_Visual.md` §9): **o que
+  eu informo que o estado final não informa?** Quase nenhum dos dezessete
+  efeitos antigos respondia. Os tetos (ataque ≤ 250ms, morte ≤ 400ms, feitiço
+  ≤ 600ms) estão em `ORCAMENTO` e são cobrados por `art/motion.test.ts`, que
+  também exige que as compostas sejam a soma das partes — é o que impede um
+  efeito de crescer "só mais 100ms". A animação ficou DESLIGADA a 7.6 inteira
+  e foi religada na 7.7 (`ANIMACOES_LIGADAS = true`), depois de os efeitos
+  existirem; desligar nunca arriscou regra nenhuma, porque animação é
+  apresentação (ver a separação simulação/apresentação acima), e o caminho
+  desligado continua coberto por `art/semAnimacao.test.tsx`, que mocka o
+  módulo em `false`. Medido com tudo religado: turno da IA de 4,0 a 8,8s de
+  parede, contra 12–16s da coreografia antiga.
+- **ANIMAÇÃO DE 120ms NÃO SE OLHA EM PRINT — SE OLHA EM QUADRO CONGELADO.**
+  `page.screenshot` demora mais do que o golpe dura, e a folha de contato
+  (`npm run arte`) mede desenho PARADO. O que funciona é serializar o SVG do
+  tabuleiro no meio da animação (o framer-motion escreve estilo inline, então
+  o quadro serializado guarda o instante) e montar a tira por milissegundo
+  depois. Foi só assim que apareceram: o anel de baque nascendo DENTRO da
+  medalha da peça; a flecha com tamanho de poeira; e o corpo que não caía —
+  `quedaDeCorpo` existia e ninguém a usava, e quando passou a ser usada o
+  framer-motion escrevia `opacity="0"` como ATRIBUTO no SVG em vez de animar,
+  porque `initial` só vale na MONTAGEM e aquele grupo já estava montado desde
+  que a peça era viva (hoje ele remonta por `key`). Por isso `data-efeito`,
+  `data-variante` e `data-corpo` existem no nó, ao lado de `data-casa`,
+  `data-dono` e `data-realce`: o navegador é o árbitro, e precisa poder dizer
+  o que apareceu na tela e quando.
+- **`prefers-reduced-motion` TEM DUAS METADES.** A regra do `index.css` zera
+  `animation` e `transition`, que é só o que o CSS controla — e nenhum dos
+  efeitos novos é CSS. A outra metade é `MotionConfig reducedMotion="user"`
+  em `main.tsx`, porque o framer-motion anima estilo inline por JS e passa por
+  baixo de qualquer media query. Há teste que cobra essa fiação; quem puser
+  movimento novo fora do framer-motion fecha a metade que faltar.
 - **DETALHE INTERNO DO GLIFO É BURACO, NÃO MANCHA ESCURA.** Até a 7.4 as
   frestas do elmo, o vão do capuz e as juntas da muralha eram `fill="#000"`
   com opacidade POR CIMA, e a regra do `Design_Visual.md` abria exceção para
@@ -346,10 +378,13 @@ client/src/
   latão; moldura e texto = as chaves `moldura*` do tema; e o escurecimento de
   diálogo = `VEU`, nos tokens. Vitória e derrota se distinguem por FORMA (o aro
   do selo inteiro ou rompido), não por matiz. Há varredura
-  (`client/src/ui/superficie.test.ts`) que falha se um componente de `ui/` ou o
-  `App` nomear cor; a única isenção é o logotipo do Google, porque marca de
-  terceiro se reproduz nas cores da marca. `animations/` fica de fora de
-  propósito até a 7.7.
+  (`client/src/ui/superficie.test.ts`) que falha se um componente de `ui/`, de
+  `animations/` ou o `App` nomear cor; a única isenção é o logotipo do Google,
+  porque marca de terceiro se reproduz nas cores da marca. A mesma varredura
+  lê o `index.css` DO DISCO para cobrar o `@keyframes` de combate: o `?raw` do
+  Vite devolve string VAZIA para `.css`, então ali é `readFileSync` mesmo — e
+  é por isso que existe `client/tsconfig.test.json`, o único lugar onde o tipo
+  `node` entra, para o app continuar sendo só navegador.
 - **A DISPLAY É CINZEL, E ELA NÃO SAI SOLTA.** Duas fontes, hospedadas no
   repositório (`client/src/assets/fontes/`, OFL 1.1): Inter para texto, Cinzel
   700 para display — e o `@import` do Google Fonts saiu, com ele o único erro
@@ -485,6 +520,10 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | A faixa da mão (`pointer-events-auto` de ponta a ponta) cobria as quatro casas da fileira de baixo no desktop — a fileira do Rei do p1. Clique não chegava ao motor: nada acontecia, sem recusa no log | a faixa deixou de receber clique (só a mão recebe) e o tabuleiro reserva a altura dela. Rede nova: `npm run cliques` |
 | Unidades do Sandbox nasciam sem `abilityCooldown` (especial sempre disponível) | descoberto ao tipar o store; corrigido |
 | `HexMap` montava um `GameState` falso com `as any`, sem `players` nem `sandboxMode` | estado de preview derivado do estado real |
+| **O corpo não caía** (7.7): `quedaDeCorpo` existia em `art/motion.ts` e nenhum componente a usava — o morto ficava de pé, inteiro, e sumia de um quadro para o outro. Ligada, o framer-motion escrevia `opacity="0"` como ATRIBUTO no SVG em vez de animar, porque `initial` só vale na montagem e o grupo já estava montado desde que a peça era viva | a queda entrou numa camada de dentro (a de fora carrega a POSIÇÃO) e o grupo remonta por `key` quando a peça vira corpo. Achado em quadro congelado |
+| O anel de baque nascia em `scale 0.35`, ou seja, DENTRO da medalha da peça: o impacto existia e não aparecia. E a flecha, com haste de 0,3 de casa e ponta de 7px, lia como poeira no ápice do arco | medidos em quadro congelado e redesenhados; `impacto` passou de 100 para 130ms (o ataque inteiro usa os 250ms do orçamento, e não mais 220) |
+| O corpo ficava ~130ms a mais na tela depois de ter terminado de tombar, invisível, com a casa ainda ocupada no desenho | o prazo de `dyingUnits` virou `DURACAO.morte`, não `impacto + morte` |
+| `prefers-reduced-motion` só valia para o CSS, e nenhum efeito novo é CSS | `MotionConfig reducedMotion="user"` na raiz, com teste que cobra a fiação |
 
 ### PvP, autenticação e infraestrutura
 

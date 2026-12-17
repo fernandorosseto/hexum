@@ -1,13 +1,10 @@
 /** @vitest-environment jsdom */
 import { render } from '@testing-library/react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { UNIT_STATS } from 'shared';
-import { makeState, makeUnit, hex } from 'shared/src/testUtils';
-import { setRng, resetRng } from 'shared/src/rng';
 import { UnitGlyph } from './UnitGlyph';
 import { GLIFOS_POR_CLASSE, glifoDaClasse } from './glyphMap';
-import { ANIMACOES_LIGADAS, entradaDePeca, aplicarModoDeAnimacao } from './motion';
-import { useGameStore } from '../store/gameStore';
+import { ANIMACOES_LIGADAS, DURACAO, entradaDePeca, quedaDeCorpo, aplicarModoDeAnimacao } from './motion';
 
 /**
  * A arte virou DADO: glifo vetorial num lugar só, recolorido por quem usa.
@@ -77,68 +74,28 @@ describe('peso: a arte de unidade não é mais raster', () => {
 });
 
 describe('interruptor de animação', () => {
-  it('está desligado: a animação vai ser redesenhada uma a uma', () => {
-    expect(ANIMACOES_LIGADAS).toBe(false);
+  it('está LIGADO: a 7.7 redesenhou os efeitos e religou', () => {
+    expect(ANIMACOES_LIGADAS).toBe(true);
   });
 
   it('marca o <html> para a regra de CSS pegar', () => {
     aplicarModoDeAnimacao();
-    expect(document.documentElement.dataset.animacoes).toBe('off');
+    expect(document.documentElement.dataset.animacoes).toBe('on');
   });
 
-  it('desligado, a peça entra sem animação de entrada', () => {
-    // `initial: false` é o que manda o framer-motion pular a entrada. O CSS
-    // não alcança o framer, que escreve `transform` por JS.
-    expect(entradaDePeca.initial).toBe(false);
-  });
-});
-
-describe('desligar a animação não muda UMA regra', () => {
-  beforeEach(() => {
-    setRng(() => 0.999);
-    vi.useFakeTimers();
-    useGameStore.setState({
-      ...makeState([
-        makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: hex(0, 0) }),
-        makeUnit({ id: 'alvo', playerId: 'p2', unitClass: 'Lanceiro', hp: 1, maxHp: 5, position: hex(1, 0) }),
-        makeUnit({ id: 'k1', playerId: 'p1', unitClass: 'Rei', position: hex(3, -3) }),
-        makeUnit({ id: 'k2', playerId: 'p2', unitClass: 'Rei', position: hex(-3, 3) }),
-      ]),
-      isPvP: false, myRole: null, sandboxMode: false,
-      actionSeq: 0, isResolving: false, dyingUnits: {}, animatingUnits: {},
-      activeThrust: null, selectedHex: null, selectedCard: null,
-      isTimerRunning: false, clockSince: null,
-    });
-  });
-  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); resetRng(); });
-
-  it('o alvo morre igual, e morre na hora', () => {
-    useGameStore.getState().attemptAttack('cav', 'alvo');
-    expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
+  it('leva as durações junto, como o tema leva as cores', () => {
+    // Sem isto o `index.css` escreveria `0.4s` à mão e o jogo teria DUAS
+    // fontes de tempo — a tabela do orçamento e um número solto numa folha
+    // de estilo, livre para divergir.
+    aplicarModoDeAnimacao();
+    const raiz = document.documentElement;
+    for (const [nome, ms] of Object.entries(DURACAO)) {
+      expect([nome, raiz.style.getPropertyValue(`--tempo-${nome}`)]).toEqual([nome, `${ms}ms`]);
+    }
   });
 
-  it('não há corpo a segurar na tela, porque não há animação de morte', () => {
-    useGameStore.getState().attemptAttack('cav', 'alvo');
-    expect(useGameStore.getState().dyingUnits).toEqual({});
-  });
-
-  it('o clique não trava: `isResolving` não sobe', () => {
-    // É isto que derruba o turno da IA de 12–16s para ~1s. O tempo era ritmo
-    // de apresentação, nunca cálculo (CLAUDE.md §4).
-    useGameStore.getState().attemptAttack('cav', 'alvo');
-    expect(useGameStore.getState().isResolving).toBe(false);
-  });
-
-  it('o jogador continua sendo informado: o log do golpe chega', () => {
-    useGameStore.getState().attemptAttack('cav', 'alvo');
-    const logs = useGameStore.getState().logs ?? [];
-    expect(logs.length).toBeGreaterThan(0);
-  });
-
-  it('nenhum timer pendente mexe em nada depois', () => {
-    useGameStore.getState().attemptAttack('cav', 'alvo');
-    const antes = JSON.stringify(useGameStore.getState().boardUnits);
-    vi.runAllTimers();
-    expect(JSON.stringify(useGameStore.getState().boardUnits)).toBe(antes);
+  it('a peça entra com a animação de entrada, e a entrada tem duração', () => {
+    expect(entradaDePeca.initial).not.toBe(false);
+    expect(quedaDeCorpo.transition?.duration).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { aplicarModoDeAnimacao } from './art/motion.ts'
@@ -13,8 +14,17 @@ aplicarModoDeAnimacao()
 // é como o CSS e as classes utilitárias leem os tokens. Ver `art/tema.ts`.
 aplicarTema()
 
+// `prefers-reduced-motion` tinha METADE do caminho: a regra de `index.css`
+// zera `animation` e `transition`, que é tudo que o CSS controla — e nenhum
+// dos efeitos novos é CSS. Baque, corte, projétil e conjuração são
+// framer-motion, que anima estilo inline por JS e não passa por media query.
+// `reducedMotion="user"` é o outro lado do mesmo interruptor: a biblioteca
+// corta transform e layout por conta própria e deixa a opacidade, então quem
+// pede menos movimento vê o efeito aparecer e sumir, sem o voo.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
   </StrictMode>,
 )

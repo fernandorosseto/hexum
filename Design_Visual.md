@@ -525,31 +525,88 @@ que a adiou: não há o que repintar, há o que desenhar de novo em vetor.
 
 ---
 
-## 9. Animação: por que está desligada, e o orçamento para religar
+## 9. Animação: o vocabulário de movimento e o orçamento
 
-`ANIMACOES_LIGADAS = false` em `client/src/art/motion.ts`. O jogo está **parado
-de propósito**, para a animação ser redesenhada uma a uma.
+`client/src/art/motion.ts` é para o TEMPO o que `tokens.ts` é para a
+aparência: a fonte única. Duração, curva e o interruptor moram lá, e nenhum
+efeito escolhe a sua própria duração — enquanto escolhiam, o jogo tinha
+dezoito ritmos, com a Investida em 1,6s e o ataque simples em 0,7s sem que
+ninguém tivesse decidido isso.
 
-Desligar é seguro porque animação aqui **sempre foi apresentação e nunca
-escreveu regra** — é a separação simulação/apresentação do `CLAUDE.md` §4. Há
-teste que prova: com a animação desligada, o alvo morre igual, na hora, e
-nenhum timer pendente mexe em nada depois.
+**Religado na 7.7** (`ANIMACOES_LIGADAS = true`), depois de os efeitos
+existirem — não antes. Desligar sempre foi seguro porque animação aqui é
+APRESENTAÇÃO e nunca escreveu regra (`CLAUDE.md` §4), e continua sendo: há
+teste do caminho desligado (`art/semAnimacao.test.tsx`) rodando com o módulo
+mockado em `false`, e os testes da separação simulação/apresentação rodando
+com ele em `true`. O interruptor cobre framer-motion, CSS, Tailwind e SMIL de
+uma vez.
 
-Efeito colateral medido: **o turno da IA caiu de 12–16s para ~4,4s**. Aquele
-tempo era o das animações sendo vistas uma a uma, nunca cálculo.
+### O vocabulário
 
-Quando religar, cada efeito entra com orçamento:
+| Duração | ms | O que é |
+| --- | --- | --- |
+| `impacto` | 130 | o anel de baque na casa atingida |
+| `golpe` | 120 | o corte ou o voo do projétil, do atacante ao alvo |
+| `ataque` | 250 | o ataque inteiro: `golpe + impacto` |
+| `morte` | 320 | o corpo tombando |
+| `feitico` | 520 | a conjuração: chegada, floração, assentamento |
+| `cura` | 300 | feitiço curto na peça |
+
+Três curvas, cada uma dizendo uma física: `golpe` (sai rápido, assenta
+devagar), `queda` (acelera, porque o que vem do alto cai) e `sopro` (abre e
+desacelera, para o que floresce no lugar).
+
+### O orçamento, que é cobrado
 
 | Pergunta | Resposta exigida |
 | --- | --- |
 | O que esta animação **informa** que o estado final não informa? | Se não houver resposta, o efeito não entra. |
-| Quanto tempo? | Ataque ≤ 250ms. Morte ≤ 400ms. Feitiço ≤ 600ms. Acima disso, o jogador espera. |
-| É cancelável? | Tem que ser. Nenhuma ação pode ficar presa esperando desenho. |
-| Respeita `prefers-reduced-motion`? | Já respeita: a regra está no `index.css`. |
+| Quanto tempo? | Ataque ≤ 250ms. Morte ≤ 400ms. Feitiço ≤ 600ms. |
+| É cancelável? | Tem que ser. Nenhuma ação fica presa esperando desenho. |
+| Respeita `prefers-reduced-motion`? | Nas DUAS metades: `index.css` para o CSS e `MotionConfig reducedMotion="user"` para o framer-motion, que escreve estilo inline por JS e passa por baixo de qualquer media query. |
 
-A rede de regressão da coreografia antiga continua viva — os testes que guardam
-"a animação não é dona do estado" rodam com o interruptor forçado em `true`,
-justamente para estarem lá na hora de religar.
+O teto não é promessa de documento: `art/motion.test.ts` compara `DURACAO`
+com `ORCAMENTO` e exige que as compostas sejam a soma das partes. É o que
+impede um efeito de crescer "só mais 100ms" sem ninguém ver. Medido com tudo
+religado: **turno da IA de 4,0 a 8,8s** de parede, contra 12–16s da
+coreografia antiga.
+
+### As cinco primitivas
+
+`Baque` (anel hexagonal de latão na casa atingida — diz ONDE o golpe caiu,
+que é o que o número de vida não diz quando três peças mudam no mesmo turno),
+`Corte` (UM componente, quatro traços: `lamina`, `haste`, `adaga`, `pesado`,
+no esmalte de quem golpeia), `Projetil`, `Conjuracao` (`queda`, `raio`,
+`broto`, `bencao`, `elo`, tudo em latão) e `VeuDeNevoa`. Dezessete arquivos
+de efeito saíram, e com eles ~110 literais de cor; quem desenha hoje é
+`animations/CamadaDeEfeitos.tsx`, uma camada só, no lugar de quinze
+ramificações dentro do `HexMap`.
+
+### O QUADRO CONGELADO: como se olha uma animação de 120ms
+
+Print não serve: `page.screenshot` leva mais tempo do que o efeito dura, e a
+folha de contato (§11) mede desenho PARADO. O que serve é serializar o SVG do
+tabuleiro no meio da animação — o framer-motion escreve estilo inline, então
+o quadro serializado guarda o instante exato — e renderizar a tira depois,
+lado a lado, por milissegundo.
+
+Foi assim que apareceram as três coisas que nenhum teste pegaria, e que o
+olho sozinho também não pegava:
+
+- o **anel de impacto** nascia em `scale 0.35`, ou seja, DENTRO da medalha da
+  peça: o impacto existia e não se via;
+- a **flecha** tinha haste de 0,3 de casa e ponta de 7px — lia como poeira,
+  justamente no ápice do arco, que é o ponto mais longe dos dois olhos que a
+  seguem;
+- o **corpo não caía**. `quedaDeCorpo` existia em `motion.ts` e nenhum
+  componente a usava; ligada, o framer-motion escrevia `opacity="0"` como
+  ATRIBUTO no SVG em vez de animar, porque `initial` só vale na MONTAGEM e o
+  grupo já estava montado desde que a peça era viva. Hoje ele remonta por
+  `key`, e o corpo tomba, encolhe e some em 320ms.
+
+Efeito e corpo se dizem no nó — `data-efeito`, `data-variante`, `data-corpo`
+—, como a casa, a peça e o realce já se diziam. O navegador é o árbitro desta
+parte do projeto, e árbitro precisa conseguir ler o que está vendo.
 
 ---
 

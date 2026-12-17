@@ -10,7 +10,6 @@ import { AroEntalhado } from '../art/AroEntalhado';
 import { aroEhEntalhado } from '../art/aro';
 import { temaAtual, varTema } from '../art/tema';
 import { HEX_SIZE } from './HexUtils';
-import { LightningAnimation } from '../animations';
 import { StructureSprite, UnitBadges, UnitBuffs, ShieldAura, UnitEquipment } from '../units';
 
 interface Props {
@@ -47,7 +46,7 @@ export const UnitSprite: React.FC<Props> = ({
       <StructureSprite 
         unit={unit} 
         isSelected={isSelected} 
-        animClass={animation === 'damaged' ? 'animate-shake animate-damage-flash' : ''} 
+        animClass={animation === 'damaged' ? 'animate-baque' : ''} 
       />
     );
   }
@@ -88,12 +87,17 @@ export const UnitSprite: React.FC<Props> = ({
     ? `${sombraApoio} drop-shadow(0px 0px 18px ${temaAtual().destaque}99)`
     : sombraApoio;
 
+  // O QUE A PEÇA FAZ, e só isso: ela recua ao ser atingida e avança ao
+  // golpear. O ANEL de impacto, o corte e o raio são da camada de efeitos
+  // (`animations/CamadaDeEfeitos`) — desenho que acontece na CASA, não na
+  // peça. O clarão vermelho de dano saiu junto com os outros: vermelho é o
+  // esmalte do p2, e dano em vermelho fazia o mesmo matiz dizer "perigo" e
+  // "de quem é" (CLAUDE.md §4, "sinal é forma, não cor").
   let animClass = '';
   if (ANIMACOES_LIGADAS) {
-    if (animation === 'damaged') animClass = 'animate-shake animate-damage-flash';
-    else if (animation === 'attacking') animClass = 'animate-attack-pulse';
-    else if (animation === 'healing') animClass = 'animate-heal-glow';
-    else if (animation === 'lightning') animClass = 'animate-lightning';
+    if (animation === 'damaged' || animation === 'lightning') animClass = 'animate-baque';
+    else if (animation === 'attacking') animClass = 'animate-golpe';
+    else if (animation === 'healing') animClass = 'animate-cura';
   }
 
   // Tamanhos e escalas proporcionais baseados no HEX_SIZE do mapa
@@ -220,11 +224,6 @@ export const UnitSprite: React.FC<Props> = ({
 
       {/* Badges de Atributo (ATK / HP) */}
       <UnitBadges unit={unit} isAttackSpent={isAttackSpent} />
-
-      {/* Efeito de Raio (Overlay) */}
-      <AnimatePresence>
-        {ANIMACOES_LIGADAS && animation === 'lightning' && <LightningAnimation />}
-      </AnimatePresence>
 
     </motion.g>
   );

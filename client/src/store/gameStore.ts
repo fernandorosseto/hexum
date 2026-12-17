@@ -1,3 +1,4 @@
+import { DURACAO } from '../art/motion';
 import { create } from 'zustand';
 import { persist, subscribeWithSelector } from 'zustand/middleware';
 import {
@@ -506,24 +507,24 @@ export const useGameStore = create<GameStore>()(
             else if (uClass === 'Lanceiro') scheduleThrustAnimation(set, get, attacker, target, animations, dummyMsg);
             else if (uClass === 'Mago' || uClass === 'Alquimista') scheduleMageAttack(set, get, attacker, target, animations, dummyMsg);
             else if (uClass === 'Assassino') scheduleAssassinAttack(set, get, attacker, target, animations, dummyMsg);
-            else if (uClass === 'Cavaleiro') scheduleHeavyMelee(set, get, attacker, target, animations, dummyMsg, attacker.position, false);
-            else if (uClass === 'Rei') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg, 'gold');
-            else if (uClass === 'Clerigo') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg, 'cyan');
+            else if (uClass === 'Cavaleiro') scheduleHeavyMelee(set, get, attacker, target, animations, dummyMsg, attacker.position);
+            else if (uClass === 'Rei') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg);
+            else if (uClass === 'Clerigo') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg);
             else scheduleMeleeAnimation(set, get, attacker, target, animations, dummyMsg);
           }
         } else if (type === 'HEAL' && sourceId && targetId) {
           set({ animatingUnits: { [targetId]: 'healing' } });
-          setTimeout(() => set({ animatingUnits: {} }), 600);
+          setTimeout(() => set({ animatingUnits: {} }), DURACAO.cura);
         } else if (type === 'SPELL' && abilityId && targetPos) {
            if (abilityId === 'spl_meteoro') {
              set({ activeMeteor: targetPos });
-             setTimeout(() => set({ activeMeteor: null }), 1000);
+             setTimeout(() => set({ activeMeteor: null }), DURACAO.feitico);
            } else if (abilityId === 'spl_transfusao' && sourceId && sourcePos) {
              set({ activeTransfusion: { source: targetPos, target: sourcePos } });
-             setTimeout(() => set({ activeTransfusion: null }), 1000);
+             setTimeout(() => set({ activeTransfusion: null }), DURACAO.feitico);
            } else if (abilityId === 'spl_raio') {
              set({ animatingUnits: { [targetId || '']: 'lightning' } });
-             setTimeout(() => set({ animatingUnits: {} }), 800);
+             setTimeout(() => set({ animatingUnits: {} }), DURACAO.feitico);
            } else {
              const keyMap: Record<string, string> = {
                'spl_aurarunica': 'activeAuraRunica',
@@ -537,7 +538,7 @@ export const useGameStore = create<GameStore>()(
              const stateKey = keyMap[abilityId];
              if (stateKey) {
                set({ [stateKey]: targetPos });
-               setTimeout(() => set({ [stateKey]: null }), 800);
+               setTimeout(() => set({ [stateKey]: null }), DURACAO.feitico);
              }
            }
         }

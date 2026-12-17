@@ -4,6 +4,7 @@ import { hexToPixel } from './HexUtils';
 import { useGameStore } from '../store/gameStore';
 import { UnitSprite } from './UnitSprite';
 import { unidadesParaDesenhar } from './dyingLayer';
+import { quedaDeCorpo } from '../art/motion';
 
 /**
  * `validAttacks` e `validSpawns` saíram das props na 7.3. Eles só serviam para
@@ -60,6 +61,11 @@ export const UnitLayer: React.FC = () => {
             data-casa={`${unit.position.q},${unit.position.r}`}
             data-dono={unit.playerId}
             data-classe={unit.unitClass}
+            // O CORPO também se diz no nó: o motor já tirou o morto do
+            // tabuleiro e isto aqui é a camada de vista segurando-o até a
+            // queda acabar. Sem a marca, um roteiro não distingue peça de
+            // cadáver — e a 7.7 precisa justamente medir a queda.
+            data-corpo={dyingUnits[unit.id] ? '1' : undefined}
             initial={false}
             animate={{ 
               x: x + thrustOffset.x, 
@@ -73,14 +79,33 @@ export const UnitLayer: React.FC = () => {
             } : { type: 'spring', stiffness: 300, damping: 30 }}
             className="pointer-events-none"
           >
-            <UnitSprite 
-              unit={unit} 
-              isSelected={isSelected} 
-              animation={isThrusting ? 'attacking' : animatingUnits[unit.id]}
-              thrustTarget={isThrusting ? activeThrust!.target : undefined}
-              thrustDistance={isThrusting ? thrustDistance : undefined}
-              thrustAngle={isThrusting ? thrustAngle : undefined}
-            />
+            {/*
+              A QUEDA mora numa camada de dentro, não na de fora: a de fora
+              carrega a POSIÇÃO da peça (`x`/`y`, e a estocada), e escrever
+              `scale`/`rotate` ali brigaria com ela. Aqui o corpo tomba e
+              afunda, e quem o segura na tela até o fim é `dyingUnits`.
+              Sem isto o morto ficava de pé, inteiro, e sumia de um quadro
+              para o outro — medido em quadro congelado no navegador.
+            */}
+            <motion.g
+              // A TROCA DE `key` É O QUE FAZ A QUEDA EXISTIR. Este grupo já
+              // está montado desde que a peça era viva, e o `initial` do
+              // framer-motion só vale na MONTAGEM: sem remontar, ele escreve
+              // o alvo direto no nó (no SVG, `opacity="0"` como ATRIBUTO) e o
+              // corpo some no primeiro quadro, com o tombo rodando invisível.
+              // Medido em quadro congelado no navegador — o atributo estava lá.
+              key={dyingUnits[unit.id] ? 'corpo' : 'vivo'}
+              {...(dyingUnits[unit.id] ? quedaDeCorpo : {})}
+            >
+              <UnitSprite 
+                unit={unit} 
+                isSelected={isSelected} 
+                animation={isThrusting ? 'attacking' : animatingUnits[unit.id]}
+                thrustTarget={isThrusting ? activeThrust!.target : undefined}
+                thrustDistance={isThrusting ? thrustDistance : undefined}
+                thrustAngle={isThrusting ? thrustAngle : undefined}
+              />
+            </motion.g>
           </motion.g>
         );
       })}

@@ -8,7 +8,7 @@ import {
   AnimationType 
 } from './animationActions';
 import { beginAction } from './actionGuard';
-import { ANIMACOES_LIGADAS } from '../art/motion';
+import { ANIMACOES_LIGADAS, DURACAO } from '../art/motion';
 import type { GameStore } from './gameStore';
 
 /**
@@ -29,7 +29,12 @@ type StoreGet = () => GameStore;
 // Janela em que o clique humano fica travado para a animação ser vista. Com
 // animação desligada ela não existe: nada há para ver, e segurar o jogador
 // seria só lentidão. Ver `art/motion.ts`.
-const RESOLVE_WINDOW_MS = 1400;
+// O orçamento da §9: um ataque inteiro dura `DURACAO.ataque`, e é esse o
+// tempo que o clique fica travado. O corpo cai DEPOIS, por fora da janela —
+// morte é desenho, e o motor já tirou o morto do tabuleiro no instante do
+// golpe. Eram 1400ms fixos, que somados às ~8 ações de um turno davam os
+// 12–16s de parede que fizeram a animação ser desligada.
+const RESOLVE_WINDOW_MS = DURACAO.ataque;
 
 export const createCombatActions = (set: StoreSet, get: StoreGet) => {
   const checkAutoPass = () => {
@@ -191,9 +196,6 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         setTimeout(() => action.set({ isResolving: false }), RESOLVE_WINDOW_MS);
       }
 
-      const finalAtacante = newState.boardUnits[attackerId]?.position;
-      const andou = !!finalAtacante && (finalAtacante.q !== attacker.position.q || finalAtacante.r !== attacker.position.r);
-
       const set_ = action.set;
       if (attacker.unitClass === 'Arqueiro') {
         scheduleProjectileAnimation(set_, get, attacker, target, animations, attackMsg);
@@ -204,11 +206,11 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       } else if (attacker.unitClass === 'Assassino') {
         scheduleAssassinAttack(set_, get, attacker, target, animations, attackMsg);
       } else if (attacker.unitClass === 'Cavaleiro') {
-        scheduleHeavyMelee(set_, get, attacker, target, animations, attackMsg, attacker.position, andou);
+        scheduleHeavyMelee(set_, get, attacker, target, animations, attackMsg, attacker.position);
       } else if (attacker.unitClass === 'Rei') {
-        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg, 'gold');
+        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg);
       } else if (attacker.unitClass === 'Clerigo') {
-        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg, 'cyan');
+        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg);
       } else {
         scheduleMeleeAnimation(set_, get, attacker, target, animations, attackMsg);
       }

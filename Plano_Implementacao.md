@@ -220,12 +220,17 @@ desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
 > fase. A varredura nova cobre `ui/` e o `App`; `animations/` entra quando os
 > efeitos entrarem.
 
-### 7.7 Animação, uma a uma
+### 7.7 Animação, uma a uma — **FEITO**
 
-- [ ] Religar `ANIMACOES_LIGADAS` só depois que houver pelo menos uma animação redesenhada.
-- [ ] Cada efeito entra com orçamento (`Design_Visual.md` §9): o que informa, quanto dura, se é cancelável.
-- [ ] Ordem sugerida: dano → morte → ataque corpo a corpo → projétil → feitiços.
-- [ ] Manter o turno da IA curto: a espera por animação não pode voltar aos 12–16s sem decisão explícita.
+- [x] **Uma fonte para o TEMPO** (`client/src/art/motion.ts`), como `tokens.ts` é para a aparência: `DURACAO`, `SUAVIZACAO` (três curvas), `ORCAMENTO` e o interruptor. O jogo tinha dezoito ritmos — a Investida levava 1,6s e o ataque simples 0,7s, sem que ninguém tivesse decidido isso.
+- [x] **O orçamento é COBRADO por teste** (`art/motion.test.ts`), não prometido no documento: ataque ≤ 250ms, morte ≤ 400ms, feitiço ≤ 600ms, e as compostas têm que ser a soma das suas partes.
+- [x] **Cinco primitivas no lugar de dezessete efeitos:** `Baque` (o anel de impacto), `Corte` (um componente, quatro traços: lâmina, haste, adaga, pesado), `Projetil`, `Conjuracao` (cinco variantes) e `VeuDeNevoa`. Saíram 17 arquivos — `SpearAnimation`, `MeteorAnimation`, `ShadowSlash`, `CleaveSlash`, `OverheadSlash`, `ArcaneExplosion`… — e com eles ~110 literais de cor.
+- [x] **Uma camada só desenha tudo** (`animations/CamadaDeEfeitos.tsx`): eram quinze ramificações dentro do `HexMap`, cada uma lendo o seu campo do store.
+- [x] **`ANIMACOES_LIGADAS = true`** — religado depois dos efeitos, não antes. Com ele religado o turno da IA mede **4,0–8,8s** de parede (era 12–16s com a coreografia antiga, ~4,4s com tudo desligado).
+- [x] **`prefers-reduced-motion` nas duas metades:** a regra de `index.css` só alcança CSS, e nenhum efeito novo é CSS. `MotionConfig reducedMotion="user"` na raiz fecha a outra metade — há teste que cobra a fiação.
+- [x] **Varredura de cor estendida a `animations/`** e teste novo que lê o `index.css` do disco e falha se o `@keyframes` de combate nomear cor. (O `?raw` do Vite devolve string VAZIA para `.css`; por isso o teste lê o arquivo, e por isso existe `client/tsconfig.test.json`, que é onde o tipo `node` pode entrar sem contaminar o app.)
+- [x] **O que o olho pegou e nenhum teste pegaria**, medido em QUADRO CONGELADO no navegador (o SVG serializado no meio da animação, ver §9 do `Design_Visual.md`): o anel de impacto nascia DENTRO da medalha da peça e não aparecia; a flecha lia como poeira; e **o corpo não caía** — `quedaDeCorpo` existia e não era usado por ninguém, e quando passou a ser, o framer-motion escrevia `opacity="0"` como ATRIBUTO no SVG em vez de animar, porque `initial` só vale na montagem (hoje o grupo remonta por `key`).
+- [x] Efeitos legíveis de fora: `data-efeito`, `data-variante` e `data-corpo` no nó, como já havia `data-casa`/`data-dono`/`data-realce`. O navegador é o árbitro desta fase inteira — ele precisa conseguir dizer o que apareceu na tela e quando.
 
 ### 7.8 O peso que sobra
 
