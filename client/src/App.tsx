@@ -174,10 +174,17 @@ function App() {
           `elementFromPoint`, e no celular (uma coluna) nenhuma devolvia.
         */}
         <div className={`
-          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-none transition-all duration-400
+          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-none transition-all duration-400 max-md:w-full
           ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:opacity-0 max-md:translate-y-20' : 'opacity-100 translate-y-0'}
         `}>
-          <div className={`pointer-events-auto ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:pointer-events-none' : ''}`}>
+          {/* `max-md:w-full min-w-0`: sem isso a faixa da mão se dimensiona
+              pelo CONTEÚDO, e aí `overflow-x-auto` não rola nada — ela só
+              transborda. Medido com quatro cartas numa tela de 390: faixa de
+              416px, `scrollWidth === clientWidth`, 13px para fora de cada
+              lado. Com a mão cheia (cinco cartas) seriam 63px de cada lado, e
+              a primeira e a última carta ficariam fora do alcance do dedo, sem
+              rolagem possível. */}
+          <div className={`pointer-events-auto max-md:w-full max-md:min-w-0 ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:pointer-events-none' : ''}`}>
             <HandUI />
           </div>
         </div>
@@ -205,9 +212,21 @@ function App() {
               </svg>
             </BotaoFlutuante>
           )}
+          {/* "Ver a mão" quer dizer VER A MÃO: a faixa também se esconde
+              quando há carta ou casa escolhida, então o botão larga a escolha
+              antes de abrir. Sem isso ele não fazia nada enquanto uma carta
+              estava na mão do jogador, que é justamente quando se quer trocar
+              de carta. */}
           <BotaoFlutuante
             aceso={isHandVisible}
-            onClick={toggleHand}
+            onClick={() => {
+              if (!isHandVisible || selectedCard || selectedHex) {
+                useGameStore.setState({ selectedCard: null, selectedHex: null });
+                if (!isHandVisible) toggleHand();
+                return;
+              }
+              toggleHand();
+            }}
             title={translations[language].toggleCards}
           >
             <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

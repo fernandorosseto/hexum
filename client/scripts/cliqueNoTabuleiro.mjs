@@ -51,9 +51,19 @@ const TELAS = [
   { nome: 'celular', viewport: { width: 390, height: 844 } },
 ];
 
-/** Carta da mão coberta por outra camada. Quatro pontos, não só o centro. */
+/**
+ * Carta da mão coberta por outra camada. Quatro pontos, não só o centro —
+ * o que cobria a carta era a BORDA, e pelo centro ela passava.
+ *
+ * Carta rolada para fora da faixa não conta: ela está a um arrasto de
+ * distância, não coberta. Por isso cada ponto é testado só se cair DENTRO da
+ * parte visível da faixa.
+ */
 const cartasCobertas = (page) => page.evaluate(() => {
   const fora = [];
+  const faixa = document.querySelector('.mao-rolante');
+  const janela = faixa ? faixa.getBoundingClientRect() : null;
+  const visivel = (x, y) => !janela || (x >= janela.left && x <= janela.right && y >= janela.top && y <= janela.bottom);
   for (const carta of document.querySelectorAll('[data-carta]')) {
     const id = carta.getAttribute('data-carta');
     const caixa = carta.getBoundingClientRect();
@@ -61,6 +71,7 @@ const cartasCobertas = (page) => page.evaluate(() => {
     for (const [fx, fy] of [[0.5, 0.15], [0.5, 0.5], [0.5, 0.85], [0.85, 0.5]]) {
       const x = caixa.x + caixa.width * fx;
       const y = caixa.y + caixa.height * fy;
+      if (!visivel(x, y)) continue;
       const no = document.elementFromPoint(x, y);
       if (no && no.closest('[data-carta]') === carta) continue;
       const botao = no && no.closest('button');
@@ -75,6 +86,26 @@ const cartasCobertas = (page) => page.evaluate(() => {
     }
   }
   return fora;
+});
+
+/**
+ * A faixa da mão cabe na tela?
+ *
+ * `overflow-x-auto` não rola nada enquanto a faixa se dimensiona pelo
+ * CONTEÚDO: ela só transborda. Medido com quatro cartas numa tela de 390 —
+ * faixa de 416px, `scrollWidth === clientWidth`, 13px para fora de cada lado.
+ * Com a mão cheia a primeira e a última carta sairiam do alcance do dedo, sem
+ * rolagem possível.
+ */
+const maoCabe = (page) => page.evaluate(() => {
+  const faixa = document.querySelector('.mao-rolante');
+  if (!faixa) return { erro: 'faixa da mão não encontrada' };
+  const caixa = faixa.getBoundingClientRect();
+  return {
+    foraDaTela: Math.round(Math.max(0, -caixa.left) + Math.max(0, caixa.right - innerWidth)),
+    rola: faixa.scrollWidth > faixa.clientWidth,
+    transborda: faixa.scrollWidth > faixa.clientWidth && faixa.clientWidth > innerWidth,
+  };
 });
 
 const cobertas = (page) => page.evaluate(() => {
@@ -141,6 +172,17 @@ for (const tela of TELAS) {
     }
   } else {
     console.log(`✓ ${tela.nome}: as ${naMao} cartas da mão recebem clique`);
+  }
+
+  const faixa = await maoCabe(page);
+  if (faixa.erro) {
+    console.error(`✗ ${tela.nome}: ${faixa.erro}`);
+    falhou = true;
+  } else if (faixa.foraDaTela > 0) {
+    console.error(`✗ ${tela.nome}: a faixa da mão passa ${faixa.foraDaTela}px da tela em vez de rolar`);
+    falhou = true;
+  } else {
+    console.log(`✓ ${tela.nome}: a faixa da mão cabe na tela${faixa.rola ? ' (e rola)' : ''}`);
   }
   await page.close();
 }

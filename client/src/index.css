@@ -191,3 +191,15 @@ html[data-animacoes='off'] *::after {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
+
+/* A faixa da mão ROLA no celular, e o esmaecido nas pontas é o que diz isso.
+   Só abaixo de `md`: no desktop a mão não rola (`md:overflow-visible`) e a
+   máscara comeria a borda da primeira e da última carta. `currentColor` e não
+   uma cor — numa máscara só o ALFA conta, então a varredura de cor continua
+   valendo. */
+@media (max-width: 767px) {
+  .mao-rolante {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, currentColor 14px, currentColor calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, currentColor 14px, currentColor calc(100% - 14px), transparent 100%);
+  }
+}

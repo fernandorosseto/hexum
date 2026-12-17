@@ -443,7 +443,7 @@ export const useGameStore = create<GameStore>()(
         // Fora do PvP `myRole` é null; quem desiste é sempre o jogador local (p1).
         const loserId = state.isPvP ? (state.myRole ?? 'p1') : 'p1';
         const winnerId = loserId === 'p1' ? 'p2' : 'p1';
-        const loserName = loserId === 'p1' ? 'Azul' : 'Roxo';
+        const loserName = loserId === 'p1' ? 'Azul' : 'Vermelho';
 
         set({
           currentPhase: 'GAME_OVER',

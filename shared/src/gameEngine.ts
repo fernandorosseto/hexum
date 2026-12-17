@@ -503,8 +503,8 @@ export function consumeTime(state: GameState, playerId: string, elapsedMs: numbe
     newState.combatLogs = [];
     addCombatLog(
       newState,
-      `⏱️ ${playerId === 'p1' ? 'Blue' : 'Purple'} ran out of time and was defeated.`,
-      `⏱️ ${playerId === 'p1' ? 'Azul' : 'Roxo'} ficou sem tempo e foi derrotado.`,
+      `⏱️ ${playerId === 'p1' ? 'Blue' : 'Red'} ran out of time and was defeated.`,
+      `⏱️ ${playerId === 'p1' ? 'Azul' : 'Vermelho'} ficou sem tempo e foi derrotado.`,
     );
   }
 
@@ -523,8 +523,8 @@ function advanceToNextPlayer(newState: GameState): GameState {
     newState.winReason = 'deckout';
     addCombatLog(
       newState,
-      `📜 ${nextPlayerId === 'p1' ? 'Blue' : 'Purple'} has no cards left to draw and was defeated.`,
-      `📜 ${nextPlayerId === 'p1' ? 'Azul' : 'Roxo'} ficou sem cartas para comprar e foi derrotado.`,
+      `📜 ${nextPlayerId === 'p1' ? 'Blue' : 'Red'} has no cards left to draw and was defeated.`,
+      `📜 ${nextPlayerId === 'p1' ? 'Azul' : 'Vermelho'} ficou sem cartas para comprar e foi derrotado.`,
     );
     return newState;
   }
