@@ -221,10 +221,6 @@ export const HexMap: React.FC = () => {
 
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-transparent overflow-hidden select-none font-[Inter]">
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_50%_50%,_rgba(30,58,138,0.3),_transparent_70%)]" />
-      </div>
-
       <motion.div 
         className="absolute inset-0 flex items-center justify-center p-4 md:p-20 pt-12 md:pt-20 pb-24 md:pb-20 cursor-grab active:cursor-grabbing touch-none select-none"
         {...handlers}
@@ -245,10 +241,7 @@ export const HexMap: React.FC = () => {
             handleHexClick={handleHexClick}
           />
 
-          <UnitLayer 
-            validAttacks={validAttacks}
-            validSpawns={validSpawns}
-          />
+          <UnitLayer />
 
           <AnimatePresence>
             {activeTransfusion && (

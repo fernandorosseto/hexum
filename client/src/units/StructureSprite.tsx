@@ -2,18 +2,18 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import type { Unit } from 'shared';
 import { HEX_SIZE } from '../board/HexUtils';
-import muralhaGeloImg from '../assets/icons/muralha_gelo.png';
+import { EstruturaGlyph } from '../art/UnitGlyph';
+import { entradaDePeca } from '../art/motion';
+import { esmalteDe, PEDRA, sombraDePeca } from '../art/tokens';
+import { temaAtual } from '../art/tema';
 
 interface Props {
   unit: Unit;
   isSelected?: boolean;
-  isTargetable?: boolean;
-  targetColor?: 'red' | 'green';
   animClass?: string;
 }
 
-export const StructureSprite: React.FC<Props> = ({ unit, isSelected, isTargetable, targetColor, animClass }) => {
-  const isP1 = unit.playerId === 'p1';
+export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }) => {
   
   // Tamanho proporcional baseado no HEX_SIZE do mapa
   const size = HEX_SIZE * 2.2;
@@ -21,22 +21,19 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, isTargetabl
   // Shift ligeiramente para cima para dar o efeito 3D de elevação a partir da base do hexágono
   const y = -size * 0.58; 
 
-  const neonColor = isP1 ? '#22d3ee' : '#fb7185'; // ciano / rosa
+  const esmalte = esmalteDe(unit.playerId);
 
-  let filterGlow = 'drop-shadow(0px 8px 12px rgba(0,0,0,0.5))';
-  if (isSelected) {
-    filterGlow = `drop-shadow(0px 0px 20px ${neonColor})`;
-  } else if (isTargetable) {
-    filterGlow = targetColor === 'green' 
-      ? 'drop-shadow(0px 0px 20px rgba(34,197,94,0.85))' 
-      : 'drop-shadow(0px 0px 20px rgba(239,68,68,0.85))';
-  }
+  // Mesma regra do `UnitSprite`: só a SELEÇÃO acende, e acende em latão. O
+  // clarão verde/vermelho de "é alvo" saiu — quem diz isso é a mira no tile
+  // (`art/sinal.ts`), na cor do dono do alvo.
+  const filterGlow = isSelected
+    ? `${sombraDePeca()} drop-shadow(0px 0px 18px ${temaAtual().destaque}99)`
+    : sombraDePeca();
 
   return (
     <motion.g 
-      initial={{ scale: 0, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      exit={{ scale: 0, opacity: 0, transition: { duration: 0.3 } }}
+      {...entradaDePeca}
+      data-unit-id={unit.id}
       className={`pointer-events-none ${animClass || ''}`}
       style={{ filter: filterGlow }}
     >
@@ -46,18 +43,18 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, isTargetabl
         cy={HEX_SIZE * 0.25} 
         rx={HEX_SIZE * 0.7} 
         ry={HEX_SIZE * 0.35} 
-        fill="rgba(0, 0, 0, 0.45)" 
+        fill={PEDRA[900]}
+        fillOpacity={0.45}
         filter="blur(8px)" 
       />
 
-      {/* Imagem PNG da Muralha de Gelo com a animação mantida */}
-      <image
-        href={muralhaGeloImg}
-        x={x}
-        y={y}
-        width={size}
-        height={size}
-      />
+      {/*
+        A Muralha era um PNG de 6,4 MB — sozinho, um terço do `dist/`. Virou
+        glifo vetorial, recolorido pelo esmalte do dono. Ver `Design_Visual.md`.
+      */}
+      <g transform={`translate(${x}, ${y})`} color={esmalte.claro}>
+        <EstruturaGlyph size={size} />
+      </g>
 
       {/* HP da Muralha (Grande, posicionado de forma legível no rodapé da estrutura) */}
       <text 
@@ -66,8 +63,7 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, isTargetabl
         fontSize={HEX_SIZE * 0.23} 
         fontWeight="900" 
         textAnchor="middle" 
-        fill={isP1 ? '#ffffff' : '#cffafe'}
-        filter="drop-shadow(0px 3px 6px rgba(0,0,0,0.95))"
+        fill={PEDRA[50]}
       >
         ♥ {unit.hp}
       </text>

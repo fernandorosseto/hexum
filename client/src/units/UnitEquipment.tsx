@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArtifactIcon } from '../assets/icons/VectorIcons';
+import { LATAO, PEDRA } from '../art/tokens';
 import { HEX_SIZE } from '../board/HexUtils';
 
 interface Props {
@@ -44,10 +45,10 @@ export const UnitEquipment: React.FC<Props> = ({ artifacts, totalCount = artifac
                   width={rectSize} 
                   height={rectSize} 
                   rx={HEX_SIZE * (3 / 90)} 
-                  fill="rgba(15, 23, 42, 0.95)" 
-                  stroke="rgba(251, 191, 36, 0.8)" 
+                  fill={PEDRA[900]}
+                  fillOpacity={0.95}
+                  stroke={LATAO.base}
                   strokeWidth={strokeWidth} 
-                  filter="drop-shadow(0px 2px 4px rgba(251,191,36,0.4))" 
                 />
                 <svg 
                   x={-iconSize / 2} 
@@ -56,7 +57,7 @@ export const UnitEquipment: React.FC<Props> = ({ artifacts, totalCount = artifac
                   height={iconSize} 
                   overflow="visible"
                 >
-                  <ArtifactIcon id={artId} size={iconSize} style={{ color: '#fbbf24', filter: 'drop-shadow(0 0 4px rgba(251,191,36,0.6))' }} />
+                  <ArtifactIcon id={artId} size={iconSize} style={{ color: LATAO.claro }} />
                 </svg>
               </motion.g>
             </g>

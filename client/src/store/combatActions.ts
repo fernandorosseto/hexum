@@ -8,6 +8,7 @@ import {
   AnimationType 
 } from './animationActions';
 import { beginAction } from './actionGuard';
+import { ANIMACOES_LIGADAS } from '../art/motion';
 import type { GameStore } from './gameStore';
 
 /**
@@ -25,6 +26,9 @@ type StoreSet = (partial: Partial<GameStore> | ((state: GameStore) => Partial<Ga
 type StoreGet = () => GameStore;
 
 /** Janela máxima de animação; depois dela a UI volta a aceitar cliques. */
+// Janela em que o clique humano fica travado para a animação ser vista. Com
+// animação desligada ela não existe: nada há para ver, e segurar o jogador
+// seria só lentidão. Ver `art/motion.ts`.
 const RESOLVE_WINDOW_MS = 1400;
 
 export const createCombatActions = (set: StoreSet, get: StoreGet) => {
@@ -180,10 +184,12 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         combatLogs: [],
         // APRESENTAÇÃO: o motor já tirou o morto do tabuleiro; o desenho
         // segura o corpo até a animação de morte acabar.
-        dyingUnits: mortos,
-        isResolving: true,
+        dyingUnits: ANIMACOES_LIGADAS ? mortos : {},
+        isResolving: ANIMACOES_LIGADAS,
       });
-      setTimeout(() => action.set({ isResolving: false }), RESOLVE_WINDOW_MS);
+      if (ANIMACOES_LIGADAS) {
+        setTimeout(() => action.set({ isResolving: false }), RESOLVE_WINDOW_MS);
+      }
 
       const finalAtacante = newState.boardUnits[attackerId]?.position;
       const andou = !!finalAtacante && (finalAtacante.q !== attacker.position.q || finalAtacante.r !== attacker.position.r);
@@ -427,8 +433,8 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         selectedCard: null,
         selectedHex: null,
         animatingUnits: {},
-        dyingUnits: hasCustomAnimation ? mortos : {},
-        isResolving: hasCustomAnimation,
+        dyingUnits: hasCustomAnimation && ANIMACOES_LIGADAS ? mortos : {},
+        isResolving: hasCustomAnimation && ANIMACOES_LIGADAS,
         lastActionVfx: {
           type: 'SPELL',
           sourceId: cardId === 'spl_transfusao' ? reiConjurador?.id : undefined,
@@ -440,7 +446,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       });
       get().addLog(playMsg, currentGameState.currentTurnPlayerId);
 
-      if (hasCustomAnimation) {
+      if (hasCustomAnimation && ANIMACOES_LIGADAS) {
         // APRESENTAÇÃO: daqui para baixo nada de jogo muda. `setupAnimations`
         // liga os efeitos visuais e o timer só os desliga.
         setupAnimations();

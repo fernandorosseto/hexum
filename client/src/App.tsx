@@ -19,7 +19,7 @@ import { LoginPage } from './ui/LoginPage';
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import './index.css';
-import backgroundImg from './assets/background.jpg';
+import { Fundo } from './art/Fundo';
 
 function App() {
   const { user, loading } = useAuth();
@@ -95,15 +95,9 @@ function App() {
   }
 
   return (
-    <div
-      className="w-screen h-[100dvh] relative overflow-hidden bg-transparent"
-      style={{
-        backgroundImage: `url(${backgroundImg})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundAttachment: 'fixed'
-      }}
-    >
+    <div className="w-screen h-[100dvh] relative overflow-hidden bg-transparent">
+      {/* O fundo: gradiente + vinheta + trama vetorial, no lugar da foto. */}
+      <Fundo />
 
 
       {/* CAMADA 0: Tabuleiro fullscreen (ocupa TODA a tela) */}

@@ -1,20 +1,18 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { hexToPixel } from './HexUtils';
-import { HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { UnitSprite } from './UnitSprite';
 import { unidadesParaDesenhar } from './dyingLayer';
 
-interface UnitLayerProps {
-  validAttacks: HexCoordinates[];
-  validSpawns: HexCoordinates[];
-}
-
-export const UnitLayer: React.FC<UnitLayerProps> = ({ validAttacks, validSpawns }) => {
+/**
+ * `validAttacks` e `validSpawns` saíram das props na 7.3. Eles só serviam para
+ * decidir a cor do clarão de "é alvo" NA PEÇA, e esse clarão virou a mira no
+ * tile — que o `HexGrid` desenha, porque alvo é propriedade da CASA.
+ */
+export const UnitLayer: React.FC = () => {
   const boardUnits = useGameStore(state => state.boardUnits);
   const selectedHex = useGameStore(state => state.selectedHex);
-  const selectedCard = useGameStore(state => state.selectedCard);
   const animatingUnits = useGameStore(state => state.animatingUnits);
   const activeThrust = useGameStore(state => state.activeThrust);
   const dyingUnits = useGameStore(state => state.dyingUnits);
@@ -35,16 +33,10 @@ export const UnitLayer: React.FC<UnitLayerProps> = ({ validAttacks, validSpawns 
       {sortedUnits.map((unit) => {
         const { x, y } = hexToPixel(unit.position);
         const isSelected = selectedHex?.q === unit.position.q && selectedHex?.r === unit.position.r;
-        const isAttackTarget = validAttacks.some(at => at.q === unit.position.q && at.r === unit.position.r);
-        const isCardTarget = validSpawns.some(at => at.q === unit.position.q && at.r === unit.position.r);
-        
-        let targetColor: 'red' | 'green' = 'red';
-        if (selectedCard) {
-          const isArtifact = selectedCard.startsWith('art_');
-          const supportSpells = ['spl_aurarunica', 'spl_nevoa', 'spl_passos', 'spl_bencao', 'spl_furia'];
-          if (isArtifact || supportSpells.includes(selectedCard)) targetColor = 'green';
-        }
-
+        // "Esta casa é alvo" deixou de ser pintado na PEÇA na 7.3: quem diz
+        // isso é a mira no tile (`HexGrid` + `art/sinal.ts`), na cor do dono do
+        // alvo. Com isso foram embora o par vermelho/verde e a lista de
+        // feitiços de apoio que existia só para escolher entre os dois.
         const isThrusting = activeThrust?.attackerId === unit.id;
         let thrustOffset = { x: 0, y: 0 };
         let thrustDistance = 0;
@@ -78,8 +70,6 @@ export const UnitLayer: React.FC<UnitLayerProps> = ({ validAttacks, validSpawns 
             <UnitSprite 
               unit={unit} 
               isSelected={isSelected} 
-              isTargetable={isAttackTarget || isCardTarget}
-              targetColor={targetColor}
               animation={isThrusting ? 'attacking' : animatingUnits[unit.id]}
               thrustTarget={isThrusting ? activeThrust!.target : undefined}
               thrustDistance={isThrusting ? thrustDistance : undefined}

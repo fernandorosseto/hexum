@@ -77,4 +77,120 @@ Implementada sobre **Firebase** (Auth anônima + Firestore) em vez do par Node.j
 
 - [x] **Regra de fim por baralho:** derrota por baralho vazio implementada — quem precisa comprar e não tem carta perde, e a tela de fim de jogo informa o motivo (`winReason`). Uma partida sem abate de Rei termina por volta do turno 35.
 - [x] **Limite de tamanho de mão:** 5 cartas na virada do turno; o excedente é descartado pelo próprio jogador (fase `END_PHASE`), e a IA resolve o próprio descarte.
-- [ ] **Peso dos assets:** `hexum.png` (8,9 MB) e `muralha_gelo.png` (6,4 MB) respondem pela maior parte dos ~19 MB do `dist/`.
+- [x] **Peso dos assets, metade:** `muralha_gelo.png` (6,4 MB) e as oito artes de unidade (~3 MB) saíram na Fase 7.0 e viraram glifo vetorial. `dist/`: 19 MB → 9,6 MB. O que sobra é `hexum.png` (8,9 MB), tratado na Fase 7.8.
+
+---
+
+## Fase 7: Identidade visual
+
+A lógica está madura; agora o jogo precisa parecer um jogo. O estilo proposto, a
+paleta com valores, as técnicas de desenho e os critérios de verificação estão
+em [`Design_Visual.md`](./Design_Visual.md) — **leia antes de pegar qualquer
+item desta fase**.
+
+A ordem abaixo não é arbitrária: cada etapa só depende das anteriores, e cada
+uma é entregável sozinha. Em particular, **superfície e sinal vêm antes das
+peças**: são o que mais muda a percepção por menos desenho, e é desenhando a
+peça sobre o fundo final que se descobre se ela funciona.
+
+### 7.0 Terra arrasada · **FEITO**
+
+- [x] Remover as oito artes raster de unidade, a Muralha de Gelo e o ícone de escudo.
+- [x] Glifos vetoriais provisórios no lugar (`art/UnitGlyph.tsx`), recoloríveis por `currentColor` — a mesma peça serve aos dois jogadores.
+- [x] Tokens visuais como fonte única (`art/tokens.ts`); gradientes de medalha e `--p1-hex`/`--p2-hex` passam a ler deles.
+- [x] Interruptor de animação (`art/motion.ts`), desligado: framer-motion, CSS, Tailwind e SMIL, todos atrás dele. `prefers-reduced-motion` respeitado.
+- [x] Carta na mão passa a mostrar **o mesmo glifo** da peça no tabuleiro.
+- [x] 15 testes: toda classe desenha, nenhum glifo crava cor, nenhum raster de unidade volta, e desligar animação não muda uma regra.
+- [x] Medido: `dist/` 19 → 9,6 MB; turno da IA 12–16s → 4,4s.
+
+### 7.1 Tokens completos · **FEITO**
+
+Nada muda de aparência; tudo passa a ter um lugar.
+
+- [x] Estender `art/tokens.ts`: escala tipográfica (`TIPO`), espaçamento (`ESPACO`), elevação (`ELEVACAO`, `SOMBRA_PECA`), raio (`RAIO`) e o **chanfro de 30°** como função utilitária — `corteCss()` para o CSS e `pontosHexagonoChanfrado()` para o SVG, da mesma conta.
+- [x] Espelhar em `:root`, e o `.cortado` do CSS recebe as duas pernas do corte de `aplicarTema()` — não há segundo número para manter igual.
+- [x] Varredura de cor literal em `art/`, com teste de guarda que falha se um arquivo novo cravar cor. **A varredura de `board/` fica para a 7.3**: o que resta de literal lá é o sistema de sinal, que é justamente o que a 7.3 troca. O `client/` inteiro (painéis, menus, mão) entra na 7.6.
+
+### 7.2 A superfície: fundo, tabuleiro e tile · **FEITO**
+
+O maior ganho de percepção por menos desenho.
+
+- [x] `background.jpg` saiu. Entrou `art/Fundo.tsx`: gradiente + vinheta + trama hexagonal vetorial, parada, nas cinco telas que usavam a foto.
+- [x] Tabuleiro **claro** como padrão (`TEMA_PADRAO`), tema escuro preservado — e verificado no navegador como troca de variáveis em tempo de execução, sem recarregar e sem segundo caminho de código.
+- [x] Tile com o corte na aresta (`CHANFRO_TILE`), faixa de luminosidade estreita e uma fonte de luz do alto à esquerda — o mesmo vetor no gradiente do tile, na sombra do tabuleiro e na sombra da peça.
+- [x] Teste de tabuleiro cheio: 14 peças, badges, veneno, escudo, enjoo, realce de alcance e alvo hostil (`board/tabuleiroCheio.test.tsx`).
+- [x] 27 testes novos ao todo; `dist/` 9,6 → 9,5 MB.
+
+> Três coisas foram ajustadas depois de ver no navegador, não na prancheta: o
+> fundo claro demais (não contrastava com o tile, que era o ponto), o chanfro
+> do tile a 0,18 (virava vão largo e o tabuleiro deixava de ler como trama) e a
+> trama na escala do tabuleiro (lia como um segundo tabuleiro atrás do
+> primeiro).
+
+### 7.3 O sistema de sinal · **FEITO**
+
+Puro ganho de usabilidade; quase não é arte. Acabou sendo a etapa com mais
+desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
+
+- [x] As nove cores de sinal viraram **latão + forma** (`art/sinal.ts`): seleção = aro de latão com o corte da casa ABERTO; movimento = ponto central + aresta acesa, acromáticos; invocação = aresta tracejada; cursor = aro tracejado fino.
+- [x] Alvo deixou de ter cor própria: é a **mira**, quatro traços sobre os chanfros laterais, na cor do DONO do alvo. Vale também para casa ocupada que é alvo de carta — caso que antes não ganhava sinal nenhum no tile.
+- [x] Marcador de estado saiu do tile e foi para o anel da peça, que passou a mostrar até três.
+- [x] O par vermelho/verde sumiu do jogo inteiro: saíram os clarões de "atacável"/"alvo de apoio" do sprite, e com eles a prop `targetColor` e a lista de feitiços de apoio que existia só para escolher entre as duas cores.
+- [x] Verificado em escala de cinza, no navegador: mira, seleção e alcance continuam todos distinguíveis sem matiz nenhum.
+- [x] A varredura de cor literal chegou a `board/` e `units/`, com teste de guarda. Faltava ali o verde e o roxo do par de cor de jogador ANTIGO, vivos no aro do badge de atributo.
+
+> **O que não estava previsto:** `BuffIcon` desenhava a letra **"b"** para os
+> onze estados. Qual estado era vinha só da cor da aura no tile — veneno
+> verde, queimadura laranja, atordoamento ciano. Tirar as auras sem desenhar
+> os onze teria APAGADO a informação, não movido. Por isso a 7.3 inclui
+> `art/BuffGlyph.tsx`, com doze glifos (os onze buffs mais o enjoo de
+> invocação), e por isso ela é "latão + FORMA" e não só "menos cor".
+
+> **O que o navegador desmentiu, de novo.** A mira foi desenhada um pouco
+> para FORA da casa, e dois dos quatro traços sumiam: os tiles saem em ordem
+> de mapa, então o realce de uma casa era pintado por cima pelo tile da
+> seguinte. O `HexGrid` virou duas camadas — as 37 faces, depois todo o sinal
+> — e a mira voltou para dentro da casa. Há teste para as duas coisas.
+> E o teste de escala de cinza pegou um erro antes do navegador:
+> `LATAO.claro` sobre o tile claro dá contraste 1,55, ou seja, a casa
+> selecionada quase sumia. O latão do destaque passou a ser do TEMA (escuro no
+> claro, claro no escuro).
+
+### 7.4 As peças, uma por vez
+
+- [ ] Trazer a **folha de contato** para o repositório (`npm run arte`): todos os glifos a 96/32/20px, em esmalte e em silhueta preta. É o olho oficial do projeto.
+- [ ] Redesenhar os nove glifos na ordem do pior para o melhor. Hoje os dois mais fracos são **Lanceiro** (lê como flecha) e **Estrutura** (lê como caixa).
+- [ ] Cada peça passa pelo teste de 32px e pelo de silhueta antes de entrar.
+- [ ] O aro entalhado do p2 (identificação sem depender de cor).
+
+### 7.5 As cartas
+
+- [ ] Grade de carta (`Design_Visual.md` §6): custo em hexágono de latão, nome de uma linha, janela do glifo, faixa de tipo, regra, stats.
+- [ ] Tipo distinguido pelo **corte e pela faixa**, não por fundo colorido.
+- [ ] Aplicar a mesma carta na mão, no detalhe e no construtor de deck — um componente, três tamanhos.
+
+### 7.6 HUD, menus e tipografia
+
+- [ ] Painéis, botões, log de combate e placar com o corte e os tokens.
+- [ ] Escolher a fonte de display (a de texto pode continuar Inter) e aplicar a escala modular.
+- [ ] Tela de fim de jogo, lobby e construtor de deck alinhados.
+
+### 7.7 Animação, uma a uma
+
+- [ ] Religar `ANIMACOES_LIGADAS` só depois que houver pelo menos uma animação redesenhada.
+- [ ] Cada efeito entra com orçamento (`Design_Visual.md` §9): o que informa, quanto dura, se é cancelável.
+- [ ] Ordem sugerida: dano → morte → ataque corpo a corpo → projétil → feitiços.
+- [ ] Manter o turno da IA curto: a espera por animação não pode voltar aos 12–16s sem decisão explícita.
+
+### 7.8 O peso que sobra
+
+- [ ] `hexum.png` (8,9 MB) vira lockup **vetorial** — e com ele morre a dívida 2 inteira.
+- [ ] Alvo: `dist/` **abaixo de 1 MB**.
+- [ ] Favicon e ícones da loja saindo do mesmo vetor.
+
+### 7.9 Som
+
+- [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.
+
+> **Meta da Fase 7:** um print do jogo é reconhecível como Hexum sem o logo
+> aparecer.

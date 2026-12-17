@@ -1,31 +1,17 @@
-import {
-  reiIcon,
-  arqueiroIcon,
-  assassinoIcon,
-  cavaleiroIcon,
-  clerigoIcon,
-  lanceiroIcon,
-  magoIcon,
-  escudoIcon,
-} from '../assets/icons';
+import { GLIFOS_POR_CLASSE } from '../art/glyphMap';
 
 /**
  * Mapa centralizado de ícones por classe de unidade.
- * Eliminado a duplicação que existia em UnitSprite.tsx e CardDetailsUI.tsx.
+ *
+ * Os PNGs saíram: cada classe agora é um GLIFO vetorial de `art/UnitGlyph.tsx`,
+ * e o tabuleiro, a mão e a tela de carta leem todos do mesmo desenho — ver a
+ * `Design_Visual.md` §4. O tipo continua aceitando `string` porque artefato e
+ * feitiço ainda usam emoji; quando tiverem glifo, cai para componente só.
  */
-/** Ícone de classe: caminho de imagem ou componente SVG. */
+/** Ícone de classe: componente SVG (ou caminho de imagem, no legado). */
 export type ClassIcon = string | React.FC<{ className?: string; size?: number }>;
 
-export const CLASS_ICONS: Record<string, ClassIcon> = {
-  'Rei': reiIcon,
-  'Cavaleiro': cavaleiroIcon,
-  'Lanceiro': lanceiroIcon,
-  'Arqueiro': arqueiroIcon,
-  'Assassino': assassinoIcon,
-  'Mago': magoIcon,
-  'Alquimista': magoIcon,
-  'Clerigo': clerigoIcon,
-};
+export const CLASS_ICONS: Record<string, ClassIcon> = GLIFOS_POR_CLASSE;
 
 /**
  * Mapa de cores temáticas para arte das cartas (usado em CardDetailsUI).
@@ -45,7 +31,7 @@ export const UNIT_ART_COLORS: Record<string, { bg: string, glow: string, border:
  * Ícones de artefatos (emojis ou imagens)
  */
 export const ARTIFACT_ICONS: Record<string, string> = {
-  art_escudo: escudoIcon,
+  art_escudo: '🛡️',
   art_montante: '⚔️',
   art_arco: '🏹',
   art_adagas: '🗡️',

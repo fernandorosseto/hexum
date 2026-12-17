@@ -1,5 +1,6 @@
 import React from 'react';
 import { HEX_SIZE } from '../board/HexUtils';
+import { ESMALTE, esmalteDe, LATAO, PEDRA, RAIO } from '../art/tokens';
 
 interface Props {
   unit: {
@@ -12,12 +13,21 @@ interface Props {
 }
 
 export const UnitBadges: React.FC<Props> = ({ unit, isAttackSpent }) => {
-  const isP1 = unit.playerId === 'p1';
   const hpPercent = Math.max(0, (unit.hp / unit.maxHp) * 100);
 
-  const attackColor = !isAttackSpent ? '#fde047' : '#64748b';
-  const hpColor = hpPercent > 60 ? '#4ade80' : hpPercent > 30 ? '#fde047' : '#f87171';
-  const borderColor = isP1 ? '#0b622f' : '#602471';
+  // O ataque: latão quando ainda há golpe, pedra quando já foi gasto. Era
+  // amarelo e cinza-ardósia escolhidos aqui dentro.
+  const attackColor = !isAttackSpent ? LATAO.claro : PEDRA[400];
+  // A VIDA mantém matiz, e é a única coisa do jogo que mantém: o número está
+  // escrito ao lado, então a cor é redundante, não a informação. Em escala de
+  // cinza o badge continua legível — que é a regra da 7.3.
+  // O vermelho de "está morrendo" é o esmalte do p2, não uma cor nova: o jogo
+  // tem duas tintas, e inventar uma terceira para a vida reabriria a conta de
+  // cores que a 7.3 fechou.
+  const hpColor = hpPercent > 60 ? PEDRA[50] : hpPercent > 30 ? LATAO.claro : ESMALTE.p2.claro;
+  // O aro do badge diz de quem é a peça — e dizia em VERDE e ROXO, que eram o
+  // par de cor de jogador antigo sobrevivendo num canto. Agora é o esmalte.
+  const borderColor = esmalteDe(unit.playerId).claro;
 
   // Proporções dinâmicas com base no HEX_SIZE
   const rBase = HEX_SIZE * (70 / 90);
@@ -25,7 +35,7 @@ export const UnitBadges: React.FC<Props> = ({ unit, isAttackSpent }) => {
   
   const width = HEX_SIZE * (120 / 90);
   const height = HEX_SIZE * (38 / 90);
-  const rx = HEX_SIZE * (12 / 90);
+  const rx = RAIO.minimo;
   const strokeWidth = HEX_SIZE * (3 / 90);
   const fontSize = HEX_SIZE * (22 / 90);
 
@@ -41,15 +51,14 @@ export const UnitBadges: React.FC<Props> = ({ unit, isAttackSpent }) => {
         width={width} 
         height={height} 
         rx={rx} 
-        fill="#020617" 
-        stroke={borderColor} 
-        strokeWidth={strokeWidth} 
-        filter="drop-shadow(0px 4px 10px rgba(0,0,0,0.8))" 
+        fill={PEDRA[900]}
+        stroke={borderColor}
+        strokeWidth={strokeWidth}
       />
       <text x={-textXOffset} y={textYOffset} fontSize={fontSize} fontWeight="900" textAnchor="middle" fill={attackColor}>
         ⚔ {unit.attack}
       </text>
-      <text x="0" y={separatorYOffset} fontSize={fontSize} textAnchor="middle" fill="#64748b">|</text>
+      <text x="0" y={separatorYOffset} fontSize={fontSize} textAnchor="middle" fill={PEDRA[400]}>|</text>
       <text x={textXOffset} y={textYOffset} fontSize={fontSize} fontWeight="900" textAnchor="middle" fill={hpColor}>
         ♥ {unit.hp}
       </text>

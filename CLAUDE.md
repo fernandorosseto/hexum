@@ -66,6 +66,13 @@ tests/
   firestoreRules.test.ts   regras de segurança contra o emulador
 
 client/src/
+  art/tokens.ts            paleta, o corte de 30°, a grade, tipografia, espaço,
+                           elevação e os dois TEMAS — FONTE ÚNICA da aparência
+  art/tema.ts              aplica o tema no <html>; `varTema` leva a reserva junto
+  art/Fundo.tsx            o fundo: gradiente + vinheta + trama vetorial
+  art/UnitGlyph.tsx        os glifos das unidades (vetor, recolorível)
+  art/glyphMap.ts          classe → glifo, como dado
+  art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
   store/gameStore.ts       Zustand + persist + subscribeWithSelector
   store/combatActions.ts   wrappers que chamam o motor e agendam animações
   store/sandboxActions.ts  ferramentas do modo Sandbox
@@ -195,6 +202,50 @@ client/src/
   a forma exata do bug que a §3.2 existe para impedir. Artefato novo não precisa
   de linha de motor: há teste que registra um em tempo de execução e cobra o
   efeito.
+- **A SUPERFÍCIE É CLARA e o TEMA é troca de token, não segundo código.**
+  O padrão é o tabuleiro claro sobre mesa escura (`TEMA_PADRAO = 'claro'` em
+  `art/tokens.ts`): a parte clara é o TABULEIRO, e o fundo escurece justamente
+  para ele ter onde aparecer — a primeira versão pôs os dois em pedra clara e o
+  tabuleiro sumiu dentro do fundo. Nenhum componente pergunta "estou no
+  escuro?": todos leem `varTema(...)`, que devolve `var(--tema-x, reserva)`,
+  e `aplicarTema()` escreve as variáveis no `<html>` antes do primeiro render,
+  como `aplicarModoDeAnimacao` faz com a animação. Verificado no navegador:
+  trocar as variáveis vira o tabuleiro inteiro sem recarregar.
+  O corte de 30° também tem uma fonte só — `pontosHexagonoChanfrado` para o
+  SVG, `corteCss` para o CSS, e as duas pernas do `.cortado` são escritas por
+  `aplicarTema` a partir de `CORTE_TAN`. Não crave um `clip-path` à mão.
+  O chanfro do TILE é menor que o de painel (`CHANFRO_TILE`): no tabuleiro o
+  corte vira vão entre casas, e largo demais o tabuleiro deixa de ler como
+  trama hexagonal.
+- **SINAL É FORMA, NÃO COR — e o estado é da PEÇA, não da casa.**
+  O tabuleiro tinha nove cores de sinal, e as duas principais eram verde
+  ("pode mover") e vermelho ("pode atacar") — o par que o daltonismo mais
+  comum apaga. Pior: o vermelho de alvo era o MESMO vermelho do p2. Hoje
+  (`client/src/art/sinal.ts`): seleção = aro de latão com o corte aberto;
+  movimento = ponto central + aresta, ACROMÁTICOS; invocação = tracejado;
+  alvo = quatro traços de mira nos chanfros, na cor do DONO do alvo. Realce
+  novo precisa de uma FORMA própria, e tem que sobreviver a `grayscale(1)`.
+  Estado (veneno, escudo, enjoo…) desenha no anel da peça, com glifo próprio
+  em `art/BuffGlyph.tsx` — nunca volte a pintar a casa para dizer o que a
+  peça tem. E o `HexGrid` desenha em DUAS camadas, as 37 faces e depois todo
+  o sinal: junto por casa, o realce de uma some atrás do tile da seguinte.
+- **A APARÊNCIA SAI DOS TOKENS, e a arte é vetor.** `client/src/art/tokens.ts`
+  é a fonte única de cor, do chanfro de 30° e da grade; `art/UnitGlyph.tsx` é o
+  único lugar onde existe desenho de unidade. Não crave cor num componente e não
+  volte a pôr PNG de unidade: eram 3 MB de arte raster, dois pares de cor de
+  jogador rodando juntos (ciano/rosa no sprite, verde/roxo no `--p1-hex`) e nove
+  cores de sinal no tabuleiro. O glifo pinta por `currentColor` — é o que faz a
+  MESMA peça servir ao p1 e ao p2 sem segunda arte, e há teste que falha se
+  alguém cravar cor. Trocar a arte de uma classe é trocar o caminho em
+  `UnitGlyph.tsx` e mais nada. Ver `Design_Visual.md`.
+- **A animação está DESLIGADA de propósito**, em `art/motion.ts`
+  (`ANIMACOES_LIGADAS = false`), para ser redesenhada uma a uma. Desligar é
+  seguro pelo mesmo motivo de sempre: animação é apresentação e não escreve
+  regra. Quem religar põe `true` e nada mais — o interruptor cobre
+  framer-motion, CSS, Tailwind e SMIL de uma vez. Os testes que guardam a
+  coreografia antiga (`presentation.test.ts`, `cadeiaCorpo.test.tsx`) rodam com
+  o módulo mockado em `true`: a rede tem que estar viva justamente na hora de
+  religar. Efeito medido de desligar: turno da IA de 12–16s para ~4,4s.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -212,6 +263,7 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
 - **Progressão single-player:** [`Progressao_SinglePlayer.md`](./Progressao_SinglePlayer.md).
 - **Mecânicas e a IA:** [`Mecanicas_e_IA.md`](./Mecanicas_e_IA.md).
+- **Identidade visual:** [`Design_Visual.md`](./Design_Visual.md).
 
 ---
 
@@ -365,10 +417,13 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    carrega o estado, valida o turno, roda o redutor de `shared/` e grava o
    documento público + um documento privado por jogador. Isso exige **plano
    Blaze** (pós-pago; a cota gratuita cobre o uso de um jogo desse porte).
-2. **Assets pesados.** `hexum.png` (8,9 MB) e `muralha_gelo.png` (6,4 MB)
-   respondem pela maior parte dos ~19 MB do `dist/`. Reexportar em WebP/AVIF na
-   resolução real de uso é a maior economia disponível — não foi feito porque
-   mexe em arte.
+2. **Assets pesados — quase toda resolvida.** `muralha_gelo.png` (6,4 MB), as
+   oito artes de unidade (~3 MB) e `background.jpg` saíram: viraram glifo e
+   fundo vetoriais, e `dist/` caiu de 19 MB para 9,5 MB. O que sobra é
+   `hexum.png` (8,9 MB), o logo do menu — ou seja, **a dívida inteira é um
+   arquivo só** —, que a Fase 7.8 do plano troca por um lockup vetorial.
+   Não é "reexportar em WebP": é desenhar de novo em vetor, que é o que faz o
+   logo funcionar a 32px no favicon e a 1200px na loja.
 3. **Efeitos probabilísticos quase invisíveis.** `checkEffectTrigger` devolve
    `(1 + roundsInField) / 100` — 1% no turno de invocação. É a chance de Atordoar
    do Cavaleiro e do Arqueiro, de Empurrar do Lanceiro, do Escudo Sagrado e da

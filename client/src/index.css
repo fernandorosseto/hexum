@@ -2,8 +2,34 @@
 @import "tailwindcss";
 
 :root {
-  --p1-hex: #0b622f;
-  --p2-hex: #602471;
+  /* Espelha `art/tokens.ts`. Eram verde e roxo aqui enquanto o tabuleiro
+     desenhava ciano e rosa — dois pares de cor de jogador no mesmo jogo. */
+  --p1-hex: #2e6fa8;
+  --p2-hex: #a83a3a;
+  --latao-claro: #e0b056;
+  --latao: #c8912f;
+  --latao-escuro: #a97c2c;
+  --pedra-900: #14181d;
+  --pedra-800: #1b2027;
+  --pedra-700: #232a33;
+  --pedra-600: #2e3742;
+  --pedra-400: #5c6977;
+  --pedra-300: #8e9aa8;
+  --pedra-200: #c4cdd8;
+  --pedra-100: #dde3ea;
+  --pedra-50: #f2f5f8;
+
+  /* O CORTE a 30°, como `clip-path` pronto. Espelha `corteCss()` de
+     `art/tokens.ts`: a perna vertical é a horizontal × tan(30°). Quem quiser o
+     corte em CSS usa `.cortado`, abaixo, e não redesenha o polígono. */
+  --corte-perna: 16px;
+  --corte-altura: 9.24px;
+
+  /* As do TEMA são escritas em tempo de execução por `art/tema.ts`. Estas são
+     a reserva, para o caso de o CSS chegar antes do script. */
+  --tema-fundo-de: #dde3ea;
+  --tema-fundo-para: #c4cdd8;
+
   font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
@@ -21,11 +47,28 @@ body {
   min-width: 320px;
   min-height: 100dvh;
   height: 100dvh;
-  background-image: url('./assets/background.jpg');
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
+  /* A fotografia saiu (ver `art/Fundo.tsx`). O que fica aqui é só a cor de
+     base, para não haver um lampejo branco antes de o React montar. */
+  background: linear-gradient(145deg, var(--tema-fundo-de) 0%, var(--tema-fundo-para) 100%);
   overflow: hidden;
+}
+
+/*
+ * O CORTE, em CSS. Mesma geometria de `pontosHexagonoChanfrado` no SVG do
+ * tile: os cantos cortados a 30°, nunca arredondados. É o que faz um painel e
+ * uma casa do tabuleiro serem reconhecíveis como o mesmo jogo.
+ */
+.cortado {
+  clip-path: polygon(
+    var(--corte-perna) 0,
+    calc(100% - var(--corte-perna)) 0,
+    100% var(--corte-altura),
+    100% calc(100% - var(--corte-altura)),
+    calc(100% - var(--corte-perna)) 100%,
+    var(--corte-perna) 100%,
+    0 calc(100% - var(--corte-altura)),
+    0 var(--corte-altura)
+  );
 }
 
 /* Animações de Combate */
@@ -69,6 +112,38 @@ body {
 }
 
 .animate-lightning { animation: lightning-strike 0.5s ease-out; }
+
+/*
+ * CHAVE GERAL DE ANIMAÇÃO.
+ *
+ * `art/motion.ts` escreve `data-animacoes` no <html>. Em "off" o jogo inteiro
+ * para: pega os `@keyframes` daqui de cima, os utilitários do Tailwind
+ * (`animate-pulse`, `animate-ping`, `animate-spin`) e toda transição de CSS,
+ * inclusive em componente que ninguém se lembra de ter escrito. O que não
+ * passa por CSS — framer-motion e SMIL — é desligado no TSX.
+ *
+ * Nada aqui toca estado de jogo: animação sempre foi apresentação.
+ */
+html[data-animacoes='off'] *,
+html[data-animacoes='off'] *::before,
+html[data-animacoes='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/*
+ * E o respeito à preferência do sistema, que faltava: quem pede menos
+ * movimento no sistema operacional tem direito a ele aqui também.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* Utilitário: esconde scrollbar mantendo scroll funcional */
 .scrollbar-hide {

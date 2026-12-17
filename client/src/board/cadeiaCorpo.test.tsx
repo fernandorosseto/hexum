@@ -7,6 +7,21 @@ import { makeState, makeUnit, hex } from 'shared/src/testUtils';
 import { setRng, resetRng } from 'shared/src/rng';
 
 /**
+ * A COREOGRAFIA FICA LIGADA AQUI DE PROPÓSITO.
+ *
+ * O jogo está com `ANIMACOES_LIGADAS = false` enquanto a animação é
+ * redesenhada (ver `art/motion.ts`), mas estes testes são a rede que impede a
+ * volta do bug mais caro do projeto — a animação sendo dona do estado de jogo.
+ * Apagá-los junto com a animação seria perder a rede exatamente quando ela vai
+ * ser mais necessária: na hora de religar. Então o módulo entra mockado.
+ */
+vi.mock('../art/motion', async (original) => ({
+  ...(await original<typeof import('../art/motion')>()),
+  ANIMACOES_LIGADAS: true,
+}));
+
+
+/**
  * A CADEIA INTEIRA: ataque → store → desenho.
  *
  * Os testes anteriores cobriam as duas metades separadamente (o wrapper
@@ -16,7 +31,7 @@ import { setRng, resetRng } from 'shared/src/rng';
 describe('o corpo aparece na tela depois de um ataque de verdade', () => {
   const desenha = () => render(
     <svg>
-      <UnitLayer validAttacks={[]} validSpawns={[]} />
+      <UnitLayer />
     </svg>,
   );
 
@@ -41,13 +56,13 @@ describe('o corpo aparece na tela depois de um ataque de verdade', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); resetRng(); });
 
   it('logo depois do golpe os dois ainda estão desenhados', () => {
-    expect(desenha().container.querySelectorAll('image').length).toBe(4);
+    expect(desenha().container.querySelectorAll('[data-unit-id]').length).toBe(4);
 
     useGameStore.getState().attemptAttack('cav', 'alvo');
 
     expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
     const depois = desenha();
-    expect(depois.container.querySelectorAll('image').length).toBe(4);
+    expect(depois.container.querySelectorAll('[data-unit-id]').length).toBe(4);
     expect(depois.container.textContent).toContain('♥ 0');
   });
 
@@ -55,9 +70,9 @@ describe('o corpo aparece na tela depois de um ataque de verdade', () => {
     useGameStore.getState().attemptAttack('cav', 'alvo');
 
     vi.advanceTimersByTime(300);
-    expect(desenha().container.querySelectorAll('image').length).toBe(4);
+    expect(desenha().container.querySelectorAll('[data-unit-id]').length).toBe(4);
 
     vi.runAllTimers();
-    expect(desenha().container.querySelectorAll('image').length).toBe(3);
+    expect(desenha().container.querySelectorAll('[data-unit-id]').length).toBe(3);
   });
 });

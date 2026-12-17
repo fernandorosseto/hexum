@@ -60,28 +60,3 @@ export const ArtifactIcon: React.FC<IconProps> = ({ id: _id, size = 32, classNam
   );
 };
 
-// ────────────────────────────────────────────────────────
-// STATUS / BUFFS (BUFFS E DEBUFFS) -> Letra 'b' em cor Bronze (Bronze)
-// ────────────────────────────────────────────────────────
-export const BuffIcon: React.FC<IconProps> = ({ id: _id, size = 16, className = '', style }) => {
-  return (
-    <svg 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      className={className}
-      style={{ width: size, height: size, ...style }}
-    >
-      <text 
-        x="12" 
-        y="17.5" 
-        fontSize="16" 
-        fontWeight="900" 
-        fontFamily="system-ui, -apple-system, sans-serif"
-        textAnchor="middle" 
-        fill={style?.color || '#cd7f32'}
-      >
-        b
-      </text>
-    </svg>
-  );
-};

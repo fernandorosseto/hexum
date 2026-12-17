@@ -1,0 +1,244 @@
+/**
+ * TOKENS VISUAIS — fonte única da aparência do jogo.
+ *
+ * Regra: nenhum componente inventa cor, raio, ângulo ou espaçamento. Tudo sai
+ * daqui (ou do `:root` do `index.css`, que espelha estes mesmos valores para o
+ * CSS). Era a falta disso que deixava o jogo com nove cores de sinal e dois
+ * pares de cor de jogador ao mesmo tempo (ciano/rosa no sprite, verde/roxo no
+ * `--p1-hex`).
+ *
+ * O documento que explica as escolhas é `Design_Visual.md`.
+ */
+
+/**
+ * Pedra: a superfície. Só o tabuleiro, os painéis e o texto usam esta escala.
+ *
+ * `200` não estava na tabela original do `Design_Visual.md`: entrou na 7.2
+ * porque o fundo claro precisa de um degrau entre `100` e `300` — `300` é
+ * escuro demais para fundo e `100` não contrasta com o tile. O documento foi
+ * atualizado junto.
+ */
+export const PEDRA = {
+  900: '#14181D',
+  800: '#1B2027',
+  700: '#232A33',
+  600: '#2E3742',
+  400: '#5C6977',
+  300: '#8E9AA8',
+  200: '#C4CDD8',
+  100: '#DDE3EA',
+  50: '#F2F5F8',
+} as const;
+
+/** Latão: o ÚNICO metal, e o único brilho do jogo. Usado com parcimônia. */
+export const LATAO = {
+  claro: '#E0B056',
+  base: '#C8912F',
+  escuro: '#A97C2C',
+} as const;
+
+/**
+ * Esmalte: a cor de quem é a peça. Duas tintas, e só duas.
+ * O jogo inteiro identifica dono por ESTA cor — não por ciano/rosa num lugar e
+ * verde/roxo em outro.
+ */
+export const ESMALTE = {
+  p1: { base: '#2E6FA8', claro: '#5FA3D9', escuro: '#1C4568' },
+  p2: { base: '#A83A3A', claro: '#D96A5F', escuro: '#6E2222' },
+} as const;
+
+/**
+ * O CORTE. A assinatura geométrica: todo canto do jogo é cortado em 30°, nunca
+ * arredondado — é o ângulo do hexágono do tabuleiro propagado para a UI.
+ * `CHANFRO` é a fração do lado que o corte come (os dois cantos somados).
+ */
+export const CHANFRO = 0.18;
+/**
+ * O chanfro do TILE é menor que o dos painéis, e não por gosto: no tabuleiro
+ * o corte vira VÃO entre casas vizinhas (duas casas cortam o mesmo canto), e a
+ * 0,18 o vão fica largo a ponto de o tabuleiro parar de ler como uma trama
+ * hexagonal e virar um punhado de octógonos soltos. Medido no navegador.
+ */
+export const CHANFRO_TILE = 0.09;
+/** Ângulos permitidos no desenho. Qualquer traço fora disso sai da família. */
+export const ANGULOS = [0, 30, 60, 90, 120, 150] as const;
+/**
+ * O corte é de 30° *medidos da horizontal*, que é o ângulo das arestas
+ * inclinadas de um hexágono de bico para cima — por isso a perna vertical do
+ * corte é menor que a horizontal, e não é um chanfro de 45°.
+ */
+export const CORTE_TAN = Math.tan(Math.PI / 6);
+
+/** A grade em que todo glifo é desenhado. Ver `UnitGlyph.tsx`. */
+export const GRADE = { lado: 24, margem: 2, traco: 2 } as const;
+
+/** Escala tipográfica modular. Nada de tamanho intermediário inventado. */
+export const TIPO = {
+  micro: 12,
+  corpo: 14,
+  base: 16,
+  titulo: 20,
+  display: 28,
+  rastreio: { normal: '0', largo: '0.08em', titulo: '0.3em' },
+  peso: { normal: 400, forte: 600, negro: 700, display: 900 },
+} as const;
+
+/** Espaçamento. Múltiplos de 4, que é a metade do passo do glifo. */
+export const ESPACO = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 40 } as const;
+
+/**
+ * Raio de canto. Quase zero de propósito: o jogo corta cantos, não os
+ * arredonda (ver `corteCss`). `pilula` existe só para o que É redondo —
+ * medalha de peça, avatar, badge numérico.
+ */
+export const RAIO = { nenhum: 0, minimo: 2, pilula: 9999 } as const;
+
+/**
+ * Elevação. UMA fonte de luz, do alto à esquerda — por isso toda sombra cai
+ * para baixo e para a direita. É a consistência da luz que lê como "polido";
+ * não é brilho.
+ */
+export const ELEVACAO = {
+  nenhuma: 'none',
+  baixa: '2px 3px 6px rgba(20, 24, 29, 0.18)',
+  media: '4px 6px 16px rgba(20, 24, 29, 0.22)',
+  alta: '8px 12px 32px rgba(20, 24, 29, 0.30)',
+} as const;
+
+/**
+ * A sombra da peça sobre o tabuleiro, em partes: curta, porque a peça está
+ * APOIADA nele, e deslocada para baixo e para a direita como todas as outras.
+ * Em partes porque SVG a consome por `drop-shadow()` e CSS por `box-shadow`, e
+ * um valor só para os dois significaria recortar string em tempo de execução.
+ */
+export const SOMBRA_PECA = { dx: 3, dy: 4, desfoque: 8, cor: 'rgba(20, 24, 29, 0.35)' } as const;
+
+/** A mesma sombra como filtro de SVG. */
+export const sombraDePeca = (): string =>
+  `drop-shadow(${SOMBRA_PECA.dx}px ${SOMBRA_PECA.dy}px ${SOMBRA_PECA.desfoque}px ${SOMBRA_PECA.cor})`;
+
+/**
+ * TEMA. O tabuleiro claro é o padrão (ver `Design_Visual.md` §3): superfície
+ * clara, peça escura, latão como único brilho. O tema escuro continua
+ * existindo, e é uma troca destes valores — não uma segunda folha de estilo.
+ *
+ * `faceAlta`/`faceBaixa` são as duas pontas da faixa de luminosidade do tile,
+ * e a faixa é ESTREITA de propósito: o tabuleiro inteiro vive em ~10% de
+ * variação de valor, senão compete com a peça e perde.
+ */
+export interface Tema {
+  /**
+   * O latão do SINAL, escolhido por tema e não por gosto: `LATAO.claro` sobre
+   * o tile claro dá contraste 1,55 — a casa selecionada quase some em escala
+   * de cinza, que é justamente o que a 7.3 existe para impedir. O escuro dá
+   * 2,90 no tema claro e 3,87 no escuro. Há teste cobrando isso.
+   */
+  destaque: string;
+  fundoDe: string;
+  fundoPara: string;
+  vinheta: string;
+  trama: string;
+  faceAlta: string;
+  faceBaixa: string;
+  aresta: string;
+  aro: string;
+  texto: string;
+  textoFraco: string;
+}
+
+export const TEMAS: Record<'claro' | 'escuro', Tema> = {
+  claro: {
+    destaque: LATAO.escuro,
+    fundoDe: PEDRA[300],
+    fundoPara: PEDRA[400],
+    vinheta: 'rgba(20, 24, 29, 0.22)',
+    trama: 'rgba(20, 24, 29, 0.04)',
+    faceAlta: PEDRA[50],
+    faceBaixa: PEDRA[100],
+    aresta: PEDRA[300],
+    aro: PEDRA[600],
+    texto: PEDRA[900],
+    textoFraco: PEDRA[400],
+  },
+  escuro: {
+    destaque: LATAO.claro,
+    fundoDe: PEDRA[900],
+    fundoPara: PEDRA[800],
+    vinheta: 'rgba(0, 0, 0, 0.45)',
+    trama: 'rgba(242, 245, 248, 0.04)',
+    faceAlta: PEDRA[600],
+    faceBaixa: PEDRA[700],
+    aresta: PEDRA[400],
+    aro: PEDRA[900],
+    texto: PEDRA[50],
+    textoFraco: PEDRA[300],
+  },
+};
+
+/** O tema padrão. Trocar aqui troca o jogo inteiro. */
+export const TEMA_PADRAO: 'claro' | 'escuro' = 'claro';
+
+/** Cor de esmalte de um jogador. */
+export function esmalteDe(playerId: string) {
+  return playerId === 'p1' ? ESMALTE.p1 : ESMALTE.p2;
+}
+
+/**
+ * O corte em CSS. Devolve um `clip-path` de octógono: os quatro cantos
+ * cortados a 30°, a perna vertical derivada da horizontal por `CORTE_TAN`.
+ * É a MESMA geometria de `pontosHexagonoChanfrado`, que é o ponto de ter uma
+ * função só — painel e tile cortam igual porque cortam daqui.
+ */
+export function corteCss(perna = 16): string {
+  const a = perna;
+  const b = Number((perna * CORTE_TAN).toFixed(2));
+  return [
+    `polygon(${a}px 0, calc(100% - ${a}px) 0`,
+    `100% ${b}px, 100% calc(100% - ${b}px)`,
+    `calc(100% - ${a}px) 100%, ${a}px 100%`,
+    `0 calc(100% - ${b}px), 0 ${b}px)`,
+  ].join(', ');
+}
+
+/** Os seis vértices de um hexágono de bico para cima, para `points` de SVG. */
+export function pontosHexagono(raio: number): string {
+  const pontos: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const rad = (Math.PI / 180) * (60 * i - 30);
+    pontos.push(`${(raio * Math.cos(rad)).toFixed(2)},${(raio * Math.sin(rad)).toFixed(2)}`);
+  }
+  return pontos.join(' ');
+}
+
+/**
+ * O mesmo hexágono com os seis cantos cortados — o tile do tabuleiro.
+ *
+ * Cada vértice vira dois pontos, recuados ao longo das DUAS arestas vizinhas,
+ * então as doze arestas resultantes continuam nos ângulos do hexágono: não há
+ * como sair da família por acidente. `corte` é a fração do lado comida pelos
+ * dois cantos somados, logo o recuo por canto é metade dela.
+ */
+export function pontosHexagonoChanfrado(raio: number, corte = CHANFRO): string {
+  const v: Array<[number, number]> = [];
+  for (let i = 0; i < 6; i++) {
+    const rad = (Math.PI / 180) * (60 * i - 30);
+    v.push([raio * Math.cos(rad), raio * Math.sin(rad)]);
+  }
+  const t = corte / 2;
+  const pontos: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const atual = v[i];
+    const anterior = v[(i + 5) % 6];
+    const proximo = v[(i + 1) % 6];
+    const para = ([x, y]: [number, number]) => `${x.toFixed(2)},${y.toFixed(2)}`;
+    pontos.push(para([
+      atual[0] + (anterior[0] - atual[0]) * t,
+      atual[1] + (anterior[1] - atual[1]) * t,
+    ]));
+    pontos.push(para([
+      atual[0] + (proximo[0] - atual[0]) * t,
+      atual[1] + (proximo[1] - atual[1]) * t,
+    ]));
+  }
+  return pontos.join(' ');
+}

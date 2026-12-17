@@ -21,7 +21,7 @@ describe('UnitLayer desenha os corpos', () => {
 
   const desenha = () => render(
     <svg>
-      <UnitLayer validAttacks={[]} validSpawns={[]} />
+      <UnitLayer />
     </svg>,
   );
 
@@ -38,7 +38,7 @@ describe('UnitLayer desenha os corpos', () => {
 
   it('sem corpo, desenha só quem está no tabuleiro', () => {
     const { container } = desenha();
-    expect(container.querySelectorAll('image').length).toBe(1);
+    expect(container.querySelectorAll('[data-unit-id]').length).toBe(1);
   });
 
   it('o corpo continua desenhado depois de sair do tabuleiro', () => {
@@ -46,16 +46,16 @@ describe('UnitLayer desenha os corpos', () => {
 
     const { container } = desenha();
 
-    expect(container.querySelectorAll('image').length).toBe(2);
+    expect(container.querySelectorAll('[data-unit-id]').length).toBe(2);
     // E com a vida zerada: é o que o tabuleiro mostrava antes da separação.
     expect(container.textContent).toContain('♥ 0');
   });
 
   it('o corpo some quando a animação limpa a camada', () => {
     useGameStore.setState({ dyingUnits: { morto } });
-    expect(desenha().container.querySelectorAll('image').length).toBe(2);
+    expect(desenha().container.querySelectorAll('[data-unit-id]').length).toBe(2);
 
     useGameStore.setState({ dyingUnits: {} });
-    expect(desenha().container.querySelectorAll('image').length).toBe(1);
+    expect(desenha().container.querySelectorAll('[data-unit-id]').length).toBe(1);
   });
 });

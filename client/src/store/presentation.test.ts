@@ -5,6 +5,20 @@ import { makeState, makeUnit, hex } from 'shared/src/testUtils';
 import { setRng, resetRng } from 'shared/src/rng';
 
 /**
+ * A COREOGRAFIA FICA LIGADA AQUI DE PROPÓSITO.
+ *
+ * O jogo está com `ANIMACOES_LIGADAS = false` enquanto a animação é
+ * redesenhada (ver `art/motion.ts`), mas estes testes são a rede que impede a
+ * volta do bug mais caro do projeto — a animação sendo dona do estado de jogo.
+ * Apagá-los junto com a animação seria perder a rede exatamente quando ela vai
+ * ser mais necessária: na hora de religar. Então o módulo entra mockado.
+ */
+vi.mock('../art/motion', async (original) => ({
+  ...(await original<typeof import('../art/motion')>()),
+  ANIMACOES_LIGADAS: true,
+}));
+
+/**
  * SEPARAÇÃO SIMULAÇÃO / APRESENTAÇÃO
  *
  * O contrato que estes testes trancam: quando um wrapper volta, o estado de
