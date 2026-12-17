@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArtifactIcon } from '../assets/icons/VectorIcons';
+import { CardGlyph } from '../art/CardGlyph';
 import { LATAO, PEDRA } from '../art/tokens';
 import { HEX_SIZE } from '../board/HexUtils';
 
@@ -57,7 +57,12 @@ export const UnitEquipment: React.FC<Props> = ({ artifacts, totalCount = artifac
                   height={iconSize} 
                   overflow="visible"
                 >
-                  <ArtifactIcon id={artId} size={iconSize} style={{ color: LATAO.claro }} />
+                  {/* O MESMO glifo que a carta do artefato mostra na mão: o
+                      anel da peça passou a dizer QUAL artefato está equipado,
+                      e não só que há um. Era a letra "a" para os dez. */}
+                  <g style={{ color: LATAO.claro }}>
+                    <CardGlyph cardId={artId} size={iconSize} />
+                  </g>
                 </svg>
               </motion.g>
             </g>

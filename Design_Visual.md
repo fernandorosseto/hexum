@@ -290,6 +290,51 @@ Tipografia: uma fonte de display para nomes, uma de texto para regras, escala
 modular (12 / 14 / 16 / 20 / 28). Hoje é Inter em tudo, o que é defensável e
 quase certamente deve ficar até a Fase 7.6.
 
+### O corte diz o tipo, e sobrevive à escala de cinza
+
+Tudo isso está feito desde a 7.5, em `client/src/ui/Carta.tsx`. O que a regra
+"corte e faixa" virou, concretamente:
+
+| Tipo | Cantos cortados | Por quê |
+| --- | --- | --- |
+| Unidade | os quatro | é a mesma forma do tile e da peça: o que entra em campo |
+| Artefato | só os de baixo | a carta lê como objeto **apoiado** |
+| Feitiço | só os de cima | lê como algo que **vem do alto** |
+
+Os três saem de `corteCss(perna, cantos)` em `art/tokens.ts`, do mesmo
+`CORTE_TAN`. **Não escreva um `clip-path` no componente** — variante nova
+entra na função, que é a fonte única do corte de 30° (CLAUDE.md §4). Há teste
+que reprova um `clip-path` que não tenha saído dela.
+
+O fundo da carta é o MESMO nos três tipos, e há teste para isso. O que havia
+antes eram cinco fundos coloridos — verde para unidade, âmbar para artefato,
+roxo para feitiço — e os dois primeiros eram o par de cor de jogador ANTIGO
+(`#0b622f` e `#602471`), brigando com o esmalte azul/vermelho do tabuleiro.
+
+### Três tamanhos, um componente
+
+`pequena` (92px, a mão: sem regra — a mão é um conjunto, não um texto),
+`media` (158px, o construtor de baralho: regra em exatamente três linhas, por
+ALTURA e não por `-webkit-line-clamp`, que o React nem sempre serializa e
+deixou meia quarta linha vazando da carta) e `grande` (232px, o detalhe).
+
+### A marca é desenho; emoji é fonte de terceiro
+
+⚔ e ♥ eram literais, no tabuleiro e na carta. Emoji é cor e fonte de QUEM
+abre o jogo: o de espadas cruzadas cai para um contorno fino em quase toda
+fonte de sistema e, ao lado do número, lê como um "x" solto; o coração sai
+colorido numa fonte e preto em outra, furando o esmalte do dono. Hoje são
+`art/Marca.tsx`, na mesma grade de 24 dos glifos, por `currentColor`, e têm
+que continuar legíveis a 12px — que é o tamanho na peça.
+
+### E a leitura de id de carta é UMA
+
+`ui/cartaDados.ts`. Eram três — mão, detalhe e construtor —, cada uma com um
+pedaço do conjunto, e a do construtor indexava `UNIT_DESCRIPTIONS` por
+`unitId` quando o mapa é por CLASSE: a descrição do herói vinha vazia desde
+que a tela existe, e ninguém viu porque era a terceira cópia. É a §3.2 do
+CLAUDE.md em outra casa.
+
 ---
 
 ## 7. Tiles, tabuleiro e o sistema de sinal

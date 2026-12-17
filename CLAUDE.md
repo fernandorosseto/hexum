@@ -74,6 +74,11 @@ client/src/
   art/glyphMap.ts          classe → glifo, como dado
   art/aro.ts               o aro da medalha: liso no p1, entalhado no p2
   art/AroEntalhado.tsx     os seis dentes, desenhados sobre o aro liso
+  art/CardGlyph.tsx        os 21 glifos de carta (10 artefatos, 11 feitiços)
+  art/cardGlyphMap.ts      id de carta → glifo, como dado
+  art/Marca.tsx            ⚔ e ♥ como DESENHO, não emoji
+  ui/cartaDados.ts         id de carta → o que a carta mostra. UMA vez
+  ui/Carta.tsx             a carta: um componente, três tamanhos, três telas
   scripts/folhaDeContato.mjs  `npm run arte` — a folha de contato, o olho
                            oficial do projeto (lê os glifos do código)
   art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
@@ -282,6 +287,29 @@ client/src/
   e o aro passou por três valores porque o que era nítido numa era invisível
   no outro. Teste unitário aqui cobre FIAÇÃO (toda classe desenha, nada crava
   cor, nenhuma classe repete o caminho de outra); "está bom" é olho.
+- **A CARTA É UMA SÓ, E A LEITURA DO ID TAMBÉM.** `ui/Carta.tsx` desenha a
+  carta na mão, no painel de detalhe e no construtor de baralho — três
+  tamanhos de uma grade só (`Design_Visual.md` §6) — e `ui/cartaDados.ts` é
+  quem traduz id de carta em nome, custo, regra e stats. Eram TRÊS leituras,
+  cada uma com um pedaço: a do construtor indexava `UNIT_DESCRIPTIONS` por
+  `unitId` quando o mapa é por CLASSE, e a descrição do herói vinha vazia
+  desde que a tela existe — ninguém viu porque era a terceira cópia. É a §3.2
+  em outra casa. Duas armadilhas dentro dela: `dadosDaUnidade` existe separada
+  porque a peça da Muralha nasce com `cardId: 'spl_muralha'`, que é id de
+  FEITIÇO, e resolver por prefixo mostraria "feitiço, custo 2, sem vida" para
+  uma parede em campo; e o TIPO da carta se diz pelo CORTE e pela FAIXA, nunca
+  por cor de fundo — unidade corta os quatro cantos, artefato só os de baixo,
+  feitiço só os de cima, tudo saindo de `corteCss(perna, cantos)` nos tokens.
+  Não volte a pôr fundo colorido por tipo: eram cinco, e os dois principais
+  ainda usavam o par de cor de jogador ANTIGO (verde `#0b622f`, roxo
+  `#602471`) contra o esmalte azul/vermelho do tabuleiro.
+- **EMOJI É FONTE DE TERCEIRO.** ⚔ e ♥ eram literais, no tabuleiro e na carta;
+  o de espadas cruzadas cai para um contorno fino em quase toda fonte de
+  sistema e, ao lado do número, lê como um "x" solto, e o coração sai colorido
+  numa fonte e preto em outra, furando o esmalte do dono. Hoje são
+  `art/Marca.tsx`, pelo mesmo motivo de os glifos serem vetor: forma que
+  obedece ao tema e sobrevive à silhueta. Vale para qualquer sinal de regra —
+  emoji continua aceitável em texto de menu, não em dado de jogo.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 

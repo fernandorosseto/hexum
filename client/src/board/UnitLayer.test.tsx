@@ -48,7 +48,10 @@ describe('UnitLayer desenha os corpos', () => {
 
     expect(container.querySelectorAll('[data-unit-id]').length).toBe(2);
     // E com a vida zerada: é o que o tabuleiro mostrava antes da separação.
-    expect(container.textContent).toContain('♥ 0');
+    // A marca de vida é DESENHO desde a 7.5 (`art/Marca.tsx`): o emoji ♥
+    // saía colorido numa fonte e preto em outra, por cima do esmalte.
+    expect(container.querySelector('[data-marca="vida"]')).toBeTruthy();
+    expect(container.textContent).toContain('0');
   });
 
   it('o corpo some quando a animação limpa a camada', () => {

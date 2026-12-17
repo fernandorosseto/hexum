@@ -120,8 +120,13 @@ function App() {
         <BattleLog />
       </div>
 
-      {/* CAMADA 3: Detalhes da Carta (Independente) */}
-      <div className="absolute md:bottom-4 md:left-4 md:w-80 z-40 pointer-events-none">
+      {/* CAMADA 3: Detalhes da Carta (Independente)
+          No ALTO da coluna esquerda, espelhando o BattleLog à direita. Ficava
+          embaixo, e os dois botões flutuantes (atalhos e feedback) moram em
+          `bottom-16`/`bottom-4` à esquerda, com `z-50`: cobriam a regra da
+          carta. Em cima a carta ainda fica à altura do olho e a coluna
+          esquerda deixa de ter duas coisas disputando o mesmo canto. */}
+      <div className="absolute md:top-20 md:left-4 md:w-80 z-40 pointer-events-none">
         <div className="pointer-events-auto">
           <CardDetailsUI />
         </div>

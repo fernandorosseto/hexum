@@ -13,13 +13,14 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  HERO_POOL, ARTIFACTS, SPELLS, ARTIFACT_NAMES, SPELL_NAMES,
-  ARTIFACT_DESCRIPTIONS, SPELL_DESCRIPTIONS, UNIT_STATS, UNIT_DESCRIPTIONS,
+  HERO_POOL, ARTIFACTS, SPELLS,
   DEFAULT_RECIPE, DECK_RULES, deckProblems, recipeFromChoice, expectedCardCost,
-  getClassDisplayName, type DeckProblem
+  type DeckProblem
 } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
+import { Carta } from './Carta';
+import { dadosDaCarta } from './cartaDados';
 
 /** Heróis montáveis. O Rei entra em campo por `addInitialUnit`, não pelo baralho. */
 const HEROIS_MONTAVEIS = HERO_POOL.filter(h => h.unitId !== 'unit_rei');
@@ -28,43 +29,10 @@ function preencher(texto: string, vars: Record<string, string | number>): string
   return texto.replace(/\{(\w+)\}/g, (_, chave) => String(vars[chave] ?? `{${chave}}`));
 }
 
-// ── Peça de carta ────────────────────────────────────────────
-interface PecaProps {
-  titulo: string;
-  subtitulo: string;
-  custo: number;
-  copias: number;
-  onClick: () => void;
-  descricao?: string;
-}
-
-const Peca: React.FC<PecaProps> = ({ titulo, subtitulo, custo, copias, onClick, descricao }) => (
-  <button
-    onClick={onClick}
-    title={descricao}
-    aria-pressed={copias > 0}
-    className={`relative text-left rounded-xl border p-3 transition-all active:scale-[0.97] ${
-      copias > 0
-        ? 'bg-indigo-900/50 border-indigo-400/60 shadow-[0_0_18px_rgba(99,102,241,0.2)]'
-        : 'bg-black/40 border-white/10 hover:border-white/30 hover:bg-black/60'
-    }`}
-  >
-    <div className="flex items-start justify-between gap-2">
-      <p className={`font-black text-sm leading-tight ${copias > 0 ? 'text-white' : 'text-white/70'}`}>
-        {titulo}
-      </p>
-      <span className="shrink-0 w-6 h-6 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-black flex items-center justify-center">
-        {custo}
-      </span>
-    </div>
-    <p className="text-[11px] text-white/40 mt-1 line-clamp-2 leading-snug">{subtitulo}</p>
-    {copias > 0 && (
-      <span className="absolute -top-2 -left-2 min-w-6 h-6 px-1.5 rounded-full bg-indigo-500 text-white text-[11px] font-black flex items-center justify-center shadow-lg">
-        ×{copias}
-      </span>
-    )}
-  </button>
-);
+// A "peça de carta" local morreu na 7.5: era a TERCEIRA leitura de id de
+// carta do cliente, e a que indexava `UNIT_DESCRIPTIONS` por `unitId` quando
+// o mapa é por classe — a descrição do herói vinha vazia desde que esta tela
+// existe. Hoje a grade desenha a MESMA `Carta` da mão e do painel de detalhe.
 
 // ── Seção ────────────────────────────────────────────────────
 // Fora do componente de propósito: definida dentro, ela seria um componente
@@ -154,47 +122,57 @@ export const DeckBuilder: React.FC = () => {
         <div className="mt-7">
           <Secao titulo={t.deckHeroes} de={herois.length} ate={DECK_RULES.heroSlots}>
             {HEROIS_MONTAVEIS.map(h => {
-              const stats = UNIT_STATS[h.unitId];
+              const dados = dadosDaCarta(h.id, language);
+              if (!dados) return null;
               return (
-                <Peca
+                <Carta
                   key={h.id}
-                  titulo={h.name[language]}
-                  subtitulo={`${getClassDisplayName(stats.class, language)} · ${stats.attack}/${stats.hp}`}
-                  custo={stats.mana}
+                  dados={dados}
+                  rotulos={t}
+                  tamanho="media"
+                  esticar
                   copias={herois.filter(x => x === h.id).length}
+                  selecionada={herois.includes(h.id)}
                   onClick={() => alternarHeroi(h.id)}
-                  descricao={UNIT_DESCRIPTIONS[h.unitId]?.[language]}
                 />
               );
             })}
           </Secao>
 
           <Secao titulo={t.deckArtifacts} de={artefatos.length} ate={DECK_RULES.artifactSlots}>
-            {ARTIFACTS.map(a => (
-              <Peca
-                key={a.id}
-                titulo={ARTIFACT_NAMES[a.id]?.[language] ?? a.name}
-                subtitulo={ARTIFACT_DESCRIPTIONS[a.id]?.[language] ?? ''}
-                custo={a.manaCost}
-                copias={artefatos.includes(a.id) ? 1 : 0}
-                onClick={() => alternarUnico(a.id, artefatos, setArtefatos)}
-                descricao={ARTIFACT_DESCRIPTIONS[a.id]?.[language]}
-              />
-            ))}
+            {ARTIFACTS.map(a => {
+              const dados = dadosDaCarta(a.id, language);
+              if (!dados) return null;
+              return (
+                <Carta
+                  key={a.id}
+                  dados={dados}
+                  rotulos={t}
+                  tamanho="media"
+                  esticar
+                  selecionada={artefatos.includes(a.id)}
+                  onClick={() => alternarUnico(a.id, artefatos, setArtefatos)}
+                />
+              );
+            })}
           </Secao>
 
           <Secao titulo={t.deckSpells} de={feiticos.length} ate={DECK_RULES.spellSlots}>
-            {SPELLS.map(sp => (
-              <Peca
-                key={sp.id}
-                titulo={SPELL_NAMES[sp.id]?.[language] ?? sp.name}
-                subtitulo={SPELL_DESCRIPTIONS[sp.id]?.[language] ?? ''}
-                custo={sp.manaCost}
-                copias={feiticos.includes(sp.id) ? 1 : 0}
-                onClick={() => alternarUnico(sp.id, feiticos, setFeiticos)}
-                descricao={SPELL_DESCRIPTIONS[sp.id]?.[language]}
-              />
-            ))}
+            {SPELLS.map(sp => {
+              const dados = dadosDaCarta(sp.id, language);
+              if (!dados) return null;
+              return (
+                <Carta
+                  key={sp.id}
+                  dados={dados}
+                  rotulos={t}
+                  tamanho="media"
+                  esticar
+                  selecionada={feiticos.includes(sp.id)}
+                  onClick={() => alternarUnico(sp.id, feiticos, setFeiticos)}
+                />
+              );
+            })}
           </Secao>
         </div>
       </div>

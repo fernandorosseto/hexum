@@ -63,7 +63,8 @@ describe('o corpo aparece na tela depois de um ataque de verdade', () => {
     expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
     const depois = desenha();
     expect(depois.container.querySelectorAll('[data-unit-id]').length).toBe(4);
-    expect(depois.container.textContent).toContain('♥ 0');
+    expect(depois.container.querySelector('[data-marca="vida"]')).toBeTruthy();
+    expect(depois.container.textContent).toContain('0');
   });
 
   it('continua desenhado no meio da animação, e some no fim', () => {

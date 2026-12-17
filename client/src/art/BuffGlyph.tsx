@@ -80,7 +80,7 @@ export const ShieldGlyph: React.FC<GlyphProps> = ({ size = 24, className = '' })
 export const InvulnerableGlyph: React.FC<GlyphProps> = ({ size = 24, className = '' }) => (
   <svg {...casca(size, className)} data-buff="invulnerable">
     <path d="M12 2 L20.5 5.5 V12 Q20.5 18.5 12 22 Q3.5 18.5 3.5 12 V5.5 Z" />
-    <path d="M12 7.5 L15.8 9.7 V14.1 L12 16.3 L8.2 14.1 V9.7 Z" strokeWidth={1.8} fill="currentColor" fillOpacity={0.25} />
+    <path d="M12 7.5 L15.8 9.7 V14.1 L12 16.3 L8.2 14.1 V9.7 Z" strokeWidth={1.8} fill="currentColor" fillOpacity={0.25} stroke="none" />
   </svg>
 );
 

@@ -190,11 +190,15 @@ desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
 > gênero de erro que o `CLAUDE.md` §4 registra sobre medir no motor e não no
 > cliente.
 
-### 7.5 As cartas
+### 7.5 As cartas — **FEITO**
 
-- [ ] Grade de carta (`Design_Visual.md` §6): custo em hexágono de latão, nome de uma linha, janela do glifo, faixa de tipo, regra, stats.
-- [ ] Tipo distinguido pelo **corte e pela faixa**, não por fundo colorido.
-- [ ] Aplicar a mesma carta na mão, no detalhe e no construtor de deck — um componente, três tamanhos.
+- [x] **21 glifos de carta** (`client/src/art/CardGlyph.tsx`, `cardGlyphMap.ts`): 10 artefatos e 11 feitiços. Eram a letra "f" para todo feitiço, a letra "a" para todo artefato e emoji com ids que já não existiam — vinte e uma cartas, três desenhos. `spl_muralha` desenha a Muralha de propósito: é a peça que a carta invoca.
+- [x] Grade de carta (`Design_Visual.md` §6): custo em hexágono de latão, nome de uma linha com reticências, janela do glifo sobre o esmalte do dono, faixa de tipo, regra em até três linhas, stats no rodapé.
+- [x] Tipo distinguido pelo **corte e pela faixa**, não por fundo colorido: unidade corta os quatro cantos (como o tile), artefato só os de baixo (objeto apoiado), feitiço só os de cima (vem do alto). A variante saiu de `corteCss(perna, cantos)`, nos tokens — não de um `clip-path` escrito no componente.
+- [x] Um componente, três tamanhos (`ui/Carta.tsx`), nas três telas: mão, detalhe e construtor de baralho.
+- [x] **Uma leitura de id de carta** (`ui/cartaDados.ts`). Eram três, e a do construtor indexava `UNIT_DESCRIPTIONS` por `unitId` quando o mapa é por classe: a descrição do herói vinha vazia desde que a tela existe.
+- [x] ⚔ e ♥ viraram desenho (`art/Marca.tsx`), na mão, no detalhe e nas badges do tabuleiro. Emoji é fonte de terceiro: o de espadas cruzadas caía para um contorno fino e lia como um "x" solto ao lado do número.
+- [x] Mortos na passagem: `UNIT_ART_COLORS` (oito temas de cor por classe), `ARTIFACT_ICONS`/`SPELL_ICONS` (emoji), `assets/icons/VectorIcons.tsx`. E `\\n` literal em quatro descrições de `cardLibrary.ts`, que saía como "\n" na tela.
 
 ### 7.6 HUD, menus e tipografia
 

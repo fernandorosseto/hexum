@@ -188,16 +188,28 @@ export function esmalteDe(playerId: string) {
  * cortados a 30°, a perna vertical derivada da horizontal por `CORTE_TAN`.
  * É a MESMA geometria de `pontosHexagonoChanfrado`, que é o ponto de ter uma
  * função só — painel e tile cortam igual porque cortam daqui.
+ *
+ * `cantos` escolhe QUAIS cantos são cortados, e é por isso que a variante mora
+ * aqui e não no componente que a usa: a carta distingue o TIPO pelo corte
+ * (`Design_Visual.md` §6 — tipo é corte e faixa, nunca cor de fundo), e a §4
+ * do CLAUDE.md proíbe um segundo `clip-path` escrito à mão. Mesmo `CORTE_TAN`,
+ * mesmos 30°, três recortes.
  */
-export function corteCss(perna = 16): string {
+export type CantosCortados = 'todos' | 'alto' | 'baixo';
+
+export function corteCss(perna = 16, cantos: CantosCortados = 'todos'): string {
   const a = perna;
   const b = Number((perna * CORTE_TAN).toFixed(2));
-  return [
-    `polygon(${a}px 0, calc(100% - ${a}px) 0`,
-    `100% ${b}px, 100% calc(100% - ${b}px)`,
-    `calc(100% - ${a}px) 100%, ${a}px 100%`,
-    `0 calc(100% - ${b}px), 0 ${b}px)`,
-  ].join(', ');
+  const alto = cantos !== 'baixo';
+  const baixo = cantos !== 'alto';
+  const pontos = [
+    ...(alto ? [`${a}px 0`, `calc(100% - ${a}px) 0`, `100% ${b}px`] : ['0 0', '100% 0']),
+    ...(baixo
+      ? [`100% calc(100% - ${b}px)`, `calc(100% - ${a}px) 100%`, `${a}px 100%`, `0 calc(100% - ${b}px)`]
+      : ['100% 100%', '0 100%']),
+    ...(alto ? [`0 ${b}px`] : []),
+  ];
+  return `polygon(${pontos.join(', ')})`;
 }
 
 /** Os seis vértices de um hexágono de bico para cima, para `points` de SVG. */

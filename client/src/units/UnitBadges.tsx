@@ -1,6 +1,7 @@
 import React from 'react';
 import { HEX_SIZE } from '../board/HexUtils';
 import { ESMALTE, esmalteDe, LATAO, PEDRA, RAIO } from '../art/tokens';
+import { MarcaAtaque, MarcaVida } from '../art/Marca';
 
 interface Props {
   unit: {
@@ -39,6 +40,7 @@ export const UnitBadges: React.FC<Props> = ({ unit, isAttackSpent }) => {
   const strokeWidth = HEX_SIZE * (3 / 90);
   const fontSize = HEX_SIZE * (22 / 90);
 
+  const marca = HEX_SIZE * (20 / 90);
   const textXOffset = HEX_SIZE * (30 / 90);
   const textYOffset = HEX_SIZE * (9 / 90);
   const separatorYOffset = HEX_SIZE * (7 / 90);
@@ -55,12 +57,21 @@ export const UnitBadges: React.FC<Props> = ({ unit, isAttackSpent }) => {
         stroke={borderColor}
         strokeWidth={strokeWidth}
       />
-      <text x={-textXOffset} y={textYOffset} fontSize={fontSize} fontWeight="900" textAnchor="middle" fill={attackColor}>
-        ⚔ {unit.attack}
+      {/* As marcas são DESENHO, não emoji: ⚔ caía para um contorno fino em
+          quase toda fonte de sistema e, ao lado do número, lia como um "x"
+          solto. Ver `art/Marca.tsx`. */}
+      <g transform={`translate(${-textXOffset - marca * 0.95}, ${-marca / 2})`} style={{ color: attackColor }}>
+        <MarcaAtaque size={marca} />
+      </g>
+      <text x={-textXOffset + marca * 0.5} y={textYOffset} fontSize={fontSize} fontWeight="900" textAnchor="middle" fill={attackColor}>
+        {unit.attack}
       </text>
       <text x="0" y={separatorYOffset} fontSize={fontSize} textAnchor="middle" fill={PEDRA[400]}>|</text>
-      <text x={textXOffset} y={textYOffset} fontSize={fontSize} fontWeight="900" textAnchor="middle" fill={hpColor}>
-        ♥ {unit.hp}
+      <g transform={`translate(${textXOffset - marca * 0.95}, ${-marca / 2})`} style={{ color: hpColor }}>
+        <MarcaVida size={marca} />
+      </g>
+      <text x={textXOffset + marca * 0.5} y={textYOffset} fontSize={fontSize} fontWeight="900" textAnchor="middle" fill={hpColor}>
+        {unit.hp}
       </text>
     </g>
   );
