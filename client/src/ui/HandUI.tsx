@@ -43,7 +43,7 @@ export const HandUI: React.FC = () => {
   const isDiscarding = pendingDiscards > 0;
 
   return (
-    <div className="relative flex flex-col items-center gap-3">
+    <div className="relative flex flex-col items-center gap-3 max-md:w-full max-md:min-w-0">
 
       {isDiscarding && (
         <div
@@ -87,8 +87,14 @@ export const HandUI: React.FC = () => {
         </button>
       )}
 
+      {/* A faixa ROLA no celular, e isso precisa SE VER. Com cinco cartas e
+          390px de tela a última fica fora, e sem o esmaecido nas pontas a
+          carta cortada na borda lê como defeito de layout, não como "tem
+          mais". O esmaecido é `.mao-rolante`, no `index.css`, e só no celular:
+          no desktop a faixa não rola e a máscara comeria a borda da primeira e
+          da última carta. É máscara (alfa), então não nomeia cor nenhuma. */}
       <div
-        className="flex flex-row gap-2 overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none scrollbar-hide px-2 md:px-0 pt-3"
+        className="mao-rolante max-md:w-full max-md:min-w-0 flex flex-row gap-2 overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none scrollbar-hide px-3 md:px-0 pt-3"
         style={{
           WebkitOverflowScrolling: 'touch',
           opacity: isMyTurn ? 1 : 0.45,

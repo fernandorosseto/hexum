@@ -21,6 +21,7 @@ export const HexMap: React.FC = () => {
   const selectedHex = useGameStore(state => state.selectedHex);
   const setSelectedHex = useGameStore(state => state.setSelectedHex);
   const setTargetHex = useGameStore(state => state.setTargetHex);
+  const setSelectedCard = useGameStore(state => state.setSelectedCard);
   const currentTurnPlayerId = useGameStore(state => state.currentTurnPlayerId);
   
   const attemptPlayCard = useGameStore(state => state.attemptPlayCard);
@@ -142,7 +143,15 @@ export const HexMap: React.FC = () => {
     if (isPvP && !isMyTurn) return;
 
     if (selectedCard) {
+      // A tentativa vai ao motor de qualquer jeito: quem diz o motivo da
+      // recusa é ele, e clique sem resposta é a §3.5.
       attemptPlayCard(selectedCard, hex);
+      // Mas se a carta não tem NENHUMA casa válida — sem mana, fora de
+      // alcance —, insistir nela só repete a recusa. Aí ela é largada, e o
+      // próximo toque volta a valer como seleção de peça. Com casa válida na
+      // mesa a carta CONTINUA escolhida, que é o que deixa errar o alvo sem
+      // ter de pegá-la de novo.
+      if (validSpawns.length === 0) setSelectedCard(null);
       return;
     }
     const clickedUnit = getUnitAt(hex.q, hex.r);
@@ -188,14 +197,25 @@ export const HexMap: React.FC = () => {
 
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-transparent overflow-hidden select-none font-[Inter]">
+      {/* A reserva de baixo é a ALTURA DA MÃO (156px, a mesma conta de
+          `ALTURA_DA_MAO` no App), não um `pb-24` solto: com 96px o tabuleiro
+          ficava centrado numa caixa alta demais e descia 45px abaixo do centro
+          óptico entre o HUD e a mão — medido, 143px de vão em cima contra 98
+          embaixo. Daí a impressão de espaço desperdiçado no alto. */}
       <motion.div 
-        className="absolute inset-0 flex items-center justify-center p-4 md:p-20 pt-12 md:pt-20 pb-24 md:pb-44 cursor-grab active:cursor-grabbing touch-none select-none"
+        className="absolute inset-0 flex items-center justify-center p-2 md:p-20 pt-14 md:pt-20 pb-[156px] md:pb-44 cursor-grab active:cursor-grabbing touch-none select-none"
         {...handlers}
         style={{ scale: springScale }}
         drag
         dragElastic={0.2}
         dragConstraints={dragConstraints}
-        onClick={() => { setSelectedHex(null); setTargetHex(null); }}
+        // Tocar FORA das casas desfaz a escolha — a carta inclusive. Era só
+        // `selectedHex`, e no celular isso era uma armadilha: com uma carta
+        // escolhida a mão se esconde (para o tabuleiro aparecer), então não
+        // havia onde tocar para largar a carta, e todo toque no tabuleiro
+        // virava uma tentativa de invocação recusada. Relatado jogando: "não
+        // consigo desselecionar o cavalo e selecionar outra peça".
+        onClick={() => { setSelectedHex(null); setTargetHex(null); setSelectedCard(null); }}
       >
         <svg viewBox={typeof window !== 'undefined' && window.innerWidth < 768 ? "-750 -700 1500 1400" : "-700 -650 1400 1300"} className="w-full h-full overflow-visible pointer-events-none">
           <SvgDefs />

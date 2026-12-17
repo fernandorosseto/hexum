@@ -388,7 +388,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       if (cardId.startsWith('unit_') || cardId.startsWith('hero_')) {
         const pName = currentGameState.currentTurnPlayerId === 'p1'
           ? (lang === 'pt' ? 'Azul' : 'Blue')
-          : (lang === 'pt' ? 'Roxo' : 'Purple');
+          : (lang === 'pt' ? 'Vermelho' : 'Red');
         playMsg = lang === 'pt'
           ? `O jogador ${pName} invocou o ${cardName} no campo de batalha!`
           : `${pName} summoned ${cardName} to the battlefield!`;
@@ -494,7 +494,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       const lang: 'en' | 'pt' = (get().language || 'pt') as 'en' | 'pt';
       const pName = currentGameState.currentTurnPlayerId === 'p1'
         ? (lang === 'pt' ? 'Azul' : 'Blue')
-        : (lang === 'pt' ? 'Roxo' : 'Purple');
+        : (lang === 'pt' ? 'Vermelho' : 'Red');
       const offeringMsg = lang === 'pt'
         ? `Uma oferta de mana foi feita pelo ${pName}.`
         : `A mana offering was made by ${pName}.`;

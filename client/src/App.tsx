@@ -27,6 +27,18 @@ import { BotaoFlutuante } from './ui/BotaoFlutuante';
 import { IconeTeclado, IconeCarta } from './art/Icone';
 import { Girando } from './ui/Girando';
 
+/*
+ * Onde a coluna de botões flutuantes começa, medida do fundo da tela.
+ *
+ * Era `100px`, e a carta da mão tem 131px de altura: a lupa ficava por cima
+ * do TOPO da última carta e comia o clique dela. Mesmo defeito da faixa da mão
+ * que cobria as quatro casas do Rei (§4) — controle fixo por cima de conteúdo
+ * que recebe clique, sem pintar um pixel que denuncie. Aqui a conta é a carta
+ * (131) mais o `p-2` da bandeja (8) mais um vão (17), e `npm run cliques`
+ * confere as duas coisas: as 37 casas E as cartas da mão.
+ */
+const ALTURA_DA_MAO = 'calc(156px + env(safe-area-inset-bottom, 0px))';
+
 function App() {
   const { user, loading } = useAuth();
   useBot();
@@ -162,10 +174,17 @@ function App() {
           `elementFromPoint`, e no celular (uma coluna) nenhuma devolvia.
         */}
         <div className={`
-          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-none transition-all duration-400
+          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-none transition-all duration-400 max-md:w-full
           ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:opacity-0 max-md:translate-y-20' : 'opacity-100 translate-y-0'}
         `}>
-          <div className={`pointer-events-auto ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:pointer-events-none' : ''}`}>
+          {/* `max-md:w-full min-w-0`: sem isso a faixa da mão se dimensiona
+              pelo CONTEÚDO, e aí `overflow-x-auto` não rola nada — ela só
+              transborda. Medido com quatro cartas numa tela de 390: faixa de
+              416px, `scrollWidth === clientWidth`, 13px para fora de cada
+              lado. Com a mão cheia (cinco cartas) seriam 63px de cada lado, e
+              a primeira e a última carta ficariam fora do alcance do dedo, sem
+              rolagem possível. */}
+          <div className={`pointer-events-auto max-md:w-full max-md:min-w-0 ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:pointer-events-none' : ''}`}>
             <HandUI />
           </div>
         </div>
@@ -180,7 +199,7 @@ function App() {
           roxo antigo do p2): cor de jogador usada para falar de BOTÃO. Hoje
           ligado é latão e desligado é pedra, como o resto do chrome. */}
       {currentView === 'PLAY' && (
-        <div className="sm:hidden fixed right-3 z-50 pointer-events-auto flex flex-col gap-3" style={{ bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}>
+        <div className="sm:hidden fixed right-3 z-50 pointer-events-auto flex flex-col gap-3" style={{ bottom: ALTURA_DA_MAO }}>
           {!sandboxMode && isMyTurn && !isAiThinking && phase === 'MAIN_PHASE' && (
             <BotaoFlutuante
               lado={56}
@@ -193,9 +212,21 @@ function App() {
               </svg>
             </BotaoFlutuante>
           )}
+          {/* "Ver a mão" quer dizer VER A MÃO: a faixa também se esconde
+              quando há carta ou casa escolhida, então o botão larga a escolha
+              antes de abrir. Sem isso ele não fazia nada enquanto uma carta
+              estava na mão do jogador, que é justamente quando se quer trocar
+              de carta. */}
           <BotaoFlutuante
             aceso={isHandVisible}
-            onClick={toggleHand}
+            onClick={() => {
+              if (!isHandVisible || selectedCard || selectedHex) {
+                useGameStore.setState({ selectedCard: null, selectedHex: null });
+                if (!isHandVisible) toggleHand();
+                return;
+              }
+              toggleHand();
+            }}
             title={translations[language].toggleCards}
           >
             <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

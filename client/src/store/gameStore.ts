@@ -81,10 +81,16 @@ async function settleAnimations(get: () => { isResolving: boolean }): Promise<vo
 }
 
 
+/** Id de linha de log por contador: `Math.random` dava colisão de `key`. */
+let logSeq = 0;
+const nextLogId = () => `log${++logSeq}`;
+
 interface GameLog {
   id: string;
   message: string;
   playerId: string;
+  /** Quantas vezes seguidas a MESMA linha chegou. 1 na primeira. */
+  vezes: number;
 }
 
 export interface GameStore extends GameState {
@@ -409,9 +415,23 @@ export const useGameStore = create<GameStore>()(
       setSelectedAbility: (ability) => set({ selectedAbility: ability }),
       setInspectedItem: (item) => set({ inspectedItem: item }),
 
+      // Linha repetida CONTA, não empilha. Tocar quatro vezes numa carta cara
+      // enchia o log de "Mana insuficiente." idêntico, e no celular o painel
+      // tem 160px: as seis cópias empurravam para fora da tela tudo o que
+      // tinha acabado de acontecer no tabuleiro. A recusa continua sendo dita
+      // — é a §3.5, o clique não pode ficar sem resposta —, agora com o
+      // contador ao lado.
       addLog: (message, playerId) => {
-        const newLog = { id: Math.random().toString(36).substr(2, 9), message, playerId };
-        set(state => ({ logs: [...state.logs, newLog].slice(-50) }));
+        set(state => {
+          const ultima = state.logs[state.logs.length - 1];
+          if (ultima && ultima.message === message && ultima.playerId === playerId) {
+            return {
+              logs: [...state.logs.slice(0, -1), { ...ultima, vezes: ultima.vezes + 1 }],
+            };
+          }
+          const nova = { id: nextLogId(), message, playerId, vezes: 1 };
+          return { logs: [...state.logs, nova].slice(-50) };
+        });
       },
 
       clearLogs: () => set({ logs: [] }),
@@ -423,7 +443,7 @@ export const useGameStore = create<GameStore>()(
         // Fora do PvP `myRole` é null; quem desiste é sempre o jogador local (p1).
         const loserId = state.isPvP ? (state.myRole ?? 'p1') : 'p1';
         const winnerId = loserId === 'p1' ? 'p2' : 'p1';
-        const loserName = loserId === 'p1' ? 'Azul' : 'Roxo';
+        const loserName = loserId === 'p1' ? 'Azul' : 'Vermelho';
 
         set({
           currentPhase: 'GAME_OVER',
