@@ -203,3 +203,115 @@ html[data-animacoes='off'] *::after {
     mask-image: linear-gradient(to right, transparent 0, currentColor 14px, currentColor calc(100% - 14px), transparent 100%);
   }
 }
+
+/*
+ * CURSORES DO JOGO — Heráldica de Esmalte.
+ *
+ * Os valores `--cursor-*` são escritos no <html> por `art/cursores.ts` a partir
+ * dos tokens (`PEDRA` e `LATAO`). A ordem abaixo garante que:
+ * 1. texto selecionável e inputs recebam o cursor de texto;
+ * 2. botões, links, cartas e casas do tabuleiro (inclusive texto dentro deles)
+ *    recebam o cursor de ação em latão;
+ * 3. arrastar/segurar o tabuleiro ou o Sandbox troque para a manopla;
+ * 4. elementos desabilitados / sem mana vençam o ponteiro de ação.
+ */
+html,
+body {
+  cursor: var(--cursor-padrao, default);
+}
+
+.cursor-default,
+[style*="cursor: default"],
+[style*="cursor:default"] {
+  cursor: var(--cursor-padrao, default) !important;
+}
+
+p,
+h1, h2, h3, h4, h5, h6,
+li, dt, dd, code, pre, blockquote {
+  cursor: var(--cursor-texto, text);
+}
+
+.select-none p,
+.select-none h1,
+.select-none h2,
+.select-none h3,
+.select-none h4,
+.select-none h5,
+.select-none h6,
+.select-none li,
+.select-none dt,
+.select-none dd,
+.select-none code,
+.select-none pre,
+.select-none blockquote {
+  cursor: inherit;
+}
+
+input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+textarea,
+[contenteditable="true"],
+.cursor-text,
+[style*="cursor: text"],
+[style*="cursor:text"] {
+  cursor: var(--cursor-texto, text) !important;
+}
+
+.cursor-grab,
+.cursor-move,
+[style*="cursor: grab"],
+[style*="cursor:grab"],
+[style*="cursor: move"],
+[style*="cursor:move"] {
+  cursor: var(--cursor-arrastar, grab) !important;
+}
+
+a[href],
+a[href] *,
+button,
+button *,
+[role="button"],
+[role="button"] *,
+select,
+summary,
+label[for],
+label[for] *,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+input[type="checkbox"],
+input[type="radio"],
+.cursor-pointer,
+.cursor-pointer *,
+[style*="cursor: pointer"],
+[style*="cursor: pointer"] *,
+[style*="cursor:pointer"],
+[style*="cursor:pointer"] * {
+  cursor: var(--cursor-acao, pointer) !important;
+}
+
+.cursor-nwse-resize,
+.cursor-nwse-resize * {
+  cursor: var(--cursor-redimensionar, nwse-resize) !important;
+}
+
+.cursor-grabbing,
+.cursor-grabbing *,
+.active\:cursor-grabbing:active,
+[style*="cursor: grabbing"],
+[style*="cursor:grabbing"] {
+  cursor: var(--cursor-segurando, grabbing) !important;
+}
+
+:disabled,
+:disabled *,
+[aria-disabled="true"],
+[aria-disabled="true"] *,
+.cursor-not-allowed,
+.cursor-not-allowed *,
+[style*="cursor: not-allowed"],
+[style*="cursor: not-allowed"] *,
+[style*="cursor:not-allowed"],
+[style*="cursor:not-allowed"] * {
+  cursor: var(--cursor-bloqueado, not-allowed) !important;
+}
