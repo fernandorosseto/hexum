@@ -1,6 +1,68 @@
+// ============================================================
+//  ui/GameOverUI.tsx
+//  O desfecho.
+//
+//  O que a 7.6 corrigiu aqui, e é a mesma dívida de sempre:
+//
+//  1. **Vitória era VERDE-ESMERALDA e derrota ROXA** (`emerald-400`,
+//     `purple-500`, mais um `#b794f4` cravado). Ou seja: um TERCEIRO par de
+//     cor de jogador, e o roxo era justamente o roxo antigo do p2 — o par que
+//     a 7.2 tirou do tabuleiro. Hoje a vitória sai no ESMALTE DE QUEM VENCEU
+//     (o seu, se foi você) e a derrota na pedra da moldura.
+//  2. **👑 e 💀 eram o sinal do resultado** — emoji, ou seja, fonte de
+//     terceiro, para o dado mais importante da partida (§4, "emoji é fonte de
+//     terceiro"). Hoje é o glifo do REI, que é literalmente do que trata a
+//     regra: o aro inteiro quando o seu rei ficou de pé, o aro ROMPIDO e o
+//     glifo tombado quando ele caiu. Sobrevive a `grayscale(1)`.
+//  3. O resto (`rounded-xl`, `bg-white text-black`, `#0a0f1a`) virou `Painel`,
+//     `Botao` e `Titulo`.
+// ============================================================
+import { RITMO } from '../art/motion';
 import React, { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
+import { UnitGlyph } from '../art/UnitGlyph';
+import { Botao } from './Botao';
+import { Titulo, Rotulo } from './Tipografia';
+import { esmalteDe, LATAO, PEDRA, TIPO, ESPACO, VEU } from '../art/tokens';
+import { varTema } from '../art/tema';
+
+/**
+ * O selo do desfecho: o rei na medalha.
+ *
+ * A diferença entre ganhar e perder é de FORMA, não de matiz — o aro fecha ou
+ * se rompe, e o glifo fica de pé ou tomba. A cor é só o reforço.
+ */
+const SeloDeResultado: React.FC<{ venceu: boolean; esmalte: string; aro: string }> = ({
+  venceu, esmalte, aro,
+}) => (
+  <div style={{ position: 'relative', width: 128, height: 128 }}>
+    <svg viewBox="-64 -64 128 128" width={128} height={128} aria-hidden
+      style={{ position: 'absolute', inset: 0 }}>
+      <circle r={52} fill={esmalte} stroke="none" />
+      <circle
+        r={52}
+        fill="none"
+        stroke={aro}
+        strokeWidth={4}
+        // O aro rompido: dois arcos e dois vãos. Em `grayscale(1)` continua
+        // sendo a única diferença que o olho precisa.
+        strokeDasharray={venceu ? undefined : '96 36'}
+        strokeDashoffset={venceu ? undefined : 18}
+      />
+    </svg>
+    <div
+      style={{
+        position: 'absolute', inset: 0,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: aro,
+        transform: venceu ? undefined : 'rotate(24deg) translateY(4px)',
+      }}
+    >
+      <UnitGlyph unitClass="Rei" size={56} />
+    </div>
+  </div>
+);
 
 export const GameOverUI: React.FC = () => {
   const winner = useGameStore(s => s.winner);
@@ -12,14 +74,14 @@ export const GameOverUI: React.FC = () => {
   const clearLobbySession = useGameStore(s => s.clearLobbySession);
   const language = useGameStore(s => s.language);
   const t = translations[language];
-  
+
   const [shouldShow, setShouldShow] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
 
   // Delay inicial de 2 segundos antes de subir o modal
   useEffect(() => {
     if (!winner) return;
-    const delayTimer = setTimeout(() => setShouldShow(true), 2000);
+    const delayTimer = setTimeout(() => setShouldShow(true), RITMO.telaDeFim);
     return () => clearTimeout(delayTimer);
   }, [winner]);
 
@@ -31,7 +93,7 @@ export const GameOverUI: React.FC = () => {
       if (useGameStore.getState().isPvP) clearLobbySession();
       resetGame();
       setCurrentView('MENU');
-    }, 60000); // 1 minuto
+    }, RITMO.saidaAutomatica);
 
     return () => clearTimeout(autoExitTimer);
   }, [winner, shouldShow, resetGame, setCurrentView, clearLobbySession]);
@@ -41,6 +103,11 @@ export const GameOverUI: React.FC = () => {
   // No PvP o convidado joga como p2; fixar 'p1' mostrava derrota para quem venceu.
   const localPlayerId = isPvP ? (myRole ?? 'p1') : 'p1';
   const isVictory = winner === localPlayerId;
+
+  // Vitória: o esmalte de quem venceu (o seu). Derrota: a pedra da moldura —
+  // sem esmalte nenhum, porque não há dono a celebrar.
+  const esmalteDoSelo = isVictory ? esmalteDe(localPlayerId).escuro : varTema('molduraAlta');
+  const corDoAro = isVictory ? LATAO.claro : varTema('molduraTextoFraco');
 
   // Sem isso a tela só diz "Vitória"/"Derrota" e o jogador não entende por quê
   // — especialmente na derrota por baralho vazio, que não tem nada no tabuleiro.
@@ -54,87 +121,96 @@ export const GameOverUI: React.FC = () => {
   if (isMinimized) {
     return (
       <div className="fixed top-20 right-4 z-[600] animate-in slide-in-from-right duration-500">
-        <button
+        <Botao
+          tom={isVictory ? 'latao' : 'neutro'}
+          tamanho="grande"
           onClick={() => setIsMinimized(false)}
-          className={`
-            px-6 py-3 rounded-full font-black uppercase tracking-widest text-xs shadow-2xl border-2
-            ${isVictory ? 'bg-emerald-500 text-white border-emerald-400' : 'bg-purple-600 text-white border-purple-400'}
-            hover:scale-105 active:scale-95 transition-all
-          `}
+          style={{ display: 'flex', alignItems: 'center', gap: ESPACO.sm }}
         >
-           {t.viewResult} {isVictory ? '👑' : '💀'}
-         </button>
+          <span style={{ display: 'flex', color: 'currentColor' }}>
+            <UnitGlyph
+              unitClass="Rei"
+              size={16}
+              style={{ transform: isVictory ? undefined : 'rotate(24deg)' }}
+            />
+          </span>
+          {t.viewResult}
+        </Botao>
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-[500] flex items-center justify-center bg-black/60 backdrop-blur-md animate-in fade-in duration-700">
-      <div className="flex flex-col items-center max-w-sm w-full px-10 text-center space-y-12">
-        
-        {/* Simbolo centralizado com Brilho Atmosférico */}
-        <div className={`
-          relative w-24 h-24 rounded-full flex items-center justify-center text-5xl
-          ${isVictory 
-            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' 
-            : 'bg-purple-500/10 text-purple-400 border border-purple-500/30'
-          }
-          animate-in zoom-in duration-1000 slide-in-from-bottom-12
-        `}>
-          {/* Brilho Externo (Glow) */}
-          <div className={`absolute inset-0 rounded-full blur-2xl opacity-40 ${isVictory ? 'bg-emerald-500' : 'bg-purple-500'}`} />
-          <span className="relative z-10 drop-shadow-2xl">{isVictory ? '👑' : '💀'}</span>
+    <div
+      className="fixed inset-0 z-[500] flex items-center justify-center backdrop-blur-md animate-in fade-in duration-700"
+      style={{ background: VEU.base }}
+    >
+      <div
+        className="flex flex-col items-center max-w-sm w-full px-10 text-center"
+        style={{ gap: ESPACO.xxl }}
+      >
+        <div className="animate-in zoom-in duration-1000 slide-in-from-bottom-12">
+          <SeloDeResultado venceu={isVictory} esmalte={esmalteDoSelo} aro={corDoAro} />
         </div>
 
-        {/* Título e Subtítulo */}
-        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300 fill-mode-both">
-          <h1 className={`
-            text-7xl font-black uppercase tracking-tightest drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]
-            ${isVictory ? 'text-emerald-400' : 'text-[#b794f4]'}
-          `}>
+        <div
+          className="animate-in fade-in slide-in-from-bottom-8 duration-700 delay-300 fill-mode-both"
+          style={{ display: 'flex', flexDirection: 'column', gap: ESPACO.md }}
+        >
+          <Titulo
+            tamanho={48}
+            style={{ color: isVictory ? LATAO.claro : varTema('molduraTexto') }}
+          >
             {isVictory ? t.victory : t.defeat}
-          </h1>
-          <p className="text-white/50 font-bold tracking-[0.4em] uppercase text-[9px] drop-shadow-md">
-            {subtitle}
-          </p>
+          </Titulo>
+          <Rotulo tamanho={9}>{subtitle}</Rotulo>
         </div>
 
-        {/* Ações (Botões revisados) */}
-        <div className="w-full flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-4 duration-700 delay-500 fill-mode-both">
-          <button
+        <div
+          className="w-full animate-in fade-in slide-in-from-bottom-4 duration-700 delay-500 fill-mode-both"
+          style={{ display: 'flex', flexDirection: 'column', gap: ESPACO.sm }}
+        >
+          <Botao
+            tom="latao"
+            tamanho="grande"
+            esticar
             onClick={() => {
               if (isPvP) clearLobbySession();
               resetGame();
             }}
-            className="w-full py-4 bg-white text-black font-black uppercase tracking-widest text-sm rounded-xl hover:bg-slate-100 transition-all active:scale-95 shadow-2xl"
           >
             {t.newBattle}
-          </button>
+          </Botao>
 
-          <button
-            onClick={() => setIsMinimized(true)}
-            className="w-full py-2.5 bg-white/5 text-white/70 font-bold uppercase tracking-[0.2em] text-[10px] rounded-lg border border-white/5 hover:bg-white/10 transition-all"
-          >
+          <Botao tom="fantasma" tamanho="pequeno" esticar onClick={() => setIsMinimized(true)}>
             {t.reviewBoard}
-          </button>
-          
-          <button
+          </Botao>
+
+          <Botao
+            tom="neutro"
+            tamanho="grande"
+            esticar
             onClick={() => {
               if (isPvP) clearLobbySession();
               resetGame();
               setCurrentView('MENU');
             }}
-            className="w-full py-4 bg-[#0a0f1a]/80 text-white font-black uppercase tracking-widest text-sm rounded-xl border border-white/10 hover:bg-[#1a2233] transition-all active:scale-95"
           >
             {t.backToMenu}
-          </button>
+          </Botao>
         </div>
 
-        {/* Footer info */}
-        <p className="text-[10px] text-white/20 uppercase font-bold tracking-[0.1em] animate-pulse">
+        <p style={{
+          margin: 0,
+          fontFamily: TIPO.familia.texto,
+          fontSize: 10,
+          fontWeight: TIPO.peso.forte,
+          textTransform: 'uppercase',
+          letterSpacing: TIPO.rastreio.largo,
+          color: PEDRA[400],
+        }}>
           {t.autoReturn}
         </p>
-
       </div>
     </div>
   );

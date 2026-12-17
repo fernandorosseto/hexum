@@ -35,6 +35,24 @@ npm run test:rules   # firestore.rules no emulador (não precisa de credenciais)
 `npm test` roda `shared` e `client`. Para um só: `npm run test:shared` ou
 `npm run test:client`.
 
+`npm run cliques` abre o jogo no navegador (precisa de `npm run preview` noutro
+terminal e de um Chromium do Playwright) e confere UMA coisa: as 37 casas do
+tabuleiro recebem clique. Painel fixo com `pointer-events-auto` cobre casa sem
+pintar um pixel sobre ela, e nenhum teste unitário pega isso — jsdom não faz
+layout. Ver a armadilha do clique na §4.
+
+`?lento=4` na URL (ou `localStorage.hexumLento = '4'`) roda a apresentação em
+câmera lenta, para olhar no jogo um efeito de 120ms — o quadro congelado mede,
+a lente deixa julgar. Multiplica `dur()`, nunca `DURACAO`: o orçamento continua
+cobrando os valores de verdade.
+
+`npm run marca` regrava `client/public/favicon.svg` a partir da geometria da
+marca (`client/src/art/marcaCaminhos.ts`), pelo mesmo pipeline do app — favicon
+é arquivo solto que não pode importar componente, e sem isto a marca passa a
+existir em dois lugares. `-- --olho` escreve também a folha da marca (tamanhos,
+silhueta, lockup) e `-- --loja` rasteriza os ícones de loja em `client/arte/`,
+que está fora do git. `art/marca.test.ts` falha se o SVG versionado divergir.
+
 `npm run test:rules` sobe o emulador do Firestore (precisa de Java) com um
 project id `demo-`, aplica `firestore.rules` e verifica quem pode ler e escrever
 o quê. Roda offline e entra no CI.
@@ -74,9 +92,39 @@ client/src/
   art/glyphMap.ts          classe → glifo, como dado
   art/aro.ts               o aro da medalha: liso no p1, entalhado no p2
   art/AroEntalhado.tsx     os seis dentes, desenhados sobre o aro liso
+  art/CardGlyph.tsx        os 21 glifos de carta (10 artefatos, 11 feitiços)
+  art/cardGlyphMap.ts      id de carta → glifo, como dado
+  art/Marca.tsx            ⚔ e ♥ como DESENHO, não emoji
+  art/marcaCaminhos.ts     a GEOMETRIA da marca (campo, coroa, vazios) e o
+                           texto do favicon — sem React e sem cor
+  art/Logotipo.tsx         MarcaHexum (só a marca) e Logotipo (o lockup)
+  art/Icone.tsx            os ícones do CHROME (menu, tutorial, botões).
+                           NÃO é arte de jogo — ver §4
+  ui/cartaDados.ts         id de carta → o que a carta mostra. UMA vez
+  ui/Carta.tsx             a carta: um componente, três tamanhos, três telas
+  ui/Painel.tsx            a superfície cortada a 30°. Duas camadas: a aresta
+                           é desenho, porque clip-path come o `border`
+  ui/Botao.tsx             latao | neutro | fantasma — e só UM latão por tela
+  ui/Abas.tsx              a barra segmentada (dificuldade, lobby, login)
+  ui/Campo.tsx             o input, com aro de foco por boxShadow
+  ui/BotaoFlutuante.tsx    FAB do celular e barra do desktop
+  ui/Tipografia.tsx        Titulo e Rotulo — ONDE a Cinzel pode aparecer
+  ui/Girando.tsx           "carregando", em hexágono e não em círculo
+  assets/fontes/           Inter + Cinzel no repositório (OFL 1.1)
   scripts/folhaDeContato.mjs  `npm run arte` — a folha de contato, o olho
                            oficial do projeto (lê os glifos do código)
-  art/motion.ts            ANIMACOES_LIGADAS — o interruptor geral de animação
+  scripts/cliqueNoTabuleiro.mjs  `npm run cliques` — as 37 casas recebem
+                           clique? A rede contra painel que come o tabuleiro
+  scripts/marca.mjs        `npm run marca` — o favicon, a folha da marca e os
+                           ícones de loja, todos do MESMO vetor
+  art/motion.ts            a FONTE ÚNICA do TEMPO: DURACAO, SUAVIZACAO,
+                           ORCAMENTO, o interruptor ANIMACOES_LIGADAS, o
+                           RITMO (espera que não é animação) e a lente
+                           LENTIDAO/dur() da câmera lenta
+  art/efeitoMap.ts         classe → efeito e id de carta → efeito, como DADO
+  animations/              as CINCO primitivas de efeito: Baque, Corte,
+                           Projetil, Conjuracao, VeuDeNevoa — e
+                           CamadaDeEfeitos, que desenha todas elas
   store/gameStore.ts       Zustand + persist + subscribeWithSelector
   store/combatActions.ts   wrappers que chamam o motor e agendam animações
   store/sandboxActions.ts  ferramentas do modo Sandbox
@@ -87,7 +135,7 @@ client/src/
   hooks/pvpSync.ts         regra pura de aceitação de snapshot remoto
   hooks/useAuth.ts         convidado (anônimo) ou Firebase, via VITE_AUTH_MODE
   firebase/*               config, auth, firestore
-  board/, ui/, units/, animations/
+  board/, ui/, units/
 ```
 
 **Fluxo:** clique → action do store → função pura do `shared` → `set({...newState})`.
@@ -242,14 +290,70 @@ client/src/
   MESMA peça servir ao p1 e ao p2 sem segunda arte, e há teste que falha se
   alguém cravar cor. Trocar a arte de uma classe é trocar o caminho em
   `UnitGlyph.tsx` e mais nada. Ver `Design_Visual.md`.
-- **A animação está DESLIGADA de propósito**, em `art/motion.ts`
-  (`ANIMACOES_LIGADAS = false`), para ser redesenhada uma a uma. Desligar é
-  seguro pelo mesmo motivo de sempre: animação é apresentação e não escreve
-  regra. Quem religar põe `true` e nada mais — o interruptor cobre
-  framer-motion, CSS, Tailwind e SMIL de uma vez. Os testes que guardam a
-  coreografia antiga (`presentation.test.ts`, `cadeiaCorpo.test.tsx`) rodam com
-  o módulo mockado em `true`: a rede tem que estar viva justamente na hora de
-  religar. Efeito medido de desligar: turno da IA de 12–16s para ~4,4s.
+- **O TEMPO SAI DE `art/motion.ts`, E O ORÇAMENTO É COBRADO.** É para a
+  duração o que `tokens.ts` é para a cor: enquanto cada efeito escolhia a sua,
+  o jogo tinha dezoito ritmos — a Investida levava 1,6s e o ataque simples
+  0,7s, sem decisão de ninguém. Efeito novo lê `DURACAO` e `SUAVIZACAO`, e
+  tem que responder à pergunta do orçamento (`Design_Visual.md` §9): **o que
+  eu informo que o estado final não informa?** Quase nenhum dos dezessete
+  efeitos antigos respondia. Os tetos (ataque ≤ 250ms, morte ≤ 400ms, feitiço
+  ≤ 600ms) estão em `ORCAMENTO` e são cobrados por `art/motion.test.ts`, que
+  também exige que as compostas sejam a soma das partes — é o que impede um
+  efeito de crescer "só mais 100ms". A animação ficou DESLIGADA a 7.6 inteira
+  e foi religada na 7.7 (`ANIMACOES_LIGADAS = true`), depois de os efeitos
+  existirem; desligar nunca arriscou regra nenhuma, porque animação é
+  apresentação (ver a separação simulação/apresentação acima), e o caminho
+  desligado continua coberto por `art/semAnimacao.test.tsx`, que mocka o
+  módulo em `false`. Medido com tudo religado: turno da IA de 4,0 a 8,8s de
+  parede, contra 12–16s da coreografia antiga.
+- **ANIMAÇÃO DE 120ms NÃO SE OLHA EM PRINT — SE OLHA EM QUADRO CONGELADO.**
+  `page.screenshot` demora mais do que o golpe dura, e a folha de contato
+  (`npm run arte`) mede desenho PARADO. O que funciona é serializar o SVG do
+  tabuleiro no meio da animação (o framer-motion escreve estilo inline, então
+  o quadro serializado guarda o instante) e montar a tira por milissegundo
+  depois. Foi só assim que apareceram: o anel de baque nascendo DENTRO da
+  medalha da peça; a flecha com tamanho de poeira; e o corpo que não caía —
+  `quedaDeCorpo` existia e ninguém a usava, e quando passou a ser usada o
+  framer-motion escrevia `opacity="0"` como ATRIBUTO no SVG em vez de animar,
+  porque `initial` só vale na MONTAGEM e aquele grupo já estava montado desde
+  que a peça era viva (hoje ele remonta por `key`). Por isso `data-efeito`,
+  `data-variante` e `data-corpo` existem no nó, ao lado de `data-casa`,
+  `data-dono` e `data-realce`: o navegador é o árbitro, e precisa poder dizer
+  o que apareceu na tela e quando.
+- **O EFEITO É UM CAMPO SÓ, E QUEM ESCOLHE É DADO.** O store tinha QUINZE
+  campos `active*`, cada um enumerado em cinco lugares — e um desses lugares
+  era uma **lista de limpeza escrita à mão** com nove dos quinze: esquecer um
+  ali deixa o efeito preso na tela para sempre, sem erro de tipo e sem erro de
+  execução. Cinco dos quinze desenhavam o MESMO `Conjuracao variante="bencao"`.
+  A escolha por classe era uma cadeia de oito `if (unitClass === …)` escrita
+  DUAS vezes, idêntica — uma para a jogada local e outra em `triggerRemoteVfx`,
+  que repete a jogada do adversário no PvP —, e a de feitiço também, uma delas
+  com **nomes de campo do store em texto** (`'spl_aurarunica':
+  'activeAuraRunica'`), onde errar uma letra não dava erro nenhum: o feitiço só
+  não desenhava. Hoje: `efeitoAtivo` (um campo), `EFEITO_DE_ATAQUE` e
+  `EFEITO_DE_CARTA` em `art/efeitoMap.ts`, ao lado de `glyphMap` e
+  `cardGlyphMap` — a mesma forma do `passives` dos artefatos (§4) e do
+  `cartaDados.ts` das cartas. **Efeito novo é linha de mapa, não campo de
+  store**, e os dois caminhos mudam juntos porque leem o mesmo dado. Há teste
+  que cobra o PvP desenhando pelo mesmo mapa, e que TRAVA o número de cartas
+  que dividem o mesmo desenho — hoje cinco em `bencao`, e Rei/Clérigo/Estrutura
+  em `lamina`: repetir mais passa a exigir decisão.
+- **PRAZO CRAVADO EM `setTimeout` REPROVA.** `DURACAO` é animação e tem teto
+  cobrado; `RITMO` é espera que NÃO é animação (auto-pass, gatilho da IA, saída
+  de sala, tela de fim) e fica fora do orçamento de propósito. Entre os dois não
+  sobra número solto, e há varredura em `art/motion.test.ts` que falha se um
+  `setTimeout` do app receber literal — ela conta parêntese em vez de casar
+  regex, porque a primeira versão acusou seis prazos e três eram invenção dela.
+  Eram dez literais `800`/`1000` no caminho dos feitiços: o tabuleiro ficava
+  travado por quase o dobro do tempo que o desenho durava. Para olhar efeito de
+  120ms no jogo existe a lente `?lento=N` (§1), que multiplica `dur()` e nunca
+  `DURACAO`.
+- **`prefers-reduced-motion` TEM DUAS METADES.** A regra do `index.css` zera
+  `animation` e `transition`, que é só o que o CSS controla — e nenhum dos
+  efeitos novos é CSS. A outra metade é `MotionConfig reducedMotion="user"`
+  em `main.tsx`, porque o framer-motion anima estilo inline por JS e passa por
+  baixo de qualquer media query. Há teste que cobra essa fiação; quem puser
+  movimento novo fora do framer-motion fecha a metade que faltar.
 - **DETALHE INTERNO DO GLIFO É BURACO, NÃO MANCHA ESCURA.** Até a 7.4 as
   frestas do elmo, o vão do capuz e as juntas da muralha eram `fill="#000"`
   com opacidade POR CIMA, e a regra do `Design_Visual.md` abria exceção para
@@ -282,6 +386,117 @@ client/src/
   e o aro passou por três valores porque o que era nítido numa era invisível
   no outro. Teste unitário aqui cobre FIAÇÃO (toda classe desenha, nada crava
   cor, nenhuma classe repete o caminho de outra); "está bom" é olho.
+- **A MARCA SAI DE UM VETOR SÓ, E O FAVICON É GERADO.** O logo era
+  `hexum.png`: 8,9 MB, mais pesado que todo o resto do `dist/` somado, e
+  pintado no par de cor de jogador APOSENTADO (verde e roxo) — a porta de
+  entrada contradizia o azul e o vermelho do tabuleiro. Hoje a geometria mora
+  em `art/marcaCaminhos.ts` (campo = o hexágono chanfrado do TILE; coroa = o
+  Rei, que é a condição de vitória; vazios por `fillRule="evenodd"`, buraco e
+  não mancha, como os glifos desde a 7.4), `art/Logotipo.tsx` desenha, e
+  `npm run marca` escreve `public/favicon.svg` dali. **Não desenhe o favicon à
+  mão**: arquivo solto em `public/` não importa componente, então ou é gerado
+  ou a marca existe em dois lugares — a §3.2 em forma de desenho. Há teste que
+  compara o versionado com o que o código gera. Ícone de loja também sai daí
+  (`-- --loja`), e NÃO é versionado: a 7.8 existiu para tirar raster do
+  repositório. E a armadilha que só a tela pegou: `Logotipo` recebe `largura`
+  OU classe de largura, nunca as duas — estilo inline ganha de classe, e um
+  `largura="100%"` apagou os cinco pontos de corte do Tailwind de uma vez, com
+  o lockup saindo maior no celular (358px) do que no desktop (300px).
+
+- **A CARTA É UMA SÓ, E A LEITURA DO ID TAMBÉM.** `ui/Carta.tsx` desenha a
+  carta na mão, no painel de detalhe e no construtor de baralho — três
+  tamanhos de uma grade só (`Design_Visual.md` §6) — e `ui/cartaDados.ts` é
+  quem traduz id de carta em nome, custo, regra e stats. Eram TRÊS leituras,
+  cada uma com um pedaço: a do construtor indexava `UNIT_DESCRIPTIONS` por
+  `unitId` quando o mapa é por CLASSE, e a descrição do herói vinha vazia
+  desde que a tela existe — ninguém viu porque era a terceira cópia. É a §3.2
+  em outra casa. Duas armadilhas dentro dela: `dadosDaUnidade` existe separada
+  porque a peça da Muralha nasce com `cardId: 'spl_muralha'`, que é id de
+  FEITIÇO, e resolver por prefixo mostraria "feitiço, custo 2, sem vida" para
+  uma parede em campo; e o TIPO da carta se diz pelo CORTE e pela FAIXA, nunca
+  por cor de fundo — unidade corta os quatro cantos, artefato só os de baixo,
+  feitiço só os de cima, tudo saindo de `corteCss(perna, cantos)` nos tokens.
+  Não volte a pôr fundo colorido por tipo: eram cinco, e os dois principais
+  ainda usavam o par de cor de jogador ANTIGO (verde `#0b622f`, roxo
+  `#602471`) contra o esmalte azul/vermelho do tabuleiro.
+- **EMOJI É FONTE DE TERCEIRO.** ⚔ e ♥ eram literais, no tabuleiro e na carta;
+  o de espadas cruzadas cai para um contorno fino em quase toda fonte de
+  sistema e, ao lado do número, lê como um "x" solto, e o coração sai colorido
+  numa fonte e preto em outra, furando o esmalte do dono. Hoje são
+  `art/Marca.tsx`, pelo mesmo motivo de os glifos serem vetor: forma que
+  obedece ao tema e sobrevive à silhueta. Vale para qualquer sinal de regra —
+  emoji continua aceitável em texto de menu, não em dado de jogo.
+- **A MOLDURA SAI DE CINCO PRIMITIVAS, E COR DE JOGADOR FALA DE JOGADOR.**
+  `ui/Painel.tsx`, `ui/Botao.tsx`, `ui/Abas.tsx`, `ui/Campo.tsx` e
+  `ui/BotaoFlutuante.tsx`. Tela nova monta sobre elas — não escreve
+  `bg-slate-900/95 border border-white/10 rounded-2xl` de novo, que era o que
+  catorze arquivos faziam, cada um com a sua cor e nenhum cortado em 30°. Duas
+  regras dentro disso: a aresta é CAMADA e não `border` (o `clip-path` corta a
+  borda do CSS fora junto com o canto, por isso `Painel` desenha duas camadas);
+  e numa tela só UMA ação é a ação, então o latão não se repete. E a armadilha
+  que custou mais: o HUD dizia que o p1 era VERDE (`#0b622f`) e o p2 ROXO
+  (`#602471`) enquanto o tabuleiro pintava azul e vermelho — **dois pares de
+  cor de jogador rodando ao mesmo tempo**, a mesma forma do bug da arte raster.
+  O contrário também: a mana era AZUL (a cor do p1, inclusive para a mana do
+  p2), o relógio era azul/vermelho, a vitória era esmeralda e a derrota roxa.
+  Hoje: dono = esmalte, por `esmalteDe`; recurso, ação principal e urgência =
+  latão; moldura e texto = as chaves `moldura*` do tema; e o escurecimento de
+  diálogo = `VEU`, nos tokens. Vitória e derrota se distinguem por FORMA (o aro
+  do selo inteiro ou rompido), não por matiz. Há varredura
+  (`client/src/ui/superficie.test.ts`) que falha se um componente de `ui/`, de
+  `animations/` ou o `App` nomear cor; a única isenção é o logotipo do Google,
+  porque marca de terceiro se reproduz nas cores da marca. A mesma varredura
+  lê o `index.css` DO DISCO para cobrar o `@keyframes` de combate: o `?raw` do
+  Vite devolve string VAZIA para `.css`, então ali é `readFileSync` mesmo — e
+  é por isso que existe `client/tsconfig.test.json`, o único lugar onde o tipo
+  `node` entra, para o app continuar sendo só navegador.
+- **A DISPLAY É CINZEL, E ELA NÃO SAI SOLTA.** Duas fontes, hospedadas no
+  repositório (`client/src/assets/fontes/`, OFL 1.1): Inter para texto, Cinzel
+  700 para display — e o `@import` do Google Fonts saiu, com ele o único erro
+  de console do projeto. Cinzel é capitular romana: paga em caixa alta e
+  grande, e CUSTA em qualquer outro lugar, porque a minúscula dela é versalete
+  e o algarismo tem desenho de texto. Por isso ela só aparece por
+  `ui/Tipografia.tsx` (`Titulo`, `Rotulo`), que já trazem a caixa alta e o
+  rastreio. **Número e nome de carta não passam por ali** — o relógio do HUD em
+  Cinzel é ilegível, e isso foi medido antes de escolher.
+- **`art/Icone.tsx` É O QUARTO CONJUNTO, E NÃO É ARTE DE JOGO.** `UnitGlyph` é
+  a peça, `CardGlyph` é a carta, `Marca` é ⚔ e ♥ (que são DADO DE REGRA), e
+  `Icone` é navegação. Não use `Marca` nem `BuffGlyph` para decorar botão: o
+  escudo de `BuffGlyph` é o Escudo Sagrado do motor, e repeti-lo num botão de
+  "criar conta" é a mesma confusão que pintar a casa para dizer o que a peça
+  tem. O conjunto nasceu porque o menu, o tutorial e os botões flutuantes
+  vinham com ⚔️ 🛠️ 👥 🃏 📖 📩 ⏱️ ⌨️ 👑 💎 📜 — e a bandeira 🇧🇷/🇺🇸 tinha um
+  problema a mais, porque **língua não é país**. Hoje se diz PT/EN.
+- **PAINEL FIXO COME CLIQUE DO TABULEIRO, E NÃO DEIXA RASTRO.** A faixa da mão
+  (`App.tsx`, camada 4) atravessa a tela de ponta a ponta, mas no desktop a mão
+  fica encostada à direita (`md:justify-end`): a metade vazia da faixa estava com
+  `pointer-events-auto` e ficava por cima das QUATRO casas da fileira de baixo —
+  a fileira do Rei do p1. Sumiam, de uma vez, invocar ao lado do próprio Rei,
+  selecionar o próprio Rei e atacar quem chegasse até lá. Sem recusa no log, sem
+  erro no console, sem teste possível: o clique nunca chegava ao motor, e jsdom
+  não faz layout. A regra: **faixa que atravessa a tela não recebe clique — quem
+  recebe é o conteúdo dentro dela**, e o tabuleiro reserva a altura da mão
+  (`md:pb-44` em `HexMap`), senão a carta cobre a casa de verdade em janela
+  baixa. A rede é `npm run cliques` (`client/scripts/cliqueNoTabuleiro.mjs`):
+  para cada uma das 37 casas, `elementFromPoint` no centro tem que devolver a
+  própria casa, em quatro tamanhos de tela. Falha no código antigo (4 casas no
+  desktop, 1 no laptop). As casas, as peças, as cartas e o REALCE têm
+  `data-casa` / `data-dono` / `data-classe` / `data-carta` / `data-realce` no
+  nó justamente para o navegador poder perguntar — é o árbitro (§4), então
+  precisa conseguir ler o tabuleiro. Realce novo entra nessa lista.
+- **O CAVALO NÃO PULA.** `isLine` diz a DIREÇÃO, não licença para atravessar
+  corpo. Até esta rodada o Cavaleiro era a única peça que passava por dentro de
+  outra — no movimento de 2 e na Investida —, enquanto o Lanceiro, com a mesma
+  linha reta e o mesmo alcance de Corcel, era barrado desde sempre. Hoje os três
+  caminhos (redutor, helper de realce e investida) chamam `bloqueiaCaminho`, uma
+  função só, e quem atravessa é quem carrega o Amuleto da Ilusão, pela flag da
+  carta. Quem salta por cima é o Assassino, e isso está no GDD. Na Investida, a
+  casa de chegada livre **não** autoriza o caminho: são duas checagens.
+- **REALCE NÃO MENTE SOBRE MANA.** `getValidSpawnCoordinates` acendia as casas de
+  invocação de carta que o jogador não podia pagar, e `playCard` recusava o
+  clique depois. Mana é regra, então o helper obedece a ela — mesma forma do
+  realce fora do tabuleiro e do caminho do Lanceiro (§3.2). A busca da IA já
+  filtrava por custo antes de chamar, então para ela nada mudou.
 - **`Mago` é apelido de `Alquimista`** — mesmo `UnitBehavior`, e `getUnitCard`
   mapeia os dois para `unit_alquimista`. Não existe unidade `Mago` invocável.
 
@@ -329,6 +544,8 @@ Registro do que estava quebrado, para não regredir. Cada item tem teste.
 | `getValidMoveCoordinates` oferecia casa FORA do tabuleiro: a janela de busca é um losango de raio 3 ao redor da unidade, e para quem está na borda metade dela cai fora. `moveTo` recusava depois ("Destination out of board bounds!") | `isInsideBoard` no helper. Invisível para o humano (o `HexGrid` só desenha o que é de dentro), mas era 15,8% de jogada ilegal na geração da IA, roubando vaga no corte de `ROOT_BREADTH`, que é feito ANTES da filtragem |
 | `spl_raio` (Cadeia de Relâmpagos) exigia alvo a ≤5 do Rei só no handler; `getValidSpawnCoordinates` realçava inimigo longe demais e o clique era recusado depois | limite virou `RAIO_MAX_DIST_FROM_KING`, exportado, e os dois lados leem dele |
 | O bloqueio de caminho do **Lanceiro** existia só em `validateMove`: com o Corcel (movimento 2) e um inimigo no meio, `isValidMovePosition` acendia a casa e `moveTo` recusava o clique depois — a mesma forma do realce fora do tabuleiro, e a mesma §3.2 | a checagem entrou nas duas. Medido em auto-jogo: 10 de 5589 ofertas de movimento ilegais (0,18%) → 0 de 8194 (0,00%) |
+| O **Cavaleiro** atravessava unidade: `validateMove` só cobrava linha reta e alcance, e a Investida só cobrava a casa de CHEGADA. O Lanceiro, com a mesma linha reta, era barrado desde sempre | `bloqueiaCaminho` em `unitBehaviors.ts`, chamada pelo redutor, pelo helper de realce e pela investida; o Amuleto da Ilusão continua passando |
+| `getValidSpawnCoordinates` acendia casa de invocação para carta que o jogador não podia pagar, e `playCard` recusava o clique com "Mana insuficiente" | mana entrou no helper. Relatado como "não consigo colocar o Arqueiro" |
 | Id de unidade invocada vinha de `Math.random`, e `stateKey` inclui `u.id`: a MESMA invocação a partir do MESMO estado gerava chaves diferentes e a tabela de transposição nunca reaproveitava o ramo | `nextUnitId` (`shared/src/unitIds.ts`), contador que mora no estado (`unitSeq`, copiado no clone) |
 
 ### IA (`shared/src/aiEngine.ts`)
@@ -365,8 +582,21 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | Estado final da animação sobrescrevia ações feitas durante a janela | `actionGuard` + `isResolving` |
 | A animação era dona do estado de jogo: o wrapper agendava o resultado num `setTimeout` e qualquer ação na janela o cancelava — o ataque não acontecia, com a ação do atacante já gasta | separação simulação/apresentação: o wrapper aplica o resultado na hora e a animação virou desenho puro; o morto fica na tela por `dyingUnits` |
 | Recusa do motor em movimento, ataque e cura parava num `console.warn`: do lado de quem joga o clique não fazia nada, sem uma palavra. É a classe de bug mais cara daqui (§3.5 manda olhar o console justamente por isso) | o motivo vai para o log de combate, como o caminho da carta já fazia |
+| A faixa da mão (`pointer-events-auto` de ponta a ponta) cobria as quatro casas da fileira de baixo no desktop — a fileira do Rei do p1. Clique não chegava ao motor: nada acontecia, sem recusa no log | a faixa deixou de receber clique (só a mão recebe) e o tabuleiro reserva a altura dela. Rede nova: `npm run cliques` |
 | Unidades do Sandbox nasciam sem `abilityCooldown` (especial sempre disponível) | descoberto ao tipar o store; corrigido |
 | `HexMap` montava um `GameState` falso com `as any`, sem `players` nem `sandboxMode` | estado de preview derivado do estado real |
+| **O corpo não caía** (7.7): `quedaDeCorpo` existia em `art/motion.ts` e nenhum componente a usava — o morto ficava de pé, inteiro, e sumia de um quadro para o outro. Ligada, o framer-motion escrevia `opacity="0"` como ATRIBUTO no SVG em vez de animar, porque `initial` só vale na montagem e o grupo já estava montado desde que a peça era viva | a queda entrou numa camada de dentro (a de fora carrega a POSIÇÃO) e o grupo remonta por `key` quando a peça vira corpo. Achado em quadro congelado |
+| O anel de baque nascia em `scale 0.35`, ou seja, DENTRO da medalha da peça: o impacto existia e não aparecia. E a flecha, com haste de 0,3 de casa e ponta de 7px, lia como poeira no ápice do arco | medidos em quadro congelado e redesenhados; `impacto` passou de 100 para 130ms (o ataque inteiro usa os 250ms do orçamento, e não mais 220) |
+| O corpo ficava ~130ms a mais na tela depois de ter terminado de tombar, invisível, com a casa ainda ocupada no desenho | o prazo de `dyingUnits` virou `DURACAO.morte`, não `impacto + morte` |
+| `prefers-reduced-motion` só valia para o CSS, e nenhum efeito novo é CSS | `MotionConfig reducedMotion="user"` na raiz, com teste que cobra a fiação |
+| O logo do menu e do login era `hexum.png`: 8,9 MB, mais pesado que todo o resto do `dist/` somado, e pintado no par de cor de jogador APOSENTADO (verde e roxo) — a porta de entrada contradizia o tabuleiro | `art/marcaCaminhos.ts` + `art/Logotipo.tsx`: marca e lockup em vetor. `dist/` 9,6 MB → 0,98 MB, e `client/src/assets/` sem raster nenhum (teste cobra zero) |
+| `public/favicon.svg` era o raio roxo do template do Vite (9,5 kB), que não é a marca de nada | gerado da mesma geometria por `npm run marca` (705 bytes), com teste que falha se o versionado divergir do código |
+| `Logotipo` recebia `largura="100%"` **e** as classes `md:w-[340px] lg:w-[400px] …`: estilo inline ganha de classe, então os cinco pontos de corte eram letra morta e o lockup saía maior no celular (358px) do que no desktop (300px) | ou `largura`, ou classe — nunca as duas. Medido no navegador nos quatro tamanhos: 440 / 440 / 400 / 220 |
+| As duas fontes vinham com o subconjunto **latino estendido** (93 kB) para uma UI que fala só PT e EN | saíram. Varrido o código inteiro: nenhum caractere cai na faixa do estendido, e o que cai fora do latino (emoji, `═`, `≤`, `→`) já caía fora das duas |
+| A escolha do efeito por classe era uma cadeia de oito `if` escrita DUAS vezes, idêntica: uma para a jogada local (`combatActions`) e outra em `triggerRemoteVfx`, o caminho do PvP. A de feitiço também, e uma das cópias mapeava id de carta para **nome de campo do store em texto** — errar uma letra ali não dava erro nenhum, o feitiço só não desenhava | `art/efeitoMap.ts`: `EFEITO_DE_ATAQUE` e `EFEITO_DE_CARTA`, como dado, lidos pelos dois caminhos. Sete agendadores viraram um (dois deles eram byte a byte o mesmo código) |
+| Quinze campos `active*` de efeito no store, enumerados em cinco lugares — e um deles era uma lista de limpeza escrita à mão com NOVE dos quinze: esquecer um deixa o efeito preso na tela para sempre, sem erro de tipo e sem erro de execução. Cinco dos quinze desenhavam o mesmo `Conjuracao variante="bencao"` | um campo, `efeitoAtivo` |
+| Dez literais `800`/`1000` de `animationDuration` no caminho dos feitiços e dois `600` na cura não passavam por `DURACAO`: o tabuleiro ficava travado 800–1000ms enquanto o desenho acabava em 520, e a cura segurava a classe CSS 300ms depois de o `@keyframes` terminar | tudo por `DURACAO`/`RITMO`, com varredura que reprova `setTimeout` com número cravado |
+| O log do fim de turno ainda dizia `Purple's turn ended` — o par de cor de jogador APOSENTADO vivo em texto, enquanto o tabuleiro pinta azul e vermelho | `Red` |
 
 ### PvP, autenticação e infraestrutura
 
@@ -453,13 +683,18 @@ profundidade 2 = 9ms, 3 = 92ms, 4 = 644ms, 5 = 5,4s por jogada (~7× por ply).
    carrega o estado, valida o turno, roda o redutor de `shared/` e grava o
    documento público + um documento privado por jogador. Isso exige **plano
    Blaze** (pós-pago; a cota gratuita cobre o uso de um jogo desse porte).
-2. **Assets pesados — quase toda resolvida.** `muralha_gelo.png` (6,4 MB), as
-   oito artes de unidade (~3 MB) e `background.jpg` saíram: viraram glifo e
-   fundo vetoriais, e `dist/` caiu de 19 MB para 9,5 MB. O que sobra é
-   `hexum.png` (8,9 MB), o logo do menu — ou seja, **a dívida inteira é um
-   arquivo só** —, que a Fase 7.8 do plano troca por um lockup vetorial.
-   Não é "reexportar em WebP": é desenhar de novo em vetor, que é o que faz o
-   logo funcionar a 32px no favicon e a 1200px na loja.
+2. ~~**Assets pesados.**~~ **RESOLVIDA (Fase 7.8).** `muralha_gelo.png`
+   (6,4 MB), as oito artes de unidade (~3 MB) e `background.jpg` já tinham
+   virado glifo e fundo vetoriais na 7.0; `hexum.png` (8,9 MB), o logo do
+   menu, virou lockup vetorial na 7.8. **`client/src/assets/` não tem mais
+   nenhum raster** — e `art/arte.test.tsx` cobra zero, não "menos". `dist/`:
+   19 MB → 9,6 MB → **0,98 MB**.
+
+   O que sobra no `dist/` não é arte: 351 kB são o Firebase, e ele vem no
+   carregamento inicial (`modulepreload` no `index.html`) mesmo para quem só
+   vai jogar offline contra a IA. Carregá-lo sob demanda é o maior ganho de
+   peso que ainda existe, e é trabalho de arquitetura, não de identidade
+   visual.
 3. **Efeitos probabilísticos quase invisíveis.** `checkEffectTrigger` devolve
    `(1 + roundsInField) / 100` — 1% no turno de invocação. É a chance de Atordoar
    do Cavaleiro e do Arqueiro, de Empurrar do Lanceiro, do Escudo Sagrado e da

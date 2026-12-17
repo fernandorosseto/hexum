@@ -36,7 +36,9 @@ describe('construtor de baralho', () => {
 
   it('o clique cicla 0 → 1 → 2 → 0, sem passar do limite de cópias', () => {
     const c = render(<DeckBuilder />);
-    const peca = () => c.getByText('Hanzo').closest('button')!;
+    // A carta é um `role="button"`, não um `<button>`: dentro de um botão só
+    // cabe conteúdo de frase, e a carta tem janela, faixa e rodapé.
+    const peca = () => c.getByText('Hanzo').closest('[role="button"]')!;
     const copias = () => peca().textContent?.match(/×(\d)/)?.[1] ?? '0';
 
     // Hanzo está fora do baralho padrão.

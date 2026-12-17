@@ -13,13 +13,19 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  HERO_POOL, ARTIFACTS, SPELLS, ARTIFACT_NAMES, SPELL_NAMES,
-  ARTIFACT_DESCRIPTIONS, SPELL_DESCRIPTIONS, UNIT_STATS, UNIT_DESCRIPTIONS,
+  HERO_POOL, ARTIFACTS, SPELLS,
   DEFAULT_RECIPE, DECK_RULES, deckProblems, recipeFromChoice, expectedCardCost,
-  getClassDisplayName, type DeckProblem
+  type DeckProblem
 } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
+import { Carta } from './Carta';
+import { dadosDaCarta } from './cartaDados';
+import { Botao } from './Botao';
+import { Titulo, Rotulo } from './Tipografia';
+import { IconeVoltar, IconeAlerta } from '../art/Icone';
+import { LATAO, TIPO, ESPACO } from '../art/tokens';
+import { varTema } from '../art/tema';
 
 /** Heróis montáveis. O Rei entra em campo por `addInitialUnit`, não pelo baralho. */
 const HEROIS_MONTAVEIS = HERO_POOL.filter(h => h.unitId !== 'unit_rei');
@@ -28,43 +34,10 @@ function preencher(texto: string, vars: Record<string, string | number>): string
   return texto.replace(/\{(\w+)\}/g, (_, chave) => String(vars[chave] ?? `{${chave}}`));
 }
 
-// ── Peça de carta ────────────────────────────────────────────
-interface PecaProps {
-  titulo: string;
-  subtitulo: string;
-  custo: number;
-  copias: number;
-  onClick: () => void;
-  descricao?: string;
-}
-
-const Peca: React.FC<PecaProps> = ({ titulo, subtitulo, custo, copias, onClick, descricao }) => (
-  <button
-    onClick={onClick}
-    title={descricao}
-    aria-pressed={copias > 0}
-    className={`relative text-left rounded-xl border p-3 transition-all active:scale-[0.97] ${
-      copias > 0
-        ? 'bg-indigo-900/50 border-indigo-400/60 shadow-[0_0_18px_rgba(99,102,241,0.2)]'
-        : 'bg-black/40 border-white/10 hover:border-white/30 hover:bg-black/60'
-    }`}
-  >
-    <div className="flex items-start justify-between gap-2">
-      <p className={`font-black text-sm leading-tight ${copias > 0 ? 'text-white' : 'text-white/70'}`}>
-        {titulo}
-      </p>
-      <span className="shrink-0 w-6 h-6 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-black flex items-center justify-center">
-        {custo}
-      </span>
-    </div>
-    <p className="text-[11px] text-white/40 mt-1 line-clamp-2 leading-snug">{subtitulo}</p>
-    {copias > 0 && (
-      <span className="absolute -top-2 -left-2 min-w-6 h-6 px-1.5 rounded-full bg-indigo-500 text-white text-[11px] font-black flex items-center justify-center shadow-lg">
-        ×{copias}
-      </span>
-    )}
-  </button>
-);
+// A "peça de carta" local morreu na 7.5: era a TERCEIRA leitura de id de
+// carta do cliente, e a que indexava `UNIT_DESCRIPTIONS` por `unitId` quando
+// o mapa é por classe — a descrição do herói vinha vazia desde que esta tela
+// existe. Hoje a grade desenha a MESMA `Carta` da mão e do painel de detalhe.
 
 // ── Seção ────────────────────────────────────────────────────
 // Fora do componente de propósito: definida dentro, ela seria um componente
@@ -72,14 +45,24 @@ const Peca: React.FC<PecaProps> = ({ titulo, subtitulo, custo, copias, onClick, 
 const Secao: React.FC<{
   titulo: string; de: number; ate: number; children: React.ReactNode;
 }> = ({ titulo, de, ate, children }) => (
-  <section className="mb-7">
-    <div className="flex items-baseline gap-3 mb-3">
-      <h2 className="text-white font-black text-sm tracking-[0.25em] uppercase">{titulo}</h2>
-      <span className={`text-xs font-bold ${de === ate ? 'text-emerald-400' : 'text-amber-400'}`}>
+  <section style={{ marginBottom: ESPACO.xxl }}>
+    <div className="flex items-baseline" style={{ gap: ESPACO.md, marginBottom: ESPACO.md }}>
+      <Rotulo tamanho={TIPO.micro} style={{ color: varTema('molduraTexto') }}>{titulo}</Rotulo>
+      {/* Cheio contra incompleto se diz por LATÃO contra pedra, não por verde
+          contra âmbar: as duas cores do Tailwind que estavam aqui não são cor
+          de nada no jogo. */}
+      <span style={{
+        fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+        fontWeight: TIPO.peso.negro,
+        fontVariantNumeric: 'tabular-nums',
+        color: de === ate ? LATAO.claro : varTema('molduraTextoFraco'),
+      }}>
         {de} / {ate}
       </span>
     </div>
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">{children}</div>
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" style={{ gap: ESPACO.sm }}>
+      {children}
+    </div>
   </section>
 );
 
@@ -138,63 +121,95 @@ export const DeckBuilder: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[200] bg-[#0a0d12] overflow-y-auto">
+    <div
+      className="fixed inset-0 z-[200] overflow-y-auto"
+      style={{ background: varTema('moldura') }}
+    >
       <div className="max-w-5xl mx-auto px-4 py-8 pb-36">
         <button
           onClick={() => setCurrentView('MENU')}
-          className="text-white/50 hover:text-white text-sm font-bold mb-5 transition-colors"
+          style={{
+            display: 'flex', alignItems: 'center', gap: ESPACO.sm,
+            marginBottom: ESPACO.xl,
+            border: 'none', background: 'transparent', cursor: 'pointer',
+            fontFamily: TIPO.familia.texto, fontSize: TIPO.corpo,
+            color: varTema('molduraTextoFraco'),
+          }}
         >
-          ‹ {t.backToMenu}
+          <IconeVoltar size={16} />
+          {t.backToMenu}
         </button>
 
-        <h1 className="text-white font-black text-2xl tracking-tight">{t.deckBuilder}</h1>
-        <p className="text-white/40 text-sm mt-1">{t.deckBuilderSub}</p>
-        <p className="text-white/30 text-xs mt-1">{t.deckClickHint}</p>
+        <Titulo como="h1" tamanho={TIPO.display}>{t.deckBuilder}</Titulo>
+        <p style={{
+          margin: `${ESPACO.sm}px 0 0`,
+          fontFamily: TIPO.familia.texto, fontSize: TIPO.corpo,
+          color: varTema('molduraTextoFraco'),
+        }}>
+          {t.deckBuilderSub}
+        </p>
+        <p style={{
+          margin: `${ESPACO.xs}px 0 0`,
+          fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+          color: varTema('molduraTextoFraco'), opacity: 0.7,
+        }}>
+          {t.deckClickHint}
+        </p>
 
         <div className="mt-7">
           <Secao titulo={t.deckHeroes} de={herois.length} ate={DECK_RULES.heroSlots}>
             {HEROIS_MONTAVEIS.map(h => {
-              const stats = UNIT_STATS[h.unitId];
+              const dados = dadosDaCarta(h.id, language);
+              if (!dados) return null;
               return (
-                <Peca
+                <Carta
                   key={h.id}
-                  titulo={h.name[language]}
-                  subtitulo={`${getClassDisplayName(stats.class, language)} · ${stats.attack}/${stats.hp}`}
-                  custo={stats.mana}
+                  dados={dados}
+                  rotulos={t}
+                  tamanho="media"
+                  esticar
                   copias={herois.filter(x => x === h.id).length}
+                  selecionada={herois.includes(h.id)}
                   onClick={() => alternarHeroi(h.id)}
-                  descricao={UNIT_DESCRIPTIONS[h.unitId]?.[language]}
                 />
               );
             })}
           </Secao>
 
           <Secao titulo={t.deckArtifacts} de={artefatos.length} ate={DECK_RULES.artifactSlots}>
-            {ARTIFACTS.map(a => (
-              <Peca
-                key={a.id}
-                titulo={ARTIFACT_NAMES[a.id]?.[language] ?? a.name}
-                subtitulo={ARTIFACT_DESCRIPTIONS[a.id]?.[language] ?? ''}
-                custo={a.manaCost}
-                copias={artefatos.includes(a.id) ? 1 : 0}
-                onClick={() => alternarUnico(a.id, artefatos, setArtefatos)}
-                descricao={ARTIFACT_DESCRIPTIONS[a.id]?.[language]}
-              />
-            ))}
+            {ARTIFACTS.map(a => {
+              const dados = dadosDaCarta(a.id, language);
+              if (!dados) return null;
+              return (
+                <Carta
+                  key={a.id}
+                  dados={dados}
+                  rotulos={t}
+                  tamanho="media"
+                  esticar
+                  selecionada={artefatos.includes(a.id)}
+                  onClick={() => alternarUnico(a.id, artefatos, setArtefatos)}
+                />
+              );
+            })}
           </Secao>
 
           <Secao titulo={t.deckSpells} de={feiticos.length} ate={DECK_RULES.spellSlots}>
-            {SPELLS.map(sp => (
-              <Peca
-                key={sp.id}
-                titulo={SPELL_NAMES[sp.id]?.[language] ?? sp.name}
-                subtitulo={SPELL_DESCRIPTIONS[sp.id]?.[language] ?? ''}
-                custo={sp.manaCost}
-                copias={feiticos.includes(sp.id) ? 1 : 0}
-                onClick={() => alternarUnico(sp.id, feiticos, setFeiticos)}
-                descricao={SPELL_DESCRIPTIONS[sp.id]?.[language]}
-              />
-            ))}
+            {SPELLS.map(sp => {
+              const dados = dadosDaCarta(sp.id, language);
+              if (!dados) return null;
+              return (
+                <Carta
+                  key={sp.id}
+                  dados={dados}
+                  rotulos={t}
+                  tamanho="media"
+                  esticar
+                  selecionada={feiticos.includes(sp.id)}
+                  onClick={() => alternarUnico(sp.id, feiticos, setFeiticos)}
+                />
+              );
+            })}
           </Secao>
         </div>
       </div>
@@ -203,41 +218,52 @@ export const DeckBuilder: React.FC = () => {
       <motion.div
         initial={{ y: 60 }}
         animate={{ y: 0 }}
-        className="fixed bottom-0 inset-x-0 bg-[#0a0d12]/95 backdrop-blur-xl border-t border-white/10 px-4 py-3"
+        className="fixed bottom-0 inset-x-0 backdrop-blur-xl"
+        style={{
+          padding: `${ESPACO.md}px ${ESPACO.lg}px`,
+          background: varTema('moldura'),
+          borderTop: `1px solid ${varTema('molduraAresta')}`,
+        }}
       >
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div
+          className="max-w-5xl mx-auto flex flex-wrap items-center"
+          style={{ columnGap: ESPACO.xl, rowGap: ESPACO.sm }}
+        >
           <div className="flex-1 min-w-[12rem]">
             {pronto ? (
-              <p className="text-emerald-400 font-bold text-sm">
+              <p style={{
+                margin: 0, fontFamily: TIPO.familia.texto, fontSize: TIPO.corpo,
+                fontWeight: TIPO.peso.negro, color: LATAO.claro,
+              }}>
                 {preencher(t.deckReady, { n: total })}
-                <span className="text-white/35 font-medium ml-2">
+                <span style={{
+                  marginLeft: ESPACO.sm, fontWeight: TIPO.peso.normal,
+                  color: varTema('molduraTextoFraco'),
+                }}>
                   {t.deckAvgMana} {expectedCardCost(receita).toFixed(1)}
                 </span>
               </p>
             ) : (
-              <ul className="text-amber-400/90 text-xs font-semibold leading-relaxed">
-                {problemas.map((p, i) => <li key={i}>{textoDoProblema(p)}</li>)}
+              <ul style={{
+                margin: 0, padding: 0, listStyle: 'none',
+                fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+                fontWeight: TIPO.peso.forte, lineHeight: 1.6,
+                color: varTema('molduraTextoFraco'),
+              }}>
+                {problemas.map((p, i) => (
+                  <li key={i} style={{ display: 'flex', alignItems: 'center', gap: ESPACO.sm }}>
+                    <IconeAlerta size={12} style={{ flexShrink: 0, color: LATAO.claro }} />
+                    {textoDoProblema(p)}
+                  </li>
+                ))}
               </ul>
             )}
           </div>
 
-          <button
-            onClick={padrao}
-            className="px-4 py-2.5 rounded-xl border border-white/15 text-white/60 hover:text-white hover:border-white/35 text-xs font-black uppercase tracking-widest transition-all"
-          >
-            {t.deckDefault}
-          </button>
-          <button
-            onClick={salvar}
-            disabled={!pronto}
-            className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-              pronto
-                ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-[0_0_24px_rgba(99,102,241,0.35)] active:scale-[0.97]'
-                : 'bg-white/5 text-white/25 cursor-not-allowed'
-            }`}
-          >
+          <Botao tom="neutro" onClick={padrao}>{t.deckDefault}</Botao>
+          <Botao tom="latao" onClick={salvar} disabled={!pronto}>
             {t.deckSaveAndBack}
-          </button>
+          </Botao>
         </div>
       </motion.div>
     </div>

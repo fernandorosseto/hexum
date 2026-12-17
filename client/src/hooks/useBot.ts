@@ -1,3 +1,4 @@
+import { RITMO } from '../art/motion';
 import { useEffect } from 'react';
 import { useGameStore } from '../store/gameStore';
 
@@ -23,7 +24,7 @@ export function useBot() {
 
     const timer = setTimeout(() => {
       void useGameStore.getState().runAiTurn();
-    }, 300);
+    }, RITMO.gatilhoDaIa);
     return () => clearTimeout(timer);
   }, [currentTurnPlayerId, currentPhase]);
 }

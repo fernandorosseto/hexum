@@ -5,6 +5,7 @@ import { HEX_SIZE } from '../board/HexUtils';
 import { EstruturaGlyph } from '../art/UnitGlyph';
 import { entradaDePeca } from '../art/motion';
 import { esmalteDe, PEDRA, sombraDePeca } from '../art/tokens';
+import { MarcaVida } from '../art/Marca';
 import { temaAtual } from '../art/tema';
 import { AroEntalhado } from '../art/AroEntalhado';
 import { aroEhEntalhado } from '../art/aro';
@@ -77,16 +78,20 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }
         <EstruturaGlyph size={size} />
       </g>
 
-      {/* HP da Muralha (Grande, posicionado de forma legível no rodapé da estrutura) */}
-      <text 
-        x="0" 
-        y={HEX_SIZE * 0.45} 
-        fontSize={HEX_SIZE * 0.23} 
-        fontWeight="900" 
-        textAnchor="middle" 
+      {/* HP da Muralha, no rodapé. A marca é desenho (`art/Marca.tsx`), não o
+          emoji ♥, que sai colorido numa fonte e preto em outra. */}
+      <g transform={`translate(${-HEX_SIZE * 0.22}, ${HEX_SIZE * 0.28})`} style={{ color: PEDRA[50] }}>
+        <MarcaVida size={HEX_SIZE * 0.22} />
+      </g>
+      <text
+        x={HEX_SIZE * 0.08}
+        y={HEX_SIZE * 0.45}
+        fontSize={HEX_SIZE * 0.23}
+        fontWeight="900"
+        textAnchor="middle"
         fill={PEDRA[50]}
       >
-        ♥ {unit.hp}
+        {unit.hp}
       </text>
     </motion.g>
   );

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { 
   getValidMoveCoordinates, 
   getValidSpawnCoordinates, 
@@ -11,25 +11,7 @@ import { useGameStore } from '../store/gameStore';
 import { useZoomPan } from '../hooks/useZoomPan';
 import { HexGrid } from './HexGrid';
 import { UnitLayer } from './UnitLayer';
-import {
-  SvgDefs,
-  SpearAnimation,
-  ProjectileAnimation,
-  MeteorAnimation,
-  TransfusionAnimation,
-  MistEffect,
-  CleaveSlash,
-  OverheadSlash,
-  ArcaneExplosion,
-  ShadowSlash,
-  AuraRunicaAnimation,
-  DivineBlessingAnimation,
-  EarthRootsAnimation,
-  FuryPulseAnimation,
-  WallFormationAnimation,
-  MistImpactAnimation,
-  WindTrailAnimation
-} from '../animations';
+import { SvgDefs, CamadaDeEfeitos } from '../animations';
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
 
 export const HexMap: React.FC = () => {
@@ -48,21 +30,6 @@ export const HexMap: React.FC = () => {
   
   const selectedCard = useGameStore(state => state.selectedCard);
   const selectedAbility = useGameStore(state => state.selectedAbility);
-  const activeTransfusion = useGameStore(state => state.activeTransfusion);
-  const activeProjectile = useGameStore(state => state.activeProjectile);
-  const activeThrust = useGameStore(state => state.activeThrust);
-  const activeMeteor = useGameStore(state => state.activeMeteor);
-  const activeCleave = useGameStore(state => state.activeCleave);
-  const activeOverheadSlash = useGameStore(state => state.activeOverheadSlash);
-  const activeShadowSlash = useGameStore(state => state.activeShadowSlash);
-  const activeArcaneExplosion = useGameStore(state => state.activeArcaneExplosion);
-  const activeAuraRunica = useGameStore(state => state.activeAuraRunica);
-  const activeDivineBlessing = useGameStore(state => state.activeDivineBlessing);
-  const activeEarthRoots = useGameStore(state => state.activeEarthRoots);
-  const activeFuryPulse = useGameStore(state => state.activeFuryPulse);
-  const activeWallFormation = useGameStore(state => state.activeWallFormation);
-  const activeMistImpact = useGameStore(state => state.activeMistImpact);
-  const activeWindTrail = useGameStore(state => state.activeWindTrail);
   const sandboxMode = useGameStore(state => state.sandboxMode);
   const isInspectMode = useGameStore(state => state.isInspectMode);
   const isPvP = useGameStore(state => state.isPvP);
@@ -222,7 +189,7 @@ export const HexMap: React.FC = () => {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-transparent overflow-hidden select-none font-[Inter]">
       <motion.div 
-        className="absolute inset-0 flex items-center justify-center p-4 md:p-20 pt-12 md:pt-20 pb-24 md:pb-20 cursor-grab active:cursor-grabbing touch-none select-none"
+        className="absolute inset-0 flex items-center justify-center p-4 md:p-20 pt-12 md:pt-20 pb-24 md:pb-44 cursor-grab active:cursor-grabbing touch-none select-none"
         {...handlers}
         style={{ scale: springScale }}
         drag
@@ -243,65 +210,13 @@ export const HexMap: React.FC = () => {
 
           <UnitLayer />
 
-          <AnimatePresence>
-            {activeTransfusion && (
-              <TransfusionAnimation source={activeTransfusion.source} target={activeTransfusion.target} />
-            )}
-            {activeMeteor && (
-              <MeteorAnimation epicenter={activeMeteor} />
-            )}
-            {activeThrust && (() => {
-              const attacker = boardUnits[activeThrust.attackerId];
-              if (!attacker || attacker.unitClass !== 'Lanceiro') return null;
-              return (
-                <SpearAnimation attackerPosition={attacker.position} target={activeThrust.target} />
-              );
-            })()}
-            {activeProjectile && (
-              <ProjectileAnimation
-                key={activeProjectile.id}
-                source={activeProjectile.source}
-                target={activeProjectile.target}
-                playerId={activeProjectile.playerId}
-              />
-            )}
-            {activeArcaneExplosion && (
-              <ArcaneExplosion key="arcane" epicenter={activeArcaneExplosion.epicenter} />
-            )}
-            {activeShadowSlash && (
-              <ShadowSlash key="shadow" target={activeShadowSlash.target} />
-            )}
-            {activeCleave && (
-              <CleaveSlash key="cleave" source={activeCleave.source} target={activeCleave.target} color={activeCleave.color} />
-            )}
-            {activeOverheadSlash && (
-              <OverheadSlash key="overhead-slash" source={activeOverheadSlash.source} target={activeOverheadSlash.target} />
-            )}
-            {activeAuraRunica && (
-              <AuraRunicaAnimation key="aura-runica" target={activeAuraRunica} />
-            )}
-            {activeDivineBlessing && (
-              <DivineBlessingAnimation key="divine-blessing" target={activeDivineBlessing} />
-            )}
-            {activeEarthRoots && (
-              <EarthRootsAnimation key="earth-roots" target={activeEarthRoots} />
-            )}
-            {activeFuryPulse && (
-              <FuryPulseAnimation key="fury-pulse" target={activeFuryPulse} />
-            )}
-            {activeWallFormation && (
-              <WallFormationAnimation key="wall-formation" targets={activeWallFormation} />
-            )}
-            {activeMistImpact && (
-              <MistImpactAnimation key="mist-impact" target={activeMistImpact} />
-            )}
-            {activeWindTrail && (
-              <WindTrailAnimation key="wind-trail" target={activeWindTrail} />
-            )}
-            {Object.values(boardUnits).filter(u => u.buffs.some(b => b.type === 'immune_ranged')).map(unit => (
-              <MistEffect key={`mist-layer-${unit.id}`} unit={unit} />
-            ))}
-          </AnimatePresence>
+          {/*
+            TUDO O QUE ACONTECE POR CIMA DO TABULEIRO mora em
+            `animations/CamadaDeEfeitos`. Eram quinze ramificações aqui
+            dentro, cada uma com o seu componente: o arquivo do CLIQUE
+            carregando o desenho de dezoito efeitos.
+          */}
+          <CamadaDeEfeitos />
         </svg>
       </motion.div>
     </div>

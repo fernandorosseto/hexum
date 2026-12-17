@@ -77,7 +77,7 @@ Implementada sobre **Firebase** (Auth anônima + Firestore) em vez do par Node.j
 
 - [x] **Regra de fim por baralho:** derrota por baralho vazio implementada — quem precisa comprar e não tem carta perde, e a tela de fim de jogo informa o motivo (`winReason`). Uma partida sem abate de Rei termina por volta do turno 35.
 - [x] **Limite de tamanho de mão:** 5 cartas na virada do turno; o excedente é descartado pelo próprio jogador (fase `END_PHASE`), e a IA resolve o próprio descarte.
-- [x] **Peso dos assets, metade:** `muralha_gelo.png` (6,4 MB) e as oito artes de unidade (~3 MB) saíram na Fase 7.0 e viraram glifo vetorial. `dist/`: 19 MB → 9,6 MB. O que sobra é `hexum.png` (8,9 MB), tratado na Fase 7.8.
+- [x] **Peso dos assets, metade:** `muralha_gelo.png` (6,4 MB) e as oito artes de unidade (~3 MB) saíram na Fase 7.0 e viraram glifo vetorial. `dist/`: 19 MB → 9,6 MB. O que sobrava era `hexum.png` (8,9 MB), que saiu na Fase 7.8 — `dist/` fechou em **0,98 MB** e a dívida 2 está encerrada.
 
 ---
 
@@ -190,30 +190,110 @@ desenho da leva, por um motivo que só apareceu ao fazer — ver abaixo.
 > gênero de erro que o `CLAUDE.md` §4 registra sobre medir no motor e não no
 > cliente.
 
-### 7.5 As cartas
+### 7.5 As cartas — **FEITO**
 
-- [ ] Grade de carta (`Design_Visual.md` §6): custo em hexágono de latão, nome de uma linha, janela do glifo, faixa de tipo, regra, stats.
-- [ ] Tipo distinguido pelo **corte e pela faixa**, não por fundo colorido.
-- [ ] Aplicar a mesma carta na mão, no detalhe e no construtor de deck — um componente, três tamanhos.
+- [x] **21 glifos de carta** (`client/src/art/CardGlyph.tsx`, `cardGlyphMap.ts`): 10 artefatos e 11 feitiços. Eram a letra "f" para todo feitiço, a letra "a" para todo artefato e emoji com ids que já não existiam — vinte e uma cartas, três desenhos. `spl_muralha` desenha a Muralha de propósito: é a peça que a carta invoca.
+- [x] Grade de carta (`Design_Visual.md` §6): custo em hexágono de latão, nome de uma linha com reticências, janela do glifo sobre o esmalte do dono, faixa de tipo, regra em até três linhas, stats no rodapé.
+- [x] Tipo distinguido pelo **corte e pela faixa**, não por fundo colorido: unidade corta os quatro cantos (como o tile), artefato só os de baixo (objeto apoiado), feitiço só os de cima (vem do alto). A variante saiu de `corteCss(perna, cantos)`, nos tokens — não de um `clip-path` escrito no componente.
+- [x] Um componente, três tamanhos (`ui/Carta.tsx`), nas três telas: mão, detalhe e construtor de baralho.
+- [x] **Uma leitura de id de carta** (`ui/cartaDados.ts`). Eram três, e a do construtor indexava `UNIT_DESCRIPTIONS` por `unitId` quando o mapa é por classe: a descrição do herói vinha vazia desde que a tela existe.
+- [x] ⚔ e ♥ viraram desenho (`art/Marca.tsx`), na mão, no detalhe e nas badges do tabuleiro. Emoji é fonte de terceiro: o de espadas cruzadas caía para um contorno fino e lia como um "x" solto ao lado do número.
+- [x] Mortos na passagem: `UNIT_ART_COLORS` (oito temas de cor por classe), `ARTIFACT_ICONS`/`SPELL_ICONS` (emoji), `assets/icons/VectorIcons.tsx`. E `\\n` literal em quatro descrições de `cardLibrary.ts`, que saía como "\n" na tela.
 
-### 7.6 HUD, menus e tipografia
+### 7.6 HUD, menus e tipografia — **FEITO**
 
-- [ ] Painéis, botões, log de combate e placar com o corte e os tokens.
-- [ ] Escolher a fonte de display (a de texto pode continuar Inter) e aplicar a escala modular.
-- [ ] Tela de fim de jogo, lobby e construtor de deck alinhados.
+- [x] **Cinco primitivas, e as telas montadas sobre elas:** `ui/Painel.tsx`, `ui/Botao.tsx`, `ui/Abas.tsx`, `ui/Campo.tsx`, `ui/BotaoFlutuante.tsx`, mais `ui/Tipografia.tsx` (`Titulo`, `Rotulo`) e `ui/Girando.tsx`. Cada tela montava a sua: `bg-slate-900/95 border-white/10 rounded-2xl` aqui, `bg-black/40 rounded-xl` ali, `bg-[#0a0d12] rounded-3xl` acolá — catorze arquivos, nenhum cortado em 30°.
+- [x] **A barra segmentada era a mesma escrita três vezes**, em três cores (âmbar na dificuldade, índigo no lobby, âmbar no login). Virou `Abas`. É a §3.2 do `CLAUDE.md` em forma de aparência.
+- [x] **Fontes hospedadas no repositório** (`client/src/assets/fontes/`, OFL 1.1): Inter variável para texto, **Cinzel 700** para display. Sai o `@import` do Google Fonts — que o proxy do ambiente bloqueava e que era o único erro de console do projeto. Cinzel **não** serve para número nem nome de carta (minúscula dela é versalete, e o algarismo tem desenho de texto que estraga o relógio): por isso a display só sai por `Titulo` e `Rotulo`.
+- [x] **O HUD dizia que o p1 era VERDE e o p2 ROXO** (`#0b622f`, `#602471`) enquanto o tabuleiro pintava azul e vermelho — dois pares de cor de jogador rodando ao mesmo tempo. Hoje o dono sai de `esmalteDe`, como a peça e a carta. O mesmo valia para o log de combate (`bg-blue-950`/`bg-red-950`) e para o Simulador (`bg-blue-600`/`bg-red-600`).
+- [x] **A mana era azul** — a cor do p1, usada também para a mana do p2. Virou latão, no mesmo hexágono do custo da carta: mana é recurso, não é dono. E o relógio, que era azul/vermelho, virou texto de moldura mais latão na urgência, com o **pavio** do rodapé informando por comprimento.
+- [x] **Vitória era esmeralda e derrota roxa** — um terceiro par de cor de jogador, e o roxo era o roxo antigo do p2. Hoje a vitória sai no esmalte de quem venceu e a derrota na pedra; 👑 e 💀 viraram o glifo do REI, com o **aro inteiro ou rompido** e o glifo de pé ou tombado. Forma, não matiz.
+- [x] **O menu tinha seis famílias de cor** (índigo, esmeralda, âmbar, ardósia, roxo e o par de jogador) e oito emoji de navegação. Hoje há UM destaque — o latão da ação principal — e os ícones são `art/Icone.tsx`, vetor que obedece ao tema. A língua se diz por PT/EN: língua não é país.
+- [x] Lobby, login, Como Jogar, atalhos, Simulador, construtor de baralho e os botões flutuantes, todos sobre `Painel`/`Botao`/`Abas`/`Campo`.
+- [x] Token novo: **`VEU`** (o escurecimento de diálogo e o degradê da mão no celular). Eram seis valores à mão para dizer a mesma coisa.
+- [x] **`ui/AuthModal.tsx` morreu**: era uma segunda tela de login, sem nenhuma referência desde que `LoginPage` existe — 218 linhas e 48 literais de cor esperando para divergir.
+- [x] **Rede nova** (`client/src/ui/superficie.test.ts`): a varredura falha se um componente de `ui/` ou o `App` nomear cor. A ÚNICA isenção é o logotipo do Google, e ela é de princípio — marca de terceiro se reproduz nas cores da marca.
+- [x] Três defeitos achados no navegador e corrigidos no mesmo passo: a fileira de mana desenhava sempre seis pontos e os bloqueados sumiam no tabuleiro (hoje desenha o teto); o selo de cópias cobria o fim do nome da carta no construtor; e `Esc` não fechava o painel de atalhos — a tecla que o próprio painel documenta.
 
-### 7.7 Animação, uma a uma
+> Fica para a 7.7 o que é de animação: `client/src/animations/` ainda tem ~110
+> literais de cor, e redesenhar cada efeito é justamente o trabalho daquela
+> fase. A varredura nova cobre `ui/` e o `App`; `animations/` entra quando os
+> efeitos entrarem.
 
-- [ ] Religar `ANIMACOES_LIGADAS` só depois que houver pelo menos uma animação redesenhada.
-- [ ] Cada efeito entra com orçamento (`Design_Visual.md` §9): o que informa, quanto dura, se é cancelável.
-- [ ] Ordem sugerida: dano → morte → ataque corpo a corpo → projétil → feitiços.
-- [ ] Manter o turno da IA curto: a espera por animação não pode voltar aos 12–16s sem decisão explícita.
+### 7.7 Animação, uma a uma — **FEITO**
 
-### 7.8 O peso que sobra
+- [x] **Uma fonte para o TEMPO** (`client/src/art/motion.ts`), como `tokens.ts` é para a aparência: `DURACAO`, `SUAVIZACAO` (três curvas), `ORCAMENTO` e o interruptor. O jogo tinha dezoito ritmos — a Investida levava 1,6s e o ataque simples 0,7s, sem que ninguém tivesse decidido isso.
+- [x] **O orçamento é COBRADO por teste** (`art/motion.test.ts`), não prometido no documento: ataque ≤ 250ms, morte ≤ 400ms, feitiço ≤ 600ms, e as compostas têm que ser a soma das suas partes.
+- [x] **Cinco primitivas no lugar de dezessete efeitos:** `Baque` (o anel de impacto), `Corte` (um componente, quatro traços: lâmina, haste, adaga, pesado), `Projetil`, `Conjuracao` (cinco variantes) e `VeuDeNevoa`. Saíram 17 arquivos — `SpearAnimation`, `MeteorAnimation`, `ShadowSlash`, `CleaveSlash`, `OverheadSlash`, `ArcaneExplosion`… — e com eles ~110 literais de cor.
+- [x] **Uma camada só desenha tudo** (`animations/CamadaDeEfeitos.tsx`): eram quinze ramificações dentro do `HexMap`, cada uma lendo o seu campo do store.
+- [x] **`ANIMACOES_LIGADAS = true`** — religado depois dos efeitos, não antes. Com ele religado o turno da IA mede **4,0–8,8s** de parede (era 12–16s com a coreografia antiga, ~4,4s com tudo desligado).
+- [x] **`prefers-reduced-motion` nas duas metades:** a regra de `index.css` só alcança CSS, e nenhum efeito novo é CSS. `MotionConfig reducedMotion="user"` na raiz fecha a outra metade — há teste que cobra a fiação.
+- [x] **Varredura de cor estendida a `animations/`** e teste novo que lê o `index.css` do disco e falha se o `@keyframes` de combate nomear cor. (O `?raw` do Vite devolve string VAZIA para `.css`; por isso o teste lê o arquivo, e por isso existe `client/tsconfig.test.json`, que é onde o tipo `node` pode entrar sem contaminar o app.)
+- [x] **O que o olho pegou e nenhum teste pegaria**, medido em QUADRO CONGELADO no navegador (o SVG serializado no meio da animação, ver §9 do `Design_Visual.md`): o anel de impacto nascia DENTRO da medalha da peça e não aparecia; a flecha lia como poeira; e **o corpo não caía** — `quedaDeCorpo` existia e não era usado por ninguém, e quando passou a ser, o framer-motion escrevia `opacity="0"` como ATRIBUTO no SVG em vez de animar, porque `initial` só vale na montagem (hoje o grupo remonta por `key`).
+- [x] Efeitos legíveis de fora: `data-efeito`, `data-variante` e `data-corpo` no nó, como já havia `data-casa`/`data-dono`/`data-realce`. O navegador é o árbitro desta fase inteira — ele precisa conseguir dizer o que apareceu na tela e quando.
 
-- [ ] `hexum.png` (8,9 MB) vira lockup **vetorial** — e com ele morre a dívida 2 inteira.
-- [ ] Alvo: `dist/` **abaixo de 1 MB**.
-- [ ] Favicon e ícones da loja saindo do mesmo vetor.
+### 7.8 O peso que sobra — **FEITO**
+
+- [x] `hexum.png` (8,9 MB) virou lockup **vetorial** — e com ele morreu a dívida 2 inteira. `art/marcaCaminhos.ts` tem a geometria (campo, coroa, vazios), `art/Logotipo.tsx` tem a marca e o lockup, e menu e login leem dali. **Não sobrou raster nenhum em `client/src/assets/`** — e há teste que cobra zero (`art/arte.test.tsx`).
+- [x] `dist/` **abaixo de 1 MB**: 9,6 MB → **981.489 bytes (0,98 MB)**. 8,9 MB saíram com o PNG; os últimos 94 kB saíram com o subconjunto **latino estendido** das duas fontes, que o jogo não usa (PT e EN cabem inteiros no latino básico — foi varrido no código).
+- [x] Favicon e ícones de loja saindo do mesmo vetor: `npm run marca` escreve `public/favicon.svg` (705 bytes, contra os 9,5 kB do raio roxo de template que estava lá), e `npm run marca -- --loja` rasteriza os PNG de loja (1024/512/192/180/32/16) em `client/arte/loja/`, fora do git — ícone de loja é entregável de publicação, não asset do app.
+
+Medido depois, no navegador: menu e login nos quatro tamanhos de tela, console limpo, `npm run cliques` verde nos quatro. O que a tela pegou e o teste não: `largura="100%"` no `Logotipo` apagava os cinco pontos de corte do Tailwind (estilo inline ganha de classe), e o lockup saía **maior no celular (358px) do que no desktop (300px)**. Corrigido: hoje 440 / 440 / 400 / 220.
+
+> O que sobra no `dist/` não é mais arte: 351 kB são o Firebase, e ele vem no
+> carregamento inicial (`modulepreload` no `index.html`) mesmo para quem só vai
+> jogar contra a IA, offline. Carregá-lo sob demanda é o maior ganho de peso
+> que ainda existe, e não é trabalho de identidade visual — fica anotado para
+> depois da Fase 7.
+
+### 7.8-A A animação como dado — **FEITO**
+
+Fase curta, pedida antes da revisão manual dos efeitos: o que atrapalharia
+refazer uma animação de cada vez.
+
+- [x] **Um campo de efeito no lugar de quinze.** `activeProjectile`,
+  `activeThrust`, `activeCleave`, `activeOverheadSlash`, `activeShadowSlash`,
+  `activeArcaneExplosion`, `activeMeteor`, `activeTransfusion`,
+  `activeAuraRunica`, `activeDivineBlessing`, `activeFuryPulse`,
+  `activeMistImpact`, `activeWindTrail`, `activeEarthRoots` e
+  `activeWallFormation` viraram `efeitoAtivo`. Cada um aparecia em CINCO
+  lugares, e um deles era uma **lista de limpeza escrita à mão** com nove dos
+  quinze: esquecer um ali deixava o efeito preso na tela para sempre, sem erro
+  de tipo e sem erro de execução.
+- [x] **O mapeamento virou dado** (`art/efeitoMap.ts`, ao lado de `glyphMap`
+  e `cardGlyphMap`). A cadeia de oito `if (unitClass === …)` existia **duas
+  vezes**, idêntica — uma para a jogada local e outra em `triggerRemoteVfx`,
+  para repetir a jogada do adversário no PvP —, e o mapeamento de feitiço
+  também, uma delas como nomes de campo do store **em texto**
+  (`'spl_aurarunica': 'activeAuraRunica'`), onde errar uma letra não dava erro
+  nenhum: o feitiço só não desenhava. Sete agendadores viraram um, e dois
+  deles eram byte a byte o mesmo código.
+- [x] **Todo prazo sai de `art/motion.ts`.** Os dez `animationDuration = 800`
+  / `= 1000` do caminho dos feitiços e os dois `600` da cura não passavam pelo
+  orçamento — o tabuleiro ficava travado 800–1000ms enquanto o desenho acabava
+  em 520, e a cura segurava a classe CSS 300ms depois de o `@keyframes`
+  terminar. As esperas que não são animação (auto-pass, gatilho da IA, saída
+  de sala) viraram `RITMO`, no mesmo arquivo, fora do orçamento de propósito.
+  Rede nova: varredura que falha se um `setTimeout` do app receber número
+  cravado — e que conta parêntese em vez de casar regex, porque a primeira
+  versão acusou seis prazos e três eram invenção dela.
+- [x] **Câmera lenta** (`?lento=4`, ou `localStorage.hexumLento`), para olhar
+  um efeito de 120ms no jogo de verdade em vez de no quadro congelado. Medido
+  no navegador: o corte fica 120ms na tela em velocidade normal e 466ms com
+  `?lento=4`. `DURACAO` não é multiplicada — a lente não mexe no orçamento.
+
+Verificado no navegador, no Simulador: **as sete classes que atacam** desenham
+o traço que o mapa manda (haste, projétil, adaga, pesado, lâmina, lâmina,
+queda) e **os onze feitiços** desenham o que devem — o único sem desenho na
+casa é o Chamado dos Reforços, que não toca o tabuleiro (põe um Lanceiro na
+mão). Turno da IA em 4,0–4,5s, console limpo, `npm run cliques` verde nos
+quatro tamanhos, 287 testes no cliente (eram 270).
+
+> **O que a revisão vai encontrar, e que o mapa agora deixa à vista:** cinco
+> cartas (aura, benção, fúria, névoa, passos) dividem o mesmo desenho de
+> `bencao`, e Rei, Clérigo e Estrutura dividem a mesma `lamina`. Não é defeito
+> novo — era assim antes, espalhado por cinco campos de store que renderizavam
+> a mesma coisa. Separar qualquer um deles agora é trocar uma linha.
 
 ### 7.9 Som
 

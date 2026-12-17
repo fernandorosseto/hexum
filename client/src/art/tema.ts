@@ -25,17 +25,14 @@ export function aplicarTema(nome: NomeDeTema = TEMA, doc: Document = document): 
   const tema = TEMAS[nome];
   doc.documentElement.dataset.tema = nome;
   const raiz = doc.documentElement.style;
-  raiz.setProperty('--tema-destaque', tema.destaque);
-  raiz.setProperty('--tema-fundo-de', tema.fundoDe);
-  raiz.setProperty('--tema-fundo-para', tema.fundoPara);
-  raiz.setProperty('--tema-vinheta', tema.vinheta);
-  raiz.setProperty('--tema-trama', tema.trama);
-  raiz.setProperty('--tema-face-alta', tema.faceAlta);
-  raiz.setProperty('--tema-face-baixa', tema.faceBaixa);
-  raiz.setProperty('--tema-aresta', tema.aresta);
-  raiz.setProperty('--tema-aro', tema.aro);
-  raiz.setProperty('--tema-texto', tema.texto);
-  raiz.setProperty('--tema-texto-fraco', tema.textoFraco);
+  // Escreve TODAS as chaves do tema, sejam quais forem. Era uma linha por
+  // chave aqui e outra no mapa `VARIAVEL` abaixo — duas listas para manter
+  // em sincronia, e chave nova esquecida em uma delas é componente
+  // transparente ao trocar de tema, que é exatamente o que a §3.2 do
+  // CLAUDE.md existe para impedir.
+  for (const chave of Object.keys(tema) as Array<keyof Tema>) {
+    raiz.setProperty(nomeDaVariavel(chave), tema[chave]);
+  }
 
   // E O CORTE, para o `.cortado` do CSS. Escrito daqui, das MESMAS contas de
   // `corteCss` — senão a perna do clip-path do painel e a do tile do tabuleiro
@@ -48,20 +45,13 @@ export function aplicarTema(nome: NomeDeTema = TEMA, doc: Document = document): 
 /** A perna horizontal padrão do corte, em px. */
 export const PERNA_DO_CORTE = 16;
 
-/** Nomes das chaves de tema, para `varTema`. */
-const VARIAVEL: Record<keyof Tema, string> = {
-  destaque: '--tema-destaque',
-  fundoDe: '--tema-fundo-de',
-  fundoPara: '--tema-fundo-para',
-  vinheta: '--tema-vinheta',
-  trama: '--tema-trama',
-  faceAlta: '--tema-face-alta',
-  faceBaixa: '--tema-face-baixa',
-  aresta: '--tema-aresta',
-  aro: '--tema-aro',
-  texto: '--tema-texto',
-  textoFraco: '--tema-texto-fraco',
-};
+/**
+ * Chave do tema → nome da variável CSS. `faceAlta` vira `--tema-face-alta`.
+ * Uma conta, não uma segunda lista: ver o comentário em `aplicarTema`.
+ */
+function nomeDaVariavel(chave: keyof Tema): string {
+  return `--tema-${String(chave).replace(/[A-Z]/g, (letra) => `-${letra.toLowerCase()}`)}`;
+}
 
 /**
  * Uma chave de tema como valor de CSS, COM reserva.
@@ -73,5 +63,5 @@ const VARIAVEL: Record<keyof Tema, string> = {
  * desenho sairia transparente.
  */
 export function varTema(chave: keyof Tema, nome: NomeDeTema = TEMA): string {
-  return `var(${VARIAVEL[chave]}, ${TEMAS[nome][chave]})`;
+  return `var(${nomeDaVariavel(chave)}, ${TEMAS[nome][chave]})`;
 }

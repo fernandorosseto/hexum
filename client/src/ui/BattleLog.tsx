@@ -1,7 +1,25 @@
+// ============================================================
+//  ui/BattleLog.tsx
+//  A narração da partida.
+//
+//  O que a 7.6 corrigiu: as entradas vinham de `bg-blue-950` / `bg-red-950`
+//  com borda `border-l-blue-500` — por acaso a MESMA família do esmalte novo,
+//  mas escrita à mão em Tailwind. Duas fontes para a cor do dono é a forma
+//  exata do bug da §4 ("o dono da peça é esmalte, e sai de `esmalteDe`"):
+//  basta o esmalte do p2 virar âmbar um dia para o log continuar vermelho.
+//  Hoje a cor do dono sai de `esmalteDe(playerId)` e o canto é o corte de 30°,
+//  não `rounded-lg`.
+// ============================================================
 import React, { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
 import { motion } from 'framer-motion';
+import { esmalteDe, PEDRA, TIPO, ESPACO, corteCss } from '../art/tokens';
+import { varTema } from '../art/tema';
+
+/** A idade da entrada vira opacidade: o mais novo é o que se lê. */
+const opacidadePorIdade = (idade: number) =>
+  idade === 0 ? 1 : idade < 3 ? 0.75 : idade < 8 ? 0.45 : 0.25;
 
 export const BattleLog: React.FC = () => {
   const logs = useGameStore(state => state.logs);
@@ -16,49 +34,58 @@ export const BattleLog: React.FC = () => {
   }, [logs]);
 
   return (
-    <div 
+    <div
       ref={scrollRef}
-      className="flex flex-col gap-1.5 md:gap-2 px-2 md:px-3 py-2 max-h-[160px] md:max-h-[300px] overflow-y-auto overflow-x-hidden custom-scrollbar bg-black/20 rounded-xl border border-white/5 shadow-inner"
+      className="flex flex-col max-h-[160px] md:max-h-[300px] overflow-y-auto overflow-x-hidden custom-scrollbar"
+      style={{
+        gap: ESPACO.xs,
+        padding: ESPACO.sm,
+        clipPath: corteCss(10),
+        background: varTema('moldura'),
+        fontFamily: TIPO.familia.texto,
+      }}
     >
       {logs.map((log, index) => {
-        const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-        const total = logs.length;
-        // No mobile mostramos apenas os últimos logs se não houver scroll, 
-        // mas aqui vamos permitir scroll então o filtro index > 1 não é mais necessário se o painel for interativo.
-        
-        // Opacidade baseada na proximidade do fim (mais recente)
-        const age = total - 1 - index;
-        const opacity = age === 0 ? 'opacity-100' : age < 3 ? 'opacity-70' : age < 8 ? 'opacity-40' : 'opacity-20';
-
+        // Entrada sem dono (regra do motor, fim de turno) fica na pedra da
+        // moldura: não inventa um terceiro esmalte.
+        const esmalte = log.playerId === 'p1' || log.playerId === 'p2'
+          ? esmalteDe(log.playerId)
+          : null;
         return (
-          <motion.div 
+          <motion.div
             key={log.id}
             initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className={`
-              shrink-0 px-2 md:px-3 py-1.5 md:py-2 rounded-lg border-l-3 shadow-md backdrop-blur-lg transition-all duration-300
-              ${log.playerId === 'p1' 
-                ? 'bg-blue-950/60 border-l-blue-500 text-blue-100' 
-                : log.playerId === 'p2'
-                  ? 'bg-red-950/60 border-l-red-500 text-red-100'
-                  : 'bg-slate-800/60 border-l-slate-400 text-slate-200'
-              }
-              ${opacity}
-              ${isMobile ? 'text-[10px]' : ''}
-            `}
+            animate={{ opacity: opacidadePorIdade(logs.length - 1 - index), x: 0 }}
+            className="shrink-0"
+            style={{
+              padding: `${ESPACO.xs}px ${ESPACO.sm}px`,
+              clipPath: corteCss(6),
+              background: esmalte ? esmalte.escuro : varTema('molduraAlta'),
+              borderLeft: `3px solid ${esmalte ? esmalte.claro : varTema('molduraAresta')}`,
+              color: esmalte ? PEDRA[50] : varTema('molduraTexto'),
+            }}
           >
-            <div className="flex items-center gap-1.5">
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                log.playerId === 'p1' ? 'bg-blue-400' : log.playerId === 'p2' ? 'bg-red-400' : 'bg-slate-400'
-              }`} />
-              <p className="text-[11px] font-medium leading-tight">{log.message}</p>
-            </div>
+            <p style={{
+              margin: 0,
+              fontSize: TIPO.micro - 1,
+              fontWeight: TIPO.peso.forte,
+              lineHeight: 1.3,
+            }}>
+              {log.message}
+            </p>
           </motion.div>
         );
       })}
-      
+
       {logs.length === 0 && (
-        <div className="px-3 py-2 bg-slate-900/40 rounded-lg border border-slate-800/50 text-slate-500 text-[11px] italic">
+        <div style={{
+          padding: `${ESPACO.sm}px ${ESPACO.md}px`,
+          clipPath: corteCss(6),
+          background: varTema('molduraAlta'),
+          color: varTema('molduraTextoFraco'),
+          fontSize: TIPO.micro - 1,
+          fontStyle: 'italic',
+        }}>
           {t.waitingMoves}
         </div>
       )}

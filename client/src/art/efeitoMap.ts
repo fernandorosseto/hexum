@@ -1,0 +1,95 @@
+import type { UnitClass } from 'shared';
+// Import só de TIPO: este módulo é dado, não desenha nada e não carrega
+// componente nenhum. As variantes vivem com o componente que as desenha.
+import type { VarianteDeCorte } from '../animations/Corte';
+import type { VarianteDeConjuracao } from '../animations/Conjuracao';
+
+/**
+ * O QUE DESENHAR, como dado.
+ *
+ * Três primitivas respondem por todo golpe e todo feitiço do jogo: o corte
+ * (quatro traços), o projétil e a conjuração (cinco direções de onde a coisa
+ * vem). `Baque` e `VeuDeNevoa` não entram aqui porque não são escolhidos por
+ * classe nem por carta: o baque é de quem APANHA (sai de `animatingUnits`) e o
+ * véu é estado em curso, que fica enquanto o buff durar.
+ */
+export type Desenho =
+  | { tipo: 'projetil' }
+  | { tipo: 'corte'; variante: VarianteDeCorte }
+  | { tipo: 'conjuracao'; variante: VarianteDeConjuracao };
+
+/**
+ * CLASSE → O TRAÇO DO SEU ATAQUE.
+ *
+ * Isto era uma cadeia de oito `if (unitClass === 'Arqueiro') … else if …`
+ * escrita DUAS VEZES, idêntica: uma em `store/combatActions.ts`, para a
+ * jogada local, e outra em `gameStore.triggerRemoteVfx`, para repetir a
+ * jogada do adversário no PvP. Quem trocasse a animação de uma classe num
+ * lugar e esquecesse o outro teria duas animações para a mesma peça — a mesma
+ * forma do bug que o `CLAUDE.md` §3.2 existe para impedir, e a mesma do
+ * artefato cravado por `includes('art_…')` em cinco arquivos.
+ *
+ * `Mago` é apelido de `Alquimista` (§4), como em `glyphMap.ts`.
+ *
+ * Hoje Rei, Clérigo e Estrutura dividem a `lamina` do corpo a corpo padrão.
+ * Isso está declarado aqui, à vista, em vez de acontecer por dois agendadores
+ * byte a byte iguais com nomes diferentes (`scheduleCleaveAttack` e
+ * `scheduleMeleeAnimation` eram o mesmo código). Dar um traço próprio a uma
+ * classe é trocar UMA linha abaixo.
+ */
+export const EFEITO_DE_ATAQUE: Record<UnitClass, Desenho> = {
+  Arqueiro: { tipo: 'projetil' },
+  Lanceiro: { tipo: 'corte', variante: 'haste' },
+  Assassino: { tipo: 'corte', variante: 'adaga' },
+  Cavaleiro: { tipo: 'corte', variante: 'pesado' },
+  Rei: { tipo: 'corte', variante: 'lamina' },
+  Clerigo: { tipo: 'corte', variante: 'lamina' },
+  Estrutura: { tipo: 'corte', variante: 'lamina' },
+  Alquimista: { tipo: 'conjuracao', variante: 'queda' },
+  Mago: { tipo: 'conjuracao', variante: 'queda' },
+};
+
+/** O traço de quem não está no mapa (classe nova, peça remota desconhecida). */
+export const EFEITO_PADRAO: Desenho = { tipo: 'corte', variante: 'lamina' };
+
+/**
+ * CARTA → O EFEITO QUE ELA DESENHA.
+ *
+ * Mesma história, em outro lugar: o mapeamento de feitiço existia duas vezes
+ * também — uma cadeia de nove `else if (cardId === …)` em `attemptPlayCard` e,
+ * no `triggerRemoteVfx`, um `Record<string, string>` com NOMES DE CAMPO do
+ * store como texto (`'spl_aurarunica': 'activeAuraRunica'`), que depois virava
+ * `set({ [stateKey]: alvo })`. Errar uma letra ali não dava erro de tipo nem
+ * de execução: o feitiço simplesmente não desenhava nada.
+ *
+ * Carta fora deste mapa não tem efeito próprio — invocação, artefato e os
+ * feitiços cujo desenho sai de `animatingUnits` (o raio, que marca as peças
+ * atingidas; o meteoro, que também marca). Elas entram aqui mesmo assim
+ * quando têm um desenho NA CASA, como o meteoro.
+ *
+ * Cinco cartas dividem a `bencao` hoje (aura, benção, fúria, névoa e passos):
+ * são cinco regras diferentes com o mesmo desenho, e isso está escrito aqui
+ * em vez de escondido em cinco campos de store distintos que renderizavam a
+ * mesma coisa. Separar uma delas é trocar a variante nesta linha.
+ */
+export const EFEITO_DE_CARTA: Record<string, Desenho> = {
+  spl_meteoro: { tipo: 'conjuracao', variante: 'queda' },
+  spl_transfusao: { tipo: 'conjuracao', variante: 'elo' },
+  spl_muralha: { tipo: 'conjuracao', variante: 'broto' },
+  spl_raizes: { tipo: 'conjuracao', variante: 'broto' },
+  spl_aurarunica: { tipo: 'conjuracao', variante: 'bencao' },
+  spl_bencao: { tipo: 'conjuracao', variante: 'bencao' },
+  spl_furia: { tipo: 'conjuracao', variante: 'bencao' },
+  spl_nevoa: { tipo: 'conjuracao', variante: 'bencao' },
+  spl_passos: { tipo: 'conjuracao', variante: 'bencao' },
+};
+
+/** O traço de ataque de uma classe, com reserva para classe desconhecida. */
+export function efeitoDeAtaque(classe: UnitClass | undefined): Desenho {
+  return (classe && EFEITO_DE_ATAQUE[classe]) || EFEITO_PADRAO;
+}
+
+/** O efeito de uma carta, ou `null` se ela não desenha nada na casa. */
+export function efeitoDeCarta(cardId: string): Desenho | null {
+  return EFEITO_DE_CARTA[cardId] ?? null;
+}

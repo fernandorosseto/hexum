@@ -68,7 +68,7 @@ describe('tabuleiro cheio', () => {
       ...makeState(pecas),
       dyingUnits: {},
       animatingUnits: {},
-      activeThrust: null,
+      efeitoAtivo: null,
       selectedHex: casas[0],
       selectedCard: null,
     });
@@ -157,8 +157,8 @@ describe('tabuleiro cheio', () => {
 
   it('badges de atributo e buffs aparecem com o tabuleiro cheio', () => {
     const { container } = desenha();
-    expect(container.textContent).toContain('♥');
-    expect(container.textContent).toContain('⚔');
+    expect(container.querySelector('[data-marca="vida"]')).toBeTruthy();
+    expect(container.querySelector('[data-marca="ataque"]')).toBeTruthy();
   });
 
   it('a peça ganha a sombra de apoio, na luz do alto à esquerda', () => {

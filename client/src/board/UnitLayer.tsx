@@ -4,6 +4,7 @@ import { hexToPixel } from './HexUtils';
 import { useGameStore } from '../store/gameStore';
 import { UnitSprite } from './UnitSprite';
 import { unidadesParaDesenhar } from './dyingLayer';
+import { quedaDeCorpo } from '../art/motion';
 
 /**
  * `validAttacks` e `validSpawns` saíram das props na 7.3. Eles só serviam para
@@ -14,7 +15,14 @@ export const UnitLayer: React.FC = () => {
   const boardUnits = useGameStore(state => state.boardUnits);
   const selectedHex = useGameStore(state => state.selectedHex);
   const animatingUnits = useGameStore(state => state.animatingUnits);
-  const activeThrust = useGameStore(state => state.activeThrust);
+  // A inclinação da peça durante o golpe de haste. Saía de `activeThrust`,
+  // um dos quinze campos `active*`; hoje o efeito é um só e diz QUEM golpeia
+  // (`autorId`) e com que traço (`desenho.variante`).
+  const efeito = useGameStore(state => state.efeitoAtivo);
+  const golpeDeHaste =
+    efeito && efeito.desenho.tipo === 'corte' && efeito.desenho.variante === 'haste'
+      ? efeito
+      : null;
   const dyingUnits = useGameStore(state => state.dyingUnits);
 
   const sortedUnits = useMemo(() => {
@@ -37,13 +45,13 @@ export const UnitLayer: React.FC = () => {
         // isso é a mira no tile (`HexGrid` + `art/sinal.ts`), na cor do dono do
         // alvo. Com isso foram embora o par vermelho/verde e a lista de
         // feitiços de apoio que existia só para escolher entre os dois.
-        const isThrusting = activeThrust?.attackerId === unit.id;
+        const isThrusting = golpeDeHaste?.autorId === unit.id;
         let thrustOffset = { x: 0, y: 0 };
         let thrustDistance = 0;
         let thrustAngle = 0;
 
-        if (isThrusting && activeThrust) {
-          const targetPx = hexToPixel(activeThrust.target);
+        if (isThrusting && golpeDeHaste) {
+          const targetPx = hexToPixel(golpeDeHaste.alvos[0]);
           const dx = targetPx.x - x;
           const dy = targetPx.y - y;
           thrustOffset = { x: dx * 0.05, y: dy * 0.05 };
@@ -54,6 +62,17 @@ export const UnitLayer: React.FC = () => {
         return (
           <motion.g 
             key={`unit-group-${unit.id}`} 
+            // A PEÇA, legível de fora: casa, dono e classe no próprio nó. É o
+            // que deixa um roteiro de navegador ler o tabuleiro e clicar uma
+            // peça nomeada, e o navegador é o árbitro (§4). Não desenha nada.
+            data-casa={`${unit.position.q},${unit.position.r}`}
+            data-dono={unit.playerId}
+            data-classe={unit.unitClass}
+            // O CORPO também se diz no nó: o motor já tirou o morto do
+            // tabuleiro e isto aqui é a camada de vista segurando-o até a
+            // queda acabar. Sem a marca, um roteiro não distingue peça de
+            // cadáver — e a 7.7 precisa justamente medir a queda.
+            data-corpo={dyingUnits[unit.id] ? '1' : undefined}
             initial={false}
             animate={{ 
               x: x + thrustOffset.x, 
@@ -67,14 +86,33 @@ export const UnitLayer: React.FC = () => {
             } : { type: 'spring', stiffness: 300, damping: 30 }}
             className="pointer-events-none"
           >
-            <UnitSprite 
-              unit={unit} 
-              isSelected={isSelected} 
-              animation={isThrusting ? 'attacking' : animatingUnits[unit.id]}
-              thrustTarget={isThrusting ? activeThrust!.target : undefined}
-              thrustDistance={isThrusting ? thrustDistance : undefined}
-              thrustAngle={isThrusting ? thrustAngle : undefined}
-            />
+            {/*
+              A QUEDA mora numa camada de dentro, não na de fora: a de fora
+              carrega a POSIÇÃO da peça (`x`/`y`, e a estocada), e escrever
+              `scale`/`rotate` ali brigaria com ela. Aqui o corpo tomba e
+              afunda, e quem o segura na tela até o fim é `dyingUnits`.
+              Sem isto o morto ficava de pé, inteiro, e sumia de um quadro
+              para o outro — medido em quadro congelado no navegador.
+            */}
+            <motion.g
+              // A TROCA DE `key` É O QUE FAZ A QUEDA EXISTIR. Este grupo já
+              // está montado desde que a peça era viva, e o `initial` do
+              // framer-motion só vale na MONTAGEM: sem remontar, ele escreve
+              // o alvo direto no nó (no SVG, `opacity="0"` como ATRIBUTO) e o
+              // corpo some no primeiro quadro, com o tombo rodando invisível.
+              // Medido em quadro congelado no navegador — o atributo estava lá.
+              key={dyingUnits[unit.id] ? 'corpo' : 'vivo'}
+              {...(dyingUnits[unit.id] ? quedaDeCorpo : {})}
+            >
+              <UnitSprite 
+                unit={unit} 
+                isSelected={isSelected} 
+                animation={isThrusting ? 'attacking' : animatingUnits[unit.id]}
+                thrustTarget={isThrusting ? golpeDeHaste!.alvos[0] : undefined}
+                thrustDistance={isThrusting ? thrustDistance : undefined}
+                thrustAngle={isThrusting ? thrustAngle : undefined}
+              />
+            </motion.g>
           </motion.g>
         );
       })}

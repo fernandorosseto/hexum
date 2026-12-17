@@ -1,24 +1,19 @@
+import { DURACAO, RITMO, dur } from '../art/motion';
 import { create } from 'zustand';
 import { persist, subscribeWithSelector } from 'zustand/middleware';
 import {
   endTurn, createInitialState, hasAnyValidAction, getBestAction,
   discardCard as discardCardRule, getPendingDiscards, HAND_LIMIT,
-  consumeTime, MATCH_TIME_MS as MATCH_TIME_MS_RULE,
+  consumeTime, MATCH_TIME_MS as MATCH_TIME_MS_RULE, getHexNeighbors,
 } from 'shared';
 import type { GameState, HexCoordinates, Unit, DeckRecipe } from 'shared';
 import { createCombatActions } from './combatActions';
 import { createSandboxActions } from './sandboxActions';
 import { jaViuTutorial } from './firstRun';
 import { carregarDeck, salvarDeck } from './deckStorage';
-import type { 
-  AnimationActor, AnimationType, TransfusionAnimation, ProjectileAnimation, ThrustAnimation,
-  CleaveAnimation, OverheadSlashAnimationData, ShadowSlashAnimation, ArcaneExplosionAnimation,
-  SimpleSpellAnimation, WallSpellAnimation
-} from './animationActions';
-import { 
-  scheduleProjectileAnimation, scheduleThrustAnimation, scheduleMageAttack,
-  scheduleAssassinAttack, scheduleHeavyMelee, scheduleCleaveAttack, scheduleMeleeAnimation
-} from './animationActions';
+import type { AnimationActor, AnimationType, EfeitoAtivo } from './animationActions';
+import { agendarAtaque, agendarEfeitoDeCarta } from './animationActions';
+import { efeitoDeCarta } from '../art/efeitoMap';
 
 /** Orçamento de tempo de cada jogador, em ms. Reexportado do motor: é regra de jogo. */
 export const MATCH_TIME_MS = MATCH_TIME_MS_RULE;
@@ -81,7 +76,7 @@ function aiProgressSignature(state: GameState): string {
 async function settleAnimations(get: () => { isResolving: boolean }): Promise<void> {
   const limite = Date.now() + AI_EFFECT_TIMEOUT_MS;
   while (get().isResolving && Date.now() < limite) {
-    await new Promise(resolve => setTimeout(resolve, 60));
+    await new Promise(resolve => setTimeout(resolve, RITMO.esperaDeAnimacao));
   }
 }
 
@@ -159,21 +154,12 @@ export interface GameStore extends GameState {
   spawnUnit: (unitName: string, hex: HexCoordinates, playerId: string) => void;
   addCardToHand: (cardId: string) => void;
   sandboxPlayCard: (cardId: string, hex: HexCoordinates, playerId: string) => void;
-  activeTransfusion: TransfusionAnimation | null;
-  activeProjectile: ProjectileAnimation | null;
-  activeThrust: ThrustAnimation | null;
-  activeMeteor: HexCoordinates | null;
-  activeCleave: CleaveAnimation | null;
-  activeOverheadSlash: OverheadSlashAnimationData | null;
-  activeShadowSlash: ShadowSlashAnimation | null;
-  activeArcaneExplosion: ArcaneExplosionAnimation | null;
-  activeAuraRunica: SimpleSpellAnimation | null;
-  activeDivineBlessing: SimpleSpellAnimation | null;
-  activeEarthRoots: SimpleSpellAnimation | null;
-  activeFuryPulse: SimpleSpellAnimation | null;
-  activeWallFormation: WallSpellAnimation | null;
-  activeMistImpact: SimpleSpellAnimation | null;
-  activeWindTrail: SimpleSpellAnimation | null;
+  /**
+   * O EFEITO EM CURSO — um, e não quinze (ver `animationActions.ts`). É
+   * estado de VISTA, como `dyingUnits`: não entra no `GameState` e nada de
+   * regra pode lê-lo.
+   */
+  efeitoAtivo: EfeitoAtivo | null;
   isLogVisible: boolean;
   toggleLog: () => void;
   resetGame: () => void;
@@ -315,21 +301,7 @@ export const useGameStore = create<GameStore>()(
       sandboxMode: false,
       isVsAI: false,
       isAiThinking: false,
-      activeTransfusion: null,
-      activeProjectile: null,
-      activeThrust: null,
-      activeMeteor: null,
-      activeCleave: null,
-      activeOverheadSlash: null,
-      activeShadowSlash: null,
-      activeArcaneExplosion: null,
-      activeAuraRunica: null,
-      activeDivineBlessing: null,
-      activeEarthRoots: null,
-      activeFuryPulse: null,
-      activeWallFormation: null,
-      activeMistImpact: null,
-      activeWindTrail: null,
+      efeitoAtivo: null,
       clockSince: null,
       isTimerRunning: false,
       startTimer: () => set({ isTimerRunning: true, clockSince: null }),
@@ -395,7 +367,7 @@ export const useGameStore = create<GameStore>()(
         set({ isAutoPlay: newVal });
         if (newVal) {
           // Pequeno delay para garantir que a UI processe a ativação
-          setTimeout(() => get().runAiTurn(), 500);
+          setTimeout(() => get().runAiTurn(), RITMO.turnoDaIa);
         }
       },
 
@@ -496,50 +468,41 @@ export const useGameStore = create<GameStore>()(
             };
             const animations: Record<string, AnimationType> = { [sourceId]: 'attacking', [targetId]: 'damaged' };
             // Este caminho só repete o efeito visual da jogada do adversário:
-            // o estado vem pelo snapshot. Antes ele precisava inventar um
-            // `dummyState` só porque os agendadores exigiam um estado final —
-            // com a separação, a assinatura passou a dizer a verdade.
-            const dummyMsg = "";
-            const uClass = attacker.unitClass;
-
-            if (uClass === 'Arqueiro') scheduleProjectileAnimation(set, get, attacker, target, animations, dummyMsg);
-            else if (uClass === 'Lanceiro') scheduleThrustAnimation(set, get, attacker, target, animations, dummyMsg);
-            else if (uClass === 'Mago' || uClass === 'Alquimista') scheduleMageAttack(set, get, attacker, target, animations, dummyMsg);
-            else if (uClass === 'Assassino') scheduleAssassinAttack(set, get, attacker, target, animations, dummyMsg);
-            else if (uClass === 'Cavaleiro') scheduleHeavyMelee(set, get, attacker, target, animations, dummyMsg, attacker.position, false);
-            else if (uClass === 'Rei') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg, 'gold');
-            else if (uClass === 'Clerigo') scheduleCleaveAttack(set, get, attacker, target, animations, dummyMsg, 'cyan');
-            else scheduleMeleeAnimation(set, get, attacker, target, animations, dummyMsg);
+            // o estado vem pelo snapshot, e por isso a mensagem vai vazia (o
+            // log do adversário chega junto do estado, não daqui).
+            //
+            // Aqui estava a SEGUNDA cópia da cadeia de oito `if (unitClass
+            // === …)`, idêntica à de `attemptPlayCard`. Hoje as duas chamam o
+            // mesmo agendador, que lê o mesmo mapa — trocar o traço de uma
+            // classe passou a ser uma linha em `art/efeitoMap.ts`, e não há
+            // mais como a jogada local e a repetição do PvP divergirem.
+            agendarAtaque(set, get, attacker, target, animations, '');
           }
         } else if (type === 'HEAL' && sourceId && targetId) {
           set({ animatingUnits: { [targetId]: 'healing' } });
-          setTimeout(() => set({ animatingUnits: {} }), 600);
+          setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.cura));
         } else if (type === 'SPELL' && abilityId && targetPos) {
-           if (abilityId === 'spl_meteoro') {
-             set({ activeMeteor: targetPos });
-             setTimeout(() => set({ activeMeteor: null }), 1000);
-           } else if (abilityId === 'spl_transfusao' && sourceId && sourcePos) {
-             set({ activeTransfusion: { source: targetPos, target: sourcePos } });
-             setTimeout(() => set({ activeTransfusion: null }), 1000);
-           } else if (abilityId === 'spl_raio') {
-             set({ animatingUnits: { [targetId || '']: 'lightning' } });
-             setTimeout(() => set({ animatingUnits: {} }), 800);
-           } else {
-             const keyMap: Record<string, string> = {
-               'spl_aurarunica': 'activeAuraRunica',
-               'spl_nevoa': 'activeMistImpact',
-               'spl_muralha': 'activeWallFormation',
-               'spl_passos': 'activeWindTrail',
-               'spl_bencao': 'activeDivineBlessing',
-               'spl_raizes': 'activeEarthRoots',
-               'spl_furia': 'activeFuryPulse'
-             };
-             const stateKey = keyMap[abilityId];
-             if (stateKey) {
-               set({ [stateKey]: targetPos });
-               setTimeout(() => set({ [stateKey]: null }), 800);
-             }
-           }
+          // O raio marca a PEÇA, não a casa: sai por `animatingUnits`, como o
+          // baque, e por isso não está no mapa de efeito de carta.
+          if (abilityId === 'spl_raio') {
+            set({ animatingUnits: { [targetId || '']: 'lightning' } });
+            setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.feitico));
+            return;
+          }
+          // E aqui estava a segunda cópia do mapeamento de feitiço — um
+          // `Record<string, string>` com NOMES DE CAMPO do store como texto,
+          // que virava `set({ [stateKey]: alvo })`. Errar uma letra não dava
+          // erro de tipo nem de execução: o feitiço só não desenhava nada.
+          const desenho = efeitoDeCarta(abilityId);
+          if (!desenho) return;
+          const alvos = abilityId === 'spl_muralha'
+            ? [targetPos, ...getHexNeighbors(targetPos)]
+            : [targetPos];
+          // A transfusão é um ELO: a linha sai do alvo e chega no Rei de quem
+          // conjurou, então ela precisa das duas pontas.
+          const de = abilityId === 'spl_transfusao' ? targetPos : undefined;
+          const chegada = abilityId === 'spl_transfusao' && sourcePos ? [sourcePos] : alvos;
+          agendarEfeitoDeCarta(set, desenho, chegada, { de });
         }
       },
 
@@ -572,7 +535,10 @@ export const useGameStore = create<GameStore>()(
             return;
           }
 
-          get().addLog(`${pId === 'p1' ? 'Blue' : 'Purple'}'s turn ended.`, pId);
+          // O tabuleiro pinta o p2 de VERMELHO desde a 7.0; dizer "Purple"
+          // aqui é o par de cor aposentado (verde/roxo) vivo no log — os
+          // "dois pares de cor de jogador rodando ao mesmo tempo" da §4.
+          get().addLog(`${pId === 'p1' ? 'Blue' : 'Red'}'s turn ended.`, pId);
 
           const updatedState = get();
           const autoBattleTarget = updatedState.isAutoPlay ? 200 : 1000;
@@ -591,7 +557,7 @@ export const useGameStore = create<GameStore>()(
               } catch (autoPassErr) {
                 console.warn('Auto-pass:', autoPassErr);
               }
-            }, 1500);
+            }, RITMO.autoPass);
           }
         } catch (err) {
           console.warn("Erro de Turno:", err instanceof Error ? err.message : err);
@@ -619,12 +585,15 @@ export const useGameStore = create<GameStore>()(
 
           if (stillPending) return;
 
-          get().addLog(`${pId === 'p1' ? 'Blue' : 'Purple'}'s turn ended.`, pId);
+          // O tabuleiro pinta o p2 de VERMELHO desde a 7.0; dizer "Purple"
+          // aqui é o par de cor aposentado (verde/roxo) vivo no log — os
+          // "dois pares de cor de jogador rodando ao mesmo tempo" da §4.
+          get().addLog(`${pId === 'p1' ? 'Blue' : 'Red'}'s turn ended.`, pId);
 
           const updated = get();
           if (updated.currentPhase !== 'GAME_OVER' &&
               (updated.isAutoPlay || (updated.isVsAI && updated.currentTurnPlayerId === 'p2'))) {
-            setTimeout(() => get().runAiTurn(), updated.isAutoPlay ? 200 : 1000);
+            setTimeout(() => get().runAiTurn(), updated.isAutoPlay ? RITMO.autoJogo : RITMO.aposDescarte);
           }
         } catch (err) {
           console.warn('Erro ao descartar:', err instanceof Error ? err.message : err);

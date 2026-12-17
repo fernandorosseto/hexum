@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
-    "arte": "node scripts/folhaDeContato.mjs"
+    "arte": "node scripts/folhaDeContato.mjs",
+    "cliques": "node scripts/cliqueNoTabuleiro.mjs",
+    "marca": "node scripts/marca.mjs"
   },
   "dependencies": {
     "firebase": "^12.12.1",

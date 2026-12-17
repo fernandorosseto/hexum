@@ -20,6 +20,12 @@ import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import './index.css';
 import { Fundo } from './art/Fundo';
+import { LATAO, TIPO, ESPACO, VEU } from './art/tokens';
+import { varTema } from './art/tema';
+import { Rotulo } from './ui/Tipografia';
+import { BotaoFlutuante } from './ui/BotaoFlutuante';
+import { IconeTeclado, IconeCarta } from './art/Icone';
+import { Girando } from './ui/Girando';
 
 function App() {
   const { user, loading } = useAuth();
@@ -61,12 +67,14 @@ function App() {
 
   if (loading) {
     return (
-      <div className="fixed inset-0 z-[300] flex flex-col items-center justify-center bg-[#0a0d12]">
-        <div className="relative w-16 h-16 mb-4">
-          <div className="absolute inset-0 border-4 border-amber-500/20 rounded-full" />
-          <div className="absolute inset-0 border-4 border-t-amber-500 rounded-full animate-spin" />
-        </div>
-        <p className="text-amber-500/80 font-black text-xs uppercase tracking-widest animate-pulse">{translations[language].loading}</p>
+      <div
+        className="fixed inset-0 z-[300] flex flex-col items-center justify-center"
+        style={{ background: varTema('moldura'), gap: ESPACO.lg }}
+      >
+        <Girando size={64} />
+        <Rotulo tamanho={TIPO.micro} style={{ color: LATAO.claro }}>
+          {translations[language].loading}
+        </Rotulo>
       </div>
     );
   }
@@ -120,8 +128,13 @@ function App() {
         <BattleLog />
       </div>
 
-      {/* CAMADA 3: Detalhes da Carta (Independente) */}
-      <div className="absolute md:bottom-4 md:left-4 md:w-80 z-40 pointer-events-none">
+      {/* CAMADA 3: Detalhes da Carta (Independente)
+          No ALTO da coluna esquerda, espelhando o BattleLog à direita. Ficava
+          embaixo, e os dois botões flutuantes (atalhos e feedback) moram em
+          `bottom-16`/`bottom-4` à esquerda, com `z-50`: cobriam a regra da
+          carta. Em cima a carta ainda fica à altura do olho e a coluna
+          esquerda deixa de ter duas coisas disputando o mesmo canto. */}
+      <div className="absolute md:top-20 md:left-4 md:w-80 z-40 pointer-events-none">
         <div className="pointer-events-auto">
           <CardDetailsUI />
         </div>
@@ -130,12 +143,31 @@ function App() {
       {/* CAMADA 4: Mão de Cartas — Bottom Tray */}
       <div className="fixed bottom-0 left-0 right-0 z-20 pointer-events-none" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
         {/* Gradiente de fundo para integração visual */}
-        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/80 via-black/40 to-transparent pointer-events-none md:hidden" />
+        {/* O véu da mão no celular: a carta precisa se ler por cima do
+            tabuleiro, e o degradê é o que separa os dois sem moldura. */}
+        <div
+          className="absolute inset-x-0 bottom-0 h-32 pointer-events-none md:hidden"
+          style={{ background: `linear-gradient(to top, ${VEU.base}, ${VEU.fraco}, transparent)` }}
+        />
+        {/*
+          A FAIXA DA MÃO NÃO RECEBE CLIQUE — só a mão recebe.
+          Ela atravessa a tela de ponta a ponta, mas no desktop a mão fica
+          encostada à direita (`md:justify-end`): a metade vazia da faixa
+          ficava por cima das QUATRO casas da fileira de baixo do tabuleiro e
+          engolia o clique delas. É a fileira do Rei do p1, então o que sumia
+          era invocar ao lado do próprio Rei, selecionar o próprio Rei e
+          atacar quem chegasse até lá — sem recusa nenhuma no log, porque o
+          clique nunca chegava ao motor. Medido no navegador: as casas
+          (-3,3), (-2,3), (-1,3) e (0,3) devolviam a faixa em
+          `elementFromPoint`, e no celular (uma coluna) nenhuma devolvia.
+        */}
         <div className={`
-          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-auto transition-all duration-400
-          ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:opacity-0 max-md:translate-y-20 max-md:pointer-events-none' : 'opacity-100 translate-y-0'}
+          relative flex justify-center md:justify-end p-2 md:p-4 pointer-events-none transition-all duration-400
+          ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:opacity-0 max-md:translate-y-20' : 'opacity-100 translate-y-0'}
         `}>
-          <HandUI />
+          <div className={`pointer-events-auto ${(selectedHex || selectedCard || !isHandVisible) ? 'max-md:pointer-events-none' : ''}`}>
+            <HandUI />
+          </div>
         </div>
       </div>
 
@@ -143,77 +175,88 @@ function App() {
 
       {phase === 'GAME_OVER' && <GameOverUI />}
 
-      {/* CAMADA 6: FABs Mobile — Stack vertical no canto direito */}
+      {/* CAMADA 6: FABs Mobile — Stack vertical no canto direito.
+          Eram AZUL (passar turno, e azul é a cor do p1) e ROXO (inspeção, o
+          roxo antigo do p2): cor de jogador usada para falar de BOTÃO. Hoje
+          ligado é latão e desligado é pedra, como o resto do chrome. */}
       {currentView === 'PLAY' && (
         <div className="sm:hidden fixed right-3 z-50 pointer-events-auto flex flex-col gap-3" style={{ bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}>
-          {/* Botão Passar Turno (principal) */}
           {!sandboxMode && isMyTurn && !isAiThinking && phase === 'MAIN_PHASE' && (
-            <button 
+            <BotaoFlutuante
+              lado={56}
+              aceso
               onClick={triggerEndTurn}
-              className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 border-2 border-blue-400/60 text-white shadow-[0_4px_20px_rgba(59,130,246,0.5)] active:scale-90 transition-all flex items-center justify-center"
               title={translations[language].passTurnTitle}
             >
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
               </svg>
-            </button>
+            </BotaoFlutuante>
           )}
-          {/* Toggle Cartas */}
-          <button 
+          <BotaoFlutuante
+            aceso={isHandVisible}
             onClick={toggleHand}
-            className={`w-11 h-11 rounded-full border-2 shadow-[0_4px_15px_rgba(0,0,0,0.8)] transition-all flex items-center justify-center ${isHandVisible ? 'bg-blue-600 border-blue-400 text-white' : 'bg-slate-900/90 border-slate-700 text-slate-400'}`}
             title={translations[language].toggleCards}
           >
             <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
             </svg>
-          </button>
-          {/* Toggle Inspeção */}
-          <button 
+          </BotaoFlutuante>
+          <BotaoFlutuante
+            aceso={isCardDetailsVisible}
             onClick={toggleCardDetails}
-            className={`w-11 h-11 rounded-full border-2 shadow-[0_4px_15px_rgba(0,0,0,0.8)] transition-all flex items-center justify-center ${isCardDetailsVisible ? 'bg-purple-600 border-purple-400 text-white' : 'bg-slate-900/90 border-slate-700 text-slate-400'}`}
             title={translations[language].toggleInspect}
           >
             <svg className="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-          </button>
+          </BotaoFlutuante>
         </div>
       )}
 
-      {/* Atalhos: sem um botão, só quem já sabe que existem os descobre. */}
-      <motion.button
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 0.5 }}
-        whileHover={{ opacity: 1, scale: 1.05 }}
+      {/* Atalhos: sem um botão, só quem já sabe que existem os descobre.
+          Canto inferior ESQUERDO, empilhado acima do de feedback: à direita
+          ele caía em cima da última carta da mão. O ⌨️ e o 📩 viraram desenho
+          pelo mesmo motivo do ⚔ e do ♥ (§4): emoji é fonte de terceiro, e sai
+          colorido numa fonte e chapado em outra. */}
+      <BotaoFlutuante
+        barra
+        className="fixed bottom-16 left-4 z-50 pointer-events-auto hidden md:flex"
         onClick={() => useGameStore.getState().toggleShortcutHelp()}
         title={translations[language].shortcuts}
         aria-label={translations[language].shortcuts}
-        // Canto inferior ESQUERDO, empilhado acima do botão de feedback: à
-        // direita ele caía em cima da última carta da mão, que ocupa toda a
-        // faixa de baixo a partir do meio da tela.
-        className="fixed bottom-16 left-4 z-50 p-2 bg-black/50 backdrop-blur-md border border-white/10 rounded-lg shadow-xl pointer-events-auto items-center gap-2 group transition-all hidden md:flex"
       >
-        <span className="text-lg">⌨️</span>
-        <span className="text-[10px] text-white/70 group-hover:text-white font-bold tracking-widest uppercase">
+        <IconeTeclado size={16} />
+        <span style={{
+          fontFamily: TIPO.familia.texto, fontSize: 10,
+          fontWeight: TIPO.peso.display, textTransform: 'uppercase',
+          letterSpacing: TIPO.rastreio.largo,
+        }}>
           {translations[language].shortcuts}
         </span>
-      </motion.button>
+      </BotaoFlutuante>
 
-      {/* Botão de Feedback Flutuante (Beta - Desktop only) */}
-      <motion.button
-        initial={{ opacity: 0, left: 16 }}
-        animate={{ 
-          opacity: 0.5, 
-          left: (selectedHex || selectedCard) ? 352 : 16 
-        }}
-        whileHover={{ opacity: 1, scale: 1.05 }}
-        onClick={() => window.open('https://forms.gle/c9ReRbd2SAc5dggr7', '_blank')}
-        className="fixed bottom-4 z-50 p-2 bg-black/50 backdrop-blur-md border border-white/10 rounded-lg shadow-xl pointer-events-auto flex items-center gap-2 group transition-all hidden md:flex"
+      {/* Feedback do beta. Desliza para a direita quando o painel de detalhe
+          abre na mesma coluna. */}
+      <motion.div
+        initial={{ left: 16 }}
+        animate={{ left: (selectedHex || selectedCard) ? 352 : 16 }}
+        className="fixed bottom-4 z-50 pointer-events-auto hidden md:block"
       >
-        <span className="text-lg">📩</span>
-        <span className="text-[10px] text-white/70 group-hover:text-white font-bold tracking-widest uppercase hidden md:block">Feedback Beta</span>
-      </motion.button>
+        <BotaoFlutuante
+          barra
+          onClick={() => window.open('https://forms.gle/c9ReRbd2SAc5dggr7', '_blank')}
+        >
+          <IconeCarta size={16} />
+          <span style={{
+            fontFamily: TIPO.familia.texto, fontSize: 10,
+            fontWeight: TIPO.peso.display, textTransform: 'uppercase',
+            letterSpacing: TIPO.rastreio.largo,
+          }}>
+            Feedback Beta
+          </span>
+        </BotaoFlutuante>
+      </motion.div>
     </div>
   );
 }

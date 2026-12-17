@@ -1,5 +1,45 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+/* `@import` tem que ser a PRIMEIRA regra do arquivo: qualquer regra antes
+   dele — um `@font-face`, por exemplo — faz o navegador descartar o
+   import inteiro, e com ele o Tailwind. */
 @import "tailwindcss";
+
+/*
+ * As fontes são HOSPEDADAS AQUI (`src/assets/fontes/`), não no Google Fonts.
+ * O que havia era um `@import` para `fonts.googleapis.com`: requisição
+ * externa, bloqueante no topo do CSS, que entrega o IP de quem joga a um
+ * terceiro e derruba a tipografia quando a rede do jogador bloqueia o
+ * domínio — era o único erro de console que sobrava na verificação de
+ * navegador da auditoria.
+ *
+ * Só o subconjunto LATINO, e o `unicode-range` continua aqui porque ele é
+ * quem diz ao navegador o que esta fonte NÃO cobre. O latino estendido
+ * (U+0100–02BA, U+1E00–1E9F, …) saiu na 7.8: o jogo fala duas línguas, PT e
+ * EN, e nenhum caractere do código cai fora desta faixa — foi varrido, e o
+ * que cai fora (emoji, ═, ─, ≤, √, ←, →) já caía fora das DUAS. O que
+ * restava era nome de jogador do Firebase, e aí o estendido era meia
+ * medida: cobria o tcheco e deixava o grego, o cirílico e o japonês na
+ * fonte do sistema de qualquer jeito. Hoje caem todos na mesma reserva.
+ * São 93 kB a menos no `dist/` — e nenhum byte a menos na rede, porque o
+ * `unicode-range` já impedia o download numa página PT/EN.
+ */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fontes/inter-latin-variavel.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* Display: só o que é CAIXA ALTA e grande. Ver `assets/fontes/README.md` —
+   Cinzel não serve para número nem para nome de carta, e isso foi medido. */
+@font-face {
+  font-family: 'Cinzel';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('./assets/fontes/cinzel-latin-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 :root {
   /* Espelha `art/tokens.ts`. Eram verde e roxo aqui enquanto o tabuleiro
@@ -34,7 +74,10 @@
   line-height: 1.5;
   font-weight: 400;
   color-scheme: dark;
-  color: rgba(255, 255, 255, 0.87);
+  /* O texto sai do TEMA, como tudo o mais. Era `rgba(255,255,255,0.87)`,
+     herança do molde do Vite: um branco que não existe nos tokens e que, no
+     tema claro, pintava de branco qualquer texto que esquecesse a sua cor. */
+  color: var(--tema-texto, #14181D);
   background-color: transparent;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -71,47 +114,42 @@ body {
   );
 }
 
-/* Animações de Combate */
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  15% { transform: translateX(-6px) rotate(-1deg); }
-  30% { transform: translateX(6px) rotate(1deg); }
-  45% { transform: translateX(-4px); }
-  60% { transform: translateX(4px); }
-  75% { transform: translateX(-2px); }
+/*
+ * O QUE A PEÇA FAZ.
+ *
+ * Três movimentos, e nenhuma cor: a peça RECUA ao ser atingida e AVANÇA ao
+ * golpear; a cura pisca o próprio esmalte dela. Quem desenha o anel de
+ * impacto, o corte e o raio é `animations/CamadaDeEfeitos` — e quem diz onde
+ * o golpe caiu é a FORMA, não um clarão.
+ *
+ * Saíram daqui: o `brightness(2.5)` com `drop-shadow` VERMELHO do dano (e
+ * vermelho é o esmalte do p2, então o mesmo matiz dizia "perigo" e "de quem
+ * é"), o VERDE da cura e o AZUL do raio — três paletas que não existem nos
+ * tokens, acesas por cima de uma arte que tem duas tintas.
+ *
+ * As durações vêm de `art/motion.ts` por variável de CSS (`--tempo-*`), como
+ * as cores vêm do tema por `--tema-*`. Escrever `0.4s` aqui era a segunda
+ * fonte de tempo do jogo, livre para divergir da tabela do orçamento (§9).
+ */
+@keyframes baque {
+  0%, 100% { transform: translate(0, 0); }
+  35% { transform: translate(-6px, 2px) rotate(-1.5deg); }
+  70% { transform: translate(4px, -1px) rotate(1deg); }
 }
 
-@keyframes attack-pulse {
-  0% { transform: scale(1); filter: brightness(1); }
-  40% { transform: scale(1.15); filter: brightness(1.5); }
-  100% { transform: scale(1); filter: brightness(1); }
+@keyframes golpe {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.09); }
 }
 
-@keyframes damage-flash {
-  0%, 100% { filter: brightness(1); }
-  30% { filter: brightness(2.5) drop-shadow(0 0 10px rgba(255, 0, 0, 0.8)); }
-  70% { filter: brightness(0.8) drop-shadow(0 0 5px rgba(255, 0, 0, 0.5)); }
+@keyframes cura {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
-@keyframes heal-glow {
-  0%, 100% { filter: brightness(1) drop-shadow(0 0 0 transparent); }
-  50% { filter: brightness(1.3) drop-shadow(0 0 12px rgba(74, 222, 128, 0.8)); }
-}
-
-.animate-shake { animation: shake 0.4s ease-in-out; }
-.animate-attack-pulse { animation: attack-pulse 0.35s ease-out; }
-.animate-damage-flash { animation: damage-flash 0.4s ease-in-out; }
-.animate-heal-glow { animation: heal-glow 0.6s ease-in-out; }
-
-@keyframes lightning-strike {
-  0% { filter: brightness(1) drop-shadow(0 0 0 transparent); transform: scale(1); }
-  10% { filter: brightness(5) drop-shadow(0 0 20px #60a5fa); transform: scale(1.1) translateY(-2px); }
-  20% { filter: brightness(1); transform: scale(1); }
-  30% { filter: brightness(4) drop-shadow(0 0 15px #60a5fa); transform: scale(1.05); }
-  100% { filter: brightness(1); transform: scale(1); }
-}
-
-.animate-lightning { animation: lightning-strike 0.5s ease-out; }
+.animate-baque { animation: baque var(--tempo-impacto, 100ms) ease-out; }
+.animate-golpe { animation: golpe var(--tempo-golpe, 120ms) ease-out; }
+.animate-cura  { animation: cura var(--tempo-cura, 300ms) ease-in-out; }
 
 /*
  * CHAVE GERAL DE ANIMAÇÃO.

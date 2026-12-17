@@ -1,7 +1,8 @@
 import type { HexCoordinates, Unit } from 'shared';
 // Import só de tipo: não cria ciclo em runtime.
 import type { GameStore } from './gameStore';
-import { ANIMACOES_LIGADAS } from '../art/motion';
+import { ANIMACOES_LIGADAS, DURACAO, dur } from '../art/motion';
+import { efeitoDeAtaque, type Desenho } from '../art/efeitoMap';
 
 export type AnimationType = 'attacking' | 'damaged' | 'healing' | 'lightning';
 
@@ -23,19 +24,40 @@ export interface AnimationActor {
   unitClass?: Unit['unitClass'];
 }
 
-export interface TransfusionAnimation { source: HexCoordinates; target: HexCoordinates; }
-export interface ProjectileAnimation { id: string; source: HexCoordinates; target: HexCoordinates; type: 'arrow' | 'bolt'; playerId: string; }
-export interface ThrustAnimation { attackerId: string; target: HexCoordinates; }
-
-// Novas Animações Especiais
-export interface CleaveAnimation { source: HexCoordinates; target: HexCoordinates; color: 'gold' | 'cyan'; }
-export interface OverheadSlashAnimationData { source: HexCoordinates; target: HexCoordinates; }
-export interface ShadowSlashAnimation { target: HexCoordinates; }
-export interface ArcaneExplosionAnimation { epicenter: HexCoordinates; }
-
-// Animações de Cartas de Magia
-export type SimpleSpellAnimation = HexCoordinates;
-export type WallSpellAnimation = HexCoordinates[];
+/**
+ * O EFEITO EM CURSO. **UM**, e não quinze.
+ *
+ * Eram quinze campos `active*` no store — `activeProjectile`, `activeThrust`,
+ * `activeCleave`, `activeOverheadSlash`, `activeShadowSlash`,
+ * `activeArcaneExplosion`, `activeMeteor`, `activeTransfusion`,
+ * `activeAuraRunica`, `activeDivineBlessing`, `activeFuryPulse`,
+ * `activeMistImpact`, `activeWindTrail`, `activeEarthRoots`,
+ * `activeWallFormation` — e cada um aparecia em CINCO lugares: a declaração
+ * do tipo, o inicializador, uma lista de limpeza escrita à mão dentro de
+ * `attemptPlayCard`, um seletor e um ramo de JSX na `CamadaDeEfeitos`.
+ * Esquecer um na lista de limpeza deixava o efeito preso na tela para sempre,
+ * e o compilador não tinha como reclamar.
+ *
+ * Eles nunca foram quinze estados: é sempre UM efeito por vez, e o que mudava
+ * entre eles era o DESENHO — que agora é dado (`art/efeitoMap.ts`).
+ *
+ * O que fica de fora daqui, de propósito: `animatingUnits` (o baque e o raio
+ * são de quem APANHA, e podem ser vários ao mesmo tempo — o meteoro atinge
+ * sete casas), `dyingUnits` (o corpo, que é camada de vista) e o véu de
+ * névoa, que não é efeito mas ESTADO EM CURSO: fica enquanto o buff durar.
+ */
+export interface EfeitoAtivo {
+  /** O que desenhar — a decisão vem dos mapas, não de um `if`. */
+  desenho: Desenho;
+  /** De onde parte: corte, projétil e o elo da transfusão. */
+  de?: HexCoordinates;
+  /** Onde chega. A Muralha são sete casas; todo o resto, uma. */
+  alvos: HexCoordinates[];
+  /** O dono, para o efeito sair no esmalte de quem o fez. */
+  playerId?: string;
+  /** Quem desferiu: a peça se inclina durante o golpe de haste. */
+  autorId?: string;
+}
 
 /**
  * SEPARAÇÃO SIMULAÇÃO / APRESENTAÇÃO
@@ -61,107 +83,89 @@ export type WallSpellAnimation = HexCoordinates[];
 
 /** Desfecho imediato: diz o que aconteceu e solta o corpo. */
 const semCoreografia = (set: AnimationSet, get: AnimationGet, quem: AnimationActor, msg: string) => {
-  get().addLog(msg, quem.playerId);
-  set({ animatingUnits: {}, dyingUnits: {} });
-};
-export const scheduleProjectileAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  const projectileId = `proj_${Math.random().toString(36).substr(2, 5)}`;
-  set({ activeProjectile: { id: projectileId, source: attacker.position, target: target.position, type: 'arrow', playerId: attacker.playerId } });
-  setTimeout(() => {
-    set({ activeProjectile: null, animatingUnits: animations });
-    get().addLog(attackMsg, attacker.playerId);
-    setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-  }, 600);
-};
-
-export const scheduleThrustAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ activeThrust: { attackerId: attacker.id, target: target.position } });
-  setTimeout(() => {
-    set({ animatingUnits: animations });
-    get().addLog(attackMsg, attacker.playerId);
-    setTimeout(() => set({ activeThrust: null }), 350);
-    setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-  }, 250);
-};
-
-export const scheduleMageAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeArcaneExplosion: { epicenter: target.position } });
-    setTimeout(() => {
-      set({ activeArcaneExplosion: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 550); // tempo que a magia explode visualmente
-  }, 200); // 200ms animando a pulse magic
-};
-
-export const scheduleAssassinAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeShadowSlash: { target: target.position } });
-    setTimeout(() => {
-      set({ activeShadowSlash: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 450); // delay do Shadow Slash finishing
-  }, 100);
+  if (msg) get().addLog(msg, quem.playerId);
+  set({ animatingUnits: {}, dyingUnits: {}, efeitoAtivo: null });
 };
 
 /**
- * O Cavaleiro avança antes de golpear. A posição final já está no estado
- * quando chegamos aqui, então `fromPos` existe só para o corte sair do lugar
- * de onde ele partiu — a animação não move ninguém.
+ * A COREOGRAFIA DO GOLPE, e um só caminho para chegar a ela.
+ *
+ * Eram sete agendadores (`scheduleProjectileAnimation`,
+ * `scheduleThrustAnimation`, `scheduleMageAttack`, `scheduleAssassinAttack`,
+ * `scheduleHeavyMelee`, `scheduleCleaveAttack`, `scheduleMeleeAnimation`) que
+ * diferiam APENAS no campo de store que ligavam e desligavam — dois deles,
+ * `scheduleCleaveAttack` e `scheduleMeleeAnimation`, eram byte a byte o mesmo
+ * código. E quem escolhia entre eles era uma cadeia de oito `if` sobre
+ * `unitClass`, escrita duas vezes (jogada local e repetição do PvP).
+ *
+ * Agora a escolha é dado (`art/efeitoMap.ts`) e a coreografia é uma: golpe,
+ * baque, e o corpo caindo por cima do que vier depois. O tempo vem do
+ * orçamento (`art/motion.ts`, `Design_Visual.md` §9).
  */
-export const scheduleHeavyMelee = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, fromPos: HexCoordinates, didMove: boolean) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  const espera = didMove ? 400 : 200;
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeOverheadSlash: { source: fromPos, target: target.position } });
-    setTimeout(() => {
-      set({ activeOverheadSlash: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 700);
-  }, espera);
-};
-
-export const scheduleCleaveAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, color: 'gold' | 'cyan') => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ activeCleave: { source: attacker.position, target: target.position, color } });
-    setTimeout(() => {
-      set({ activeCleave: null, animatingUnits: animations });
-      get().addLog(attackMsg, attacker.playerId);
-      setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-    }, 300);
-  }, 100);
-};
-
-export const scheduleMeleeAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  set({ animatingUnits: { [attacker.id]: 'attacking' } });
-  setTimeout(() => {
-    set({ animatingUnits: animations });
-    get().addLog(attackMsg, attacker.playerId);
-    setTimeout(() => set({ animatingUnits: {}, dyingUnits: {} }), 500);
-  }, 200);
-};
-
-/** Agendador genérico para o efeito visual de uma carta de magia. */
-export const scheduleSpellCardAnimation = (
+export const agendarAtaque = (
   set: AnimationSet,
-  stateKey: string,
-  target: HexCoordinates | HexCoordinates[],
-  duration: number = 800,
+  get: AnimationGet,
+  attacker: AnimationActor,
+  target: AnimationActor,
+  animations: Record<string, AnimationType>,
+  attackMsg: string,
+  /** De onde o traço parte. O Cavaleiro avança antes de golpear, e o corte
+   *  tem que sair do lugar de ONDE ele partiu — a posição final já está no
+   *  estado quando chegamos aqui, porque a animação não move ninguém. */
+  de: HexCoordinates = attacker.position,
 ) => {
-  if (!ANIMACOES_LIGADAS) { set({ dyingUnits: {} }); return; }
-  set({ [stateKey]: target });
-  setTimeout(() => set({ [stateKey]: null, dyingUnits: {} }), duration);
+  if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
+
+  set({
+    efeitoAtivo: {
+      desenho: efeitoDeAtaque(attacker.unitClass),
+      de,
+      alvos: [target.position],
+      playerId: attacker.playerId,
+      autorId: attacker.id,
+    },
+  });
+
+  setTimeout(() => {
+    set({ efeitoAtivo: null });
+    // O BAQUE: a peça recua e o anel abre na casa. O log entra aqui, junto do
+    // impacto — é o momento em que o jogador vê o que aconteceu.
+    set({ animatingUnits: animations });
+    if (attackMsg) get().addLog(attackMsg, attacker.playerId);
+    setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.impacto));
+    // O corpo cai DEPOIS, e por fora da janela de clique: morte é desenho, e
+    // o motor já tirou o morto do tabuleiro no instante do golpe.
+    //
+    // O prazo é `morte`, não `impacto + morte`: a queda começa aqui, junto do
+    // baque, e dura `morte`. Somando os dois o corpo já tinha terminado de
+    // tombar e o nó ficava mais 130ms na tela, invisível — medido em quadro
+    // congelado, com o corpo em `opacity: 0` e a casa ainda ocupada no
+    // desenho (o realce dela fica apagado enquanto houver corpo).
+    setTimeout(() => set({ dyingUnits: {} }), dur(DURACAO.morte));
+  }, dur(DURACAO.golpe));
+};
+
+/**
+ * O EFEITO DE UMA CARTA na casa.
+ *
+ * Mais simples que o golpe porque não tem as duas metades: a conjuração chega
+ * e floresce no mesmo lugar, sem um "de" e um "para" separados no tempo. Quem
+ * marca as peças atingidas (o raio, o meteoro) continua sendo `animatingUnits`,
+ * que o chamador liga junto — podem ser várias ao mesmo tempo.
+ */
+export const agendarEfeitoDeCarta = (
+  set: AnimationSet,
+  desenho: Desenho,
+  alvos: HexCoordinates[],
+  extras: { de?: HexCoordinates; playerId?: string } = {},
+) => {
+  if (!ANIMACOES_LIGADAS) {
+    set({ efeitoAtivo: null, dyingUnits: {} });
+    return;
+  }
+  set({ efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId } });
+  setTimeout(
+    () => set({ efeitoAtivo: null, animatingUnits: {}, dyingUnits: {} }),
+    dur(DURACAO.feitico),
+  );
 };

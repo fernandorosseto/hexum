@@ -91,7 +91,7 @@ function silhueta({ Glifo, lado }) {
 }
 
 /** Monta o HTML inteiro. Exportado para o teste conferir o que ele promete. */
-export function montarHtml({ classes, glifos, tokens, Aro }) {
+export function montarHtml({ classes, glifos, tokens, Aro, cartas, glifosDeCarta }) {
   const { ESMALTE, PEDRA, LATAO, TIPO } = tokens;
 
   const linha = (nome) => {
@@ -158,7 +158,8 @@ export function montarHtml({ classes, glifos, tokens, Aro }) {
   .silhueta svg { display: block; margin: 0 auto }
   .fila-item { display: inline-block; margin-right: 18px }
   .fila-item:last-child { margin-right: 0 }
-  .fila { padding: 12px 0 }
+  .fila { padding: 12px 0; max-width: 1180px }
+  p.nota { margin: -6px 0 14px; color: ${PEDRA[400]}; font-size: ${TIPO.micro}px }
   .cinza { filter: grayscale(1) }
 </style>
 <h1>Folha de contato</h1>
@@ -176,12 +177,41 @@ export function montarHtml({ classes, glifos, tokens, Aro }) {
 </section>
 
 <section>
+  <h2>Cartas — feitiços e artefatos</h2>
+  <p class="nota">Eles aparecem na MÃO, lado a lado com as unidades: é ali que
+  dois desenhos parecidos custam caro.</p>
+  <table>
+    <thead><tr><th></th>${['96px', '32px', '20px'].map((l) => `<th class="px">${l}</th>`).join('')}<th class="px">na mão</th></tr></thead>
+    <tbody>${cartas
+      .map((id) => {
+        const G = glifosDeCarta[id];
+        const celulas = TAMANHOS.map(
+          (lado) => `<td>${silhueta({ Glifo: G, lado })}</td>`,
+        ).join('');
+        return `<tr><th>${id}</th>${celulas}<td>${medalha({
+          Glifo: G, lado: 64, esmalte: ESMALTE.p1, tokens,
+        })}</td></tr>`;
+      })
+      .join('')}</tbody>
+  </table>
+</section>
+
+<section>
   <h2>Fila de confusão — silhueta, sem rótulo</h2>
   <div class="fila">${fila(32, '#000')}</div>
   <div class="fila">${fila(20, '#000')}</div>
   <h2>A mesma fila, em esmalte</h2>
   <div class="fila">${fila(32, ESMALTE.p1.base)}</div>
   <div class="fila cinza">${fila(32, ESMALTE.p1.base)}</div>
+  <h2>A mão de verdade: unidades e cartas juntas, a 34px</h2>
+  <div class="fila">${[
+    ...classes.map((n) => glifos[n]),
+    ...cartas.map((id) => glifosDeCarta[id]),
+  ]
+    .map((G) => `<span class="fila-item" style="color:#000">${renderToStaticMarkup(
+      React.createElement(G, { size: 34 }),
+    )}</span>`)
+    .join('')}</div>
 </section>
 `;
 }
@@ -202,12 +232,20 @@ async function main() {
     const { GLIFOS_POR_CLASSE } = await servidor.ssrLoadModule('/src/art/glyphMap.ts');
     const tokens = await servidor.ssrLoadModule('/src/art/tokens.ts');
     const { AroEntalhado } = await servidor.ssrLoadModule('/src/art/AroEntalhado.tsx');
+    const { GLIFOS_POR_CARTA } = await servidor.ssrLoadModule('/src/art/cardGlyphMap.ts');
 
     // `Mago` é apelido de `Alquimista` (CLAUDE.md §4): mesmo desenho, então
     // mostrar os dois é mostrar a mesma peça duas vezes.
     const classes = Object.keys(GLIFOS_POR_CLASSE).filter((c) => c !== 'Mago');
 
-    html = montarHtml({ classes, glifos: GLIFOS_POR_CLASSE, tokens, Aro: AroEntalhado });
+    html = montarHtml({
+      classes,
+      glifos: GLIFOS_POR_CLASSE,
+      tokens,
+      Aro: AroEntalhado,
+      cartas: Object.keys(GLIFOS_POR_CARTA),
+      glifosDeCarta: GLIFOS_POR_CARTA,
+    });
   } finally {
     await servidor.close();
   }

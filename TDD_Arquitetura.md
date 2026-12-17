@@ -199,6 +199,6 @@ interface Buff {
 
     Modelo alvo: `matches/{id}` público (tabuleiro, HP, mana, contagem de cartas) + `matches/{id}/private/{uid}` com a mão daquele jogador; nenhum dos dois gravável pelo cliente, que passa a mandar intenção por callable. Duas peças já existem: `redactStateFor` produz a visão pública, e `npm run build --workspace shared` emite CommonJS consumível por Node. Falta o projeto `functions/`, que exige plano Blaze.
 2.  **Regra de fim por baralho:** hoje não existe fadiga, derrota por deck vazio nem limite de mão — uma partida equilibrada pode não terminar.
-3.  **Peso dos assets:** `hexum.png` (8,9 MB) e `muralha_gelo.png` (6,4 MB) dominam os ~19 MB do `dist/`. Reexportar em WebP/AVIF na resolução real de uso é a maior economia disponível.
+3.  ~~**Peso dos assets.**~~ **Resolvido nas Fases 7.0 e 7.8:** toda a arte virou vetor (`art/UnitGlyph.tsx`, `art/CardGlyph.tsx`, `art/Fundo.tsx`, `art/Logotipo.tsx`) e `client/src/assets/` não tem mais raster nenhum. `dist/`: 19 MB → **0,98 MB**. Não foi "reexportar em WebP": foi desenhar de novo, que é o que faz o mesmo arquivo servir ao favicon de 16px e ao ícone de loja de 1024px. O maior peso restante é o Firebase (351 kB), que vem no carregamento inicial mesmo para quem joga offline.
 4.  **Contas e ranking:** `VITE_AUTH_MODE=firebase` já liga login por e-mail/Google; falta a Cloud Function que escreve as estatísticas.
 5.  **Sprites e Animações:** ampliar o conjunto visual de ataques, mortes e efeitos mágicos.

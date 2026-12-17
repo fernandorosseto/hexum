@@ -1,30 +1,21 @@
 import React from 'react';
 import { useGameStore } from '../store/gameStore';
-import { getUnitCard, ARTIFACTS, SPELLS, ARTIFACT_NAMES, SPELL_NAMES, getPendingDiscards } from 'shared';
-import { UnitGlyph } from '../art/UnitGlyph';
+import { getPendingDiscards } from 'shared';
+import { Carta } from './Carta';
+import { dadosDaCarta } from './cartaDados';
+import { LATAO, PEDRA, TIPO, ESPACO, ELEVACAO, corteCss } from '../art/tokens';
+import { varTema } from '../art/tema';
 import { translations } from './translations';
 
-function getCardDetails(cardId: string, lang: 'en' | 'pt') {
-  if (cardId.startsWith('unit_') || cardId.startsWith('hero_')) {
-    try {
-      const card = getUnitCard(cardId, lang);
-      // A carta na mão mostra O MESMO glifo que a peça no tabuleiro. Era um
-      // PNG de arte aqui e outra coisa lá; aprender o ícone na mão não ensinava
-      // nada sobre o tabuleiro. Ver `Design_Visual.md` §6.
-      return { id: cardId, class: card.name, unitClass: card.unitClass, cost: card.manaCost, atk: card.baseAttack, hp: card.baseHp, type: 'Unit' };
-    } catch {
-      return null; // carta desconhecida: não aparece na mão
-    }
-  }
-  const art = ARTIFACTS.find(a => a.id === cardId);
-  if (art) {
-    return { id: cardId, class: ARTIFACT_NAMES[art.id]?.[lang] || art.name, unitClass: null, cost: art.manaCost, atk: '-', hp: '-', type: 'Artifact' };
-  }
-  const spl = SPELLS.find(s => s.id === cardId);
-  if (spl) return { id: cardId, class: SPELL_NAMES[spl.id]?.[lang] || spl.name, unitClass: null, cost: spl.manaCost, atk: '-', hp: '-', type: 'Spell' };
-  return null;
-}
-
+/**
+ * A MÃO.
+ *
+ * Eram fichas REDONDAS de 68/96px com o nome escrito por cima do glifo, e as
+ * cores vinham de um par de jogador que não existe mais (`#0b622f` verde e
+ * `#602471` roxo, enquanto o tabuleiro já pintava azul e vermelho). Hoje são
+ * CARTAS — o mesmo componente da tela de detalhe e do construtor de baralho —
+ * e quem lê um id de carta é `cartaDados.ts`, uma vez só.
+ */
 export const HandUI: React.FC = () => {
   const currentTurnPlayerId = useGameStore(state => state.currentTurnPlayerId);
   const players = useGameStore(state => state.players);
@@ -32,13 +23,12 @@ export const HandUI: React.FC = () => {
   const isPvP = useGameStore(state => state.isPvP);
   const language = useGameStore(state => state.language);
   const t = translations[language];
-  
-  // Em PvP, mostramos sempre a mão do MEU papel. 
-  // Em Single Player, mostramos a mão do jogador da vez (p1).
+
+  // Em PvP mostramos sempre a mão do MEU papel; no solo, a do p1.
   const targetPlayerId = isPvP ? (myRole || 'p1') : 'p1';
   const player = players[targetPlayerId];
   const hand = player?.hand || [];
-  
+
   const selectedCard = useGameStore(state => state.selectedCard);
   const setSelectedCard = useGameStore(state => state.setSelectedCard);
   const setSelectedHex = useGameStore(state => state.setSelectedHex);
@@ -53,138 +43,90 @@ export const HandUI: React.FC = () => {
   const isDiscarding = pendingDiscards > 0;
 
   return (
-    <div className="relative flex flex-col md:flex-col items-center gap-4">
+    <div className="relative flex flex-col items-center gap-3">
 
       {isDiscarding && (
-        <div className="mb-1 px-4 py-2 rounded-xl bg-amber-950/90 border-2 border-amber-500/70 shadow-[0_0_20px_rgba(245,158,11,0.35)] text-center animate-pulse">
-          <p className="text-amber-300 font-black text-[10px] uppercase tracking-widest leading-none">
+        <div
+          className="px-4 py-2 text-center"
+          style={{
+            clipPath: corteCss(10),
+            background: LATAO.base,
+            color: PEDRA[900],
+            boxShadow: ELEVACAO.media,
+          }}
+        >
+          <p style={{
+            margin: 0, fontSize: TIPO.micro, fontWeight: TIPO.peso.display,
+            textTransform: 'uppercase', letterSpacing: TIPO.rastreio.largo, lineHeight: 1.2,
+          }}>
             {t.discardTitle}
           </p>
-          <p className="text-amber-100/80 text-[11px] font-bold mt-1 leading-none">
+          <p style={{ margin: `${ESPACO.xs}px 0 0`, fontSize: TIPO.micro, fontWeight: TIPO.peso.forte, lineHeight: 1.2 }}>
             {t.discardPrompt.replace('{n}', String(pendingDiscards))}
           </p>
         </div>
       )}
 
       {!isDiscarding && selectedCard && player?.canOfferCard && isMyTurn && (
-        <button 
+        <button
           onClick={() => {
             offerCard(selectedCard);
             setSelectedCard(null);
           }}
-          className="mb-2 bg-yellow-600 hover:bg-yellow-500 text-white font-black text-xs px-4 py-1.5 rounded-full border-2 border-yellow-300 shadow-[0_0_12px_rgba(202,138,4,0.5)] transition-all animate-bounce"
+          style={{
+            clipPath: corteCss(8),
+            background: LATAO.base,
+            color: PEDRA[900],
+            padding: `${ESPACO.xs}px ${ESPACO.lg}px`,
+            fontSize: TIPO.micro, fontWeight: TIPO.peso.display,
+            textTransform: 'uppercase', letterSpacing: TIPO.rastreio.largo,
+            border: 'none', cursor: 'pointer', boxShadow: ELEVACAO.media,
+          }}
         >
-          🔥 {t.sacrificeForMana}
+          {t.sacrificeForMana}
         </button>
       )}
 
-      <div className={`
-        flex flex-row md:flex-row gap-3 md:gap-2 
-        overflow-x-auto md:overflow-visible 
-        snap-x snap-mandatory md:snap-none
-        scrollbar-hide
-        px-2 md:px-0
-        transition-all duration-300 
-        ${!isMyTurn ? 'opacity-40 pointer-events-none scale-95' : ''}`}
-        style={{ WebkitOverflowScrolling: 'touch' }}
+      <div
+        className="flex flex-row gap-2 overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none scrollbar-hide px-2 md:px-0 pt-3"
+        style={{
+          WebkitOverflowScrolling: 'touch',
+          opacity: isMyTurn ? 1 : 0.45,
+          pointerEvents: isMyTurn ? undefined : 'none',
+          transition: 'opacity 200ms ease',
+        }}
       >
         {hand.map((cardId, idx) => {
-          const card = getCardDetails(cardId, language);
-          if (!card) return null;
-          const canAfford = isMyTurn && player.mana >= card.cost;
-          const isSelected = selectedCard === card.id;
-          
+          const dados = dadosDaCarta(cardId, language);
+          if (!dados) return null;
+          const selecionada = selectedCard === dados.id;
           return (
-            <div 
-              key={`${cardId}-${idx}`} 
-              onClick={() => {
-                if (!isMyTurn) return;
-                if (isDiscarding) {
-                  discardCard(card.id);
-                  return;
-                }
-                setSelectedCard(isSelected ? null : card.id);
-                setSelectedHex(null);
-              }}
-              className={`
-                relative w-[68px] h-[68px] md:w-24 md:h-24 rounded-full flex flex-col items-center justify-center text-center
-                flex-shrink-0 snap-center
-                transition-all duration-200 cursor-pointer 
-                ${isSelected ? '-translate-y-3 scale-110' : 'hover:scale-105 hover:-translate-y-2'}
-                ${!canAfford && !isSelected ? 'opacity-80' : ''}
-                ${isDiscarding ? 'ring-4 ring-amber-500/70 rounded-full' : ''}
-              `}
-            >
-              {/* Camada de Fundo (igual ao token) */}
-              <div className={`
-                absolute inset-0 rounded-full border-[4px] md:border-[6px] transition-all duration-300 overflow-hidden
-                ${isSelected 
-                  ? 'bg-gradient-to-br from-[#0b622f] to-[#063b1c] border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.6)]' 
-                  : canAfford
-                    ? 'bg-gradient-to-br from-slate-800 to-slate-900 border-[#0b622f] shadow-lg hover:border-yellow-200 hover:shadow-yellow-400/30'
-                    : 'bg-gradient-to-br from-slate-800 to-slate-900 border-slate-700 shadow-inner'
-                }
-              `}>
-                {/* Glifo da unidade, o mesmo que o tabuleiro desenha. */}
-                {card.type === 'Unit' && card.unitClass && (
-                  <div
-                    className="absolute inset-0 flex items-center justify-center rounded-full select-none pointer-events-none z-0"
-                    style={{ color: '#FFFFFF', opacity: canAfford ? 0.9 : 0.4 }}
-                    aria-hidden
-                  >
-                    <UnitGlyph unitClass={card.unitClass} size={34} />
-                  </div>
-                )}
-              </div>
-
-              {/* Aura de Identificação */}
-              <div className={`
-                absolute inset-[-4px] rounded-full blur-md opacity-40 -z-10
-                ${canAfford ? 'bg-[#0b622f]' : 'bg-slate-700 opacity-20'}
-              `} />
-
-              {/* Custo de mana */}
-              <div className={`absolute -top-1 -right-1 w-6 h-6 rounded-full border-[2px] flex items-center justify-center font-black text-[11px] text-white shadow-md z-20 ${
-                canAfford ? 'bg-blue-600 border-blue-300' : 'bg-slate-700 border-slate-500'
-              }`}>
-                {card.cost}
-              </div>
-              
-              {/* Conteúdo Central (Apenas Nome - Sem desenhos) */}
-              <div className="relative z-10 flex flex-col items-center justify-center h-full px-2 mt-0">
-                <h4 className="text-white font-black text-[10px] md:text-[12px] leading-snug drop-shadow-md text-center max-w-full break-words">
-                  {card.class}
-                </h4>
-              </div>
-              
-              {/* Badge de tipo para feitiços e artefatos */}
-              {card.type !== 'Unit' && (
-                <div className={`absolute -bottom-2 px-2 py-0.5 rounded-full text-[7px] md:text-[8px] font-black uppercase tracking-tighter z-20 border shadow-md ${
-                  card.type === 'Artifact' ? 'bg-amber-600/90 text-amber-100 border-amber-400' :
-                  'bg-[#602471]/90 text-[#f5d0f9] border-[#d8b4e2]'
-                }`}>
-                  {card.type === 'Artifact' ? t.artifact : t.spell}
-                </div>
-              )}
-
-              {/* Stats Badge Padronizada para Unidades */}
-              {card.type === 'Unit' && (
-                <div className={`absolute -bottom-3 flex items-center gap-1.5 font-black text-[10px] md:text-[11px] bg-slate-950 rounded-lg px-2 py-0.5 border-2 shadow-[0_2px_8px_rgba(0,0,0,0.8)] z-20 transition-all ${
-                  canAfford ? 'border-[#0b622f]' : 'border-slate-600 opacity-80'
-                }`}>
-                  <span className="text-yellow-400 drop-shadow-sm">⚔{card.atk}</span>
-                  <span className="text-slate-500">|</span>
-                  <span className="text-green-400 drop-shadow-sm">♥{card.hp}</span>
-                </div>
-              )}
-
+            <div key={`${cardId}-${idx}`} className="snap-center">
+              <Carta
+                dados={dados}
+                rotulos={t}
+                tamanho="pequena"
+                dono={targetPlayerId}
+                selecionada={selecionada}
+                indisponivel={!isMyTurn || player.mana < dados.custo}
+                onClick={() => {
+                  if (!isMyTurn) return;
+                  if (isDiscarding) { discardCard(dados.id); return; }
+                  setSelectedCard(selecionada ? null : dados.id);
+                  setSelectedHex(null);
+                }}
+              />
             </div>
           );
         })}
       </div>
 
       {!isMyTurn && (
-        <div className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-wider animate-pulse">
+        <div style={{
+          fontSize: TIPO.micro, fontWeight: TIPO.peso.negro,
+          textTransform: 'uppercase', letterSpacing: TIPO.rastreio.largo,
+          color: varTema('textoFraco'),
+        }}>
           {isAiThinking ? t.opponentThinking : t.waitingTurn}
         </div>
       )}

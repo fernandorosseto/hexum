@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    /* O teste roda no Node (vitest), e alguns leem arquivo do disco:
+       a varredura de cor do index.css precisa do CSS CRU, e o `?raw` do
+       Vite devolve string vazia para .css. Por isso `node` aqui, e NÃO em
+       tsconfig.app.json: o app é navegador e não pode importar node:fs. */
+    "types": [
+      "vite/client",
+      "node"
+    ]
+  },
+  "include": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx"
+  ],
+  "exclude": []
+}

@@ -19,16 +19,16 @@ export const UNIT_DESCRIPTIONS: Record<string, { en: string, pt: string }> = {
     pt: 'Tiro Preciso — Ataque à distância (alcance 3). Chance de Atordoar o alvo.'
   },
   'Assassino': {
-    en: 'Lethal Touch — Every attack applies Bleed (1 dmg/turn, 2 turns).\\nEthereal Shift (3 Mana) — Leaps 2 hexes and attacks with +2 Bonus Damage. (Cooldown: 2 Cycles)',
-    pt: 'Toque Letal — Todo ataque aplica Sangramento (1 dano/turno, 2 turnos).\\nDeslocamento Etéreo (3 Mana) — Salta 2 hexágonos e ataca com +2 de Dano Bônus. (Recarga: 2 Ciclos)'
+    en: 'Lethal Touch — Every attack applies Bleed (1 dmg/turn, 2 turns).\nEthereal Shift (3 Mana) — Leaps 2 hexes and attacks with +2 Bonus Damage. (Cooldown: 2 Cycles)',
+    pt: 'Toque Letal — Todo ataque aplica Sangramento (1 dano/turno, 2 turnos).\nDeslocamento Etéreo (3 Mana) — Salta 2 hexágonos e ataca com +2 de Dano Bônus. (Recarga: 2 Ciclos)'
   },
   'Alquimista': {
     en: 'Arcane Cataclysm — AoE Damage on target and adjacent hexes (radius 1). Chance to apply Burn (1 dmg/turn, 2 turns).',
     pt: 'Cataclismo Arcano — Dano em área no alvo e hexágonos adjacentes (raio 1). Chance de aplicar Queimadura (1 dano/turno, 2 turnos).'
   },
   'Clerigo': {
-    en: 'Prayer of Hope — Restores 2 HP to an adjacent ally. Chance to grant Holy Shield.\\nCall of Faith — Attempts to convert an adjacent enemy (chance scales per round).',
-    pt: 'Prece de Esperança — Restaura 2 de HP para um aliado adjacente. Chance de conceder Escudo Sagrado.\\nChamado da Fé — Tenta converter um inimigo adjacente (chance escala por turno).'
+    en: 'Prayer of Hope — Restores 2 HP to an adjacent ally. Chance to grant Holy Shield.\nCall of Faith — Attempts to convert an adjacent enemy (chance scales per round).',
+    pt: 'Prece de Esperança — Restaura 2 de HP para um aliado adjacente. Chance de conceder Escudo Sagrado.\nChamado da Fé — Tenta converter um inimigo adjacente (chance escala por turno).'
   }
 };
 

@@ -27,6 +27,8 @@ Esta seção define as peças medievais do jogo e suas identidades semânticas.
 * **Rei:** Move-se **1 casa em qualquer direção** (6 opções).
 * **Clérigo / Alquimista / Arqueiro / Lanceiro:** Movimentação base de **1 casa** (com restrições específicas para o Lanceiro que só move para frente/trás).
 * **Cavaleiro:** Move-se **até 2 casas em linha reta**. Com **Corcel de Guerra**, estende para **3 casas**.
+  O cavalo **não pula**: peça no caminho (de qualquer lado) barra o movimento — só o
+  **Amuleto da Ilusão** atravessa. Quem salta por cima é o Assassino, e de propósito.
 * **Assassino:** 
   1. Passo padrão: **1 casa em qualquer direção**.
   2. **Transposição Etérea:** Pode saltar **2 casas exatas em formato diagonal**. Ignora obstáculos ("salta por cima"). Custa **3 de Mana**.
@@ -39,6 +41,8 @@ Esta seção define as peças medievais do jogo e suas identidades semânticas.
   * **Aura de Medo (Passiva):** Inimigos adjacentes têm chance (5% + 1%/turno, máximo 30%) de falhar em ataques corpo-a-corpo.
 * **Cavaleiro:**
   * **Rompante de Ferro (Especial - 3 Mana):** Avança em linha reta até **3 casas** e ataca com **+2 de Dano Bônus**. Chance de **Atordoar**.
+    A investida **atravessa a linha, não os corpos**: tanto o caminho quanto a casa de
+    chegada (a de antes do alvo) precisam estar livres.
 * **Lanceiro:**
   * **Impacto de Falange:** Ataca em linha vertical (alcance 2). Chance de **Empurrar** o alvo 1 casa para trás.
 * **Arqueiro:**

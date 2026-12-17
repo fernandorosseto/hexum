@@ -1,18 +1,13 @@
+// A CAMADA DE EFEITOS, e as cinco primitivas que a compõem.
+//
+// Eram dezoito arquivos e ~2.000 linhas, com dezoito ritmos e cinco paletas
+// fora dos tokens. Hoje: um baque, um corte (quatro traços), um projétil,
+// cinco conjurações e um véu — todos lendo duração de `art/motion.ts` e cor
+// de `art/tokens.ts`. Ver `Design_Visual.md` §9.
+export { CamadaDeEfeitos } from './CamadaDeEfeitos';
 export { SvgDefs } from './SvgDefs';
-export { SpearAnimation } from './SpearAnimation';
-export { ProjectileAnimation } from './ProjectileAnimation';
-export { MeteorAnimation } from './MeteorAnimation';
-export { TransfusionAnimation } from './TransfusionAnimation';
-export { MistEffect } from './MistEffect';
-export { LightningAnimation } from './LightningAnimation';
-export { ArcaneExplosion } from './ArcaneExplosion';
-export { ShadowSlash } from './ShadowSlash';
-export { CleaveSlash } from './CleaveSlash';
-export { OverheadSlash } from './OverheadSlash';
-export { AuraRunicaAnimation } from './AuraRunicaAnimation';
-export { DivineBlessingAnimation } from './DivineBlessingAnimation';
-export { EarthRootsAnimation } from './EarthRootsAnimation';
-export { FuryPulseAnimation } from './FuryPulseAnimation';
-export { WallFormationAnimation } from './WallFormationAnimation';
-export { MistImpactAnimation } from './MistImpactAnimation';
-export { WindTrailAnimation } from './WindTrailAnimation';
+export { Baque } from './Baque';
+export { Corte } from './Corte';
+export { Projetil } from './Projetil';
+export { Conjuracao } from './Conjuracao';
+export { VeuDeNevoa } from './VeuDeNevoa';
