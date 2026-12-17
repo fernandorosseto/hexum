@@ -17,6 +17,7 @@
 //  3. O resto (`rounded-xl`, `bg-white text-black`, `#0a0f1a`) virou `Painel`,
 //     `Botao` e `Titulo`.
 // ============================================================
+import { RITMO } from '../art/motion';
 import React, { useEffect, useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
@@ -80,7 +81,7 @@ export const GameOverUI: React.FC = () => {
   // Delay inicial de 2 segundos antes de subir o modal
   useEffect(() => {
     if (!winner) return;
-    const delayTimer = setTimeout(() => setShouldShow(true), 2000);
+    const delayTimer = setTimeout(() => setShouldShow(true), RITMO.telaDeFim);
     return () => clearTimeout(delayTimer);
   }, [winner]);
 
@@ -92,7 +93,7 @@ export const GameOverUI: React.FC = () => {
       if (useGameStore.getState().isPvP) clearLobbySession();
       resetGame();
       setCurrentView('MENU');
-    }, 60000); // 1 minuto
+    }, RITMO.saidaAutomatica);
 
     return () => clearTimeout(autoExitTimer);
   }, [winner, shouldShow, resetGame, setCurrentView, clearLobbySession]);

@@ -17,6 +17,7 @@
 //     parado é o fraco, e a urgência é LATÃO mais a BARRA do rodapé, que
 //     informa por comprimento — forma, não matiz (§4, "sinal é forma").
 // ============================================================
+import { RITMO } from '../art/motion';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -204,7 +205,7 @@ export const BattleHUD: React.FC = () => {
       setTimeout(() => {
         clearLobbySession();
         setCurrentView('MENU');
-      }, 500);
+      }, RITMO.saidaDaSala);
     } else {
       resetGame();
       setCurrentView('MENU');

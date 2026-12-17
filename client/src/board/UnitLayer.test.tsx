@@ -30,7 +30,7 @@ describe('UnitLayer desenha os corpos', () => {
       ...makeState([vivo]),
       dyingUnits: {},
       animatingUnits: {},
-      activeThrust: null,
+      efeitoAtivo: null,
       selectedHex: null,
       selectedCard: null,
     });

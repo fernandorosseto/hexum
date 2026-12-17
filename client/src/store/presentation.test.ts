@@ -189,7 +189,7 @@ describe('separação simulação / apresentação', () => {
 
       expect(fotoDeJogo()).toBe(antes);
       expect(useGameStore.getState().isResolving).toBe(false);
-      expect(useGameStore.getState().activeMeteor).toBeNull();
+      expect(useGameStore.getState().efeitoAtivo).toBeNull();
     });
 
     it('a morte pelo feitiço é imediata e o corpo fica só na camada de vista', () => {

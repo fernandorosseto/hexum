@@ -48,7 +48,7 @@ describe('o corpo aparece na tela depois de um ataque de verdade', () => {
       ]),
       isPvP: false, myRole: null, sandboxMode: false,
       actionSeq: 0, isResolving: false, dyingUnits: {}, animatingUnits: {},
-      activeThrust: null, selectedHex: null, selectedCard: null,
+      efeitoAtivo: null, selectedHex: null, selectedCard: null,
       isTimerRunning: false, clockSince: null,
     });
   });

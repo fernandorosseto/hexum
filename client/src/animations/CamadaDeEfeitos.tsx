@@ -30,26 +30,17 @@ export const CamadaDeEfeitos: React.FC = () => {
   const animatingUnits = useGameStore(s => s.animatingUnits);
   const currentTurnPlayerId = useGameStore(s => s.currentTurnPlayerId);
 
-  const activeProjectile = useGameStore(s => s.activeProjectile);
-  const activeThrust = useGameStore(s => s.activeThrust);
-  const activeCleave = useGameStore(s => s.activeCleave);
-  const activeOverheadSlash = useGameStore(s => s.activeOverheadSlash);
-  const activeShadowSlash = useGameStore(s => s.activeShadowSlash);
-  const activeArcaneExplosion = useGameStore(s => s.activeArcaneExplosion);
-  const activeMeteor = useGameStore(s => s.activeMeteor);
-  const activeTransfusion = useGameStore(s => s.activeTransfusion);
-  const activeAuraRunica = useGameStore(s => s.activeAuraRunica);
-  const activeDivineBlessing = useGameStore(s => s.activeDivineBlessing);
-  const activeFuryPulse = useGameStore(s => s.activeFuryPulse);
-  const activeMistImpact = useGameStore(s => s.activeMistImpact);
-  const activeWindTrail = useGameStore(s => s.activeWindTrail);
-  const activeEarthRoots = useGameStore(s => s.activeEarthRoots);
-  const activeWallFormation = useGameStore(s => s.activeWallFormation);
+  // UM campo, e não quinze. Eram quinze seletores aqui e quinze ramos de JSX
+  // lá embaixo, para um efeito de cada vez — e cinco deles desenhavam
+  // exatamente o mesmo `Conjuracao variante="bencao"`. Ver `EfeitoAtivo` em
+  // `store/animationActions.ts`.
+  const efeito = useGameStore(s => s.efeitoAtivo);
+  // Desestruturado porque dentro de um `.map` o TypeScript perde o
+  // estreitamento de `efeito?.desenho.tipo === 'conjuracao'`.
+  const desenho = efeito?.desenho;
 
   /** Vivos e corpos: o alvo de um golpe pode já ter morrido quando o efeito toca. */
   const peca = (id: string): Unit | undefined => boardUnits[id] ?? dyingUnits[id];
-
-  const atacante = activeThrust ? peca(activeThrust.attackerId) : undefined;
 
   return (
     <AnimatePresence>
@@ -67,43 +58,36 @@ export const CamadaDeEfeitos: React.FC = () => {
         return null;
       })}
 
-      {/* OS GOLPES — um componente, quatro traços. */}
-      {activeProjectile && (
+      {/* O EFEITO EM CURSO — três primitivas, e o mapa diz qual. */}
+      {efeito && desenho?.tipo === 'projetil' && efeito.de && (
         <Projetil
-          key="projetil"
-          de={activeProjectile.source}
-          para={activeProjectile.target}
-          playerId={activeProjectile.playerId}
+          key="efeito-projetil"
+          de={efeito.de}
+          para={efeito.alvos[0]}
+          playerId={efeito.playerId ?? currentTurnPlayerId}
         />
       )}
-      {activeThrust && atacante && (
-        <Corte key="haste" de={atacante.position} para={activeThrust.target} variante="haste" playerId={atacante.playerId} />
+      {efeito && desenho?.tipo === 'corte' && efeito.de && (
+        <Corte
+          key={`efeito-corte-${desenho.variante}`}
+          de={efeito.de}
+          para={efeito.alvos[0]}
+          variante={desenho.variante}
+          playerId={efeito.playerId ?? currentTurnPlayerId}
+        />
       )}
-      {activeCleave && (
-        <Corte key="lamina" de={activeCleave.source} para={activeCleave.target} variante="lamina" playerId={currentTurnPlayerId} />
-      )}
-      {activeOverheadSlash && (
-        <Corte key="pesado" de={activeOverheadSlash.source} para={activeOverheadSlash.target} variante="pesado" playerId={currentTurnPlayerId} />
-      )}
-      {activeShadowSlash && (
-        <Corte key="adaga" de={activeShadowSlash.source} para={activeShadowSlash.target} variante="adaga" playerId={currentTurnPlayerId} />
-      )}
-
-      {/* AS CONJURAÇÕES — cinco direções de onde a coisa vem. */}
-      {activeArcaneExplosion && <Conjuracao key="cataclismo" variante="queda" alvo={activeArcaneExplosion.epicenter} />}
-      {activeMeteor && <Conjuracao key="meteoro" variante="queda" alvo={activeMeteor} />}
-      {activeTransfusion && (
-        <Conjuracao key="transfusao" variante="elo" alvo={activeTransfusion.target} origem={activeTransfusion.source} />
-      )}
-      {activeAuraRunica && <Conjuracao key="aura" variante="bencao" alvo={activeAuraRunica} />}
-      {activeDivineBlessing && <Conjuracao key="bencao" variante="bencao" alvo={activeDivineBlessing} />}
-      {activeFuryPulse && <Conjuracao key="furia" variante="bencao" alvo={activeFuryPulse} />}
-      {activeMistImpact && <Conjuracao key="nevoa" variante="bencao" alvo={activeMistImpact} />}
-      {activeWindTrail && <Conjuracao key="passos" variante="bencao" alvo={activeWindTrail} />}
-      {activeEarthRoots && <Conjuracao key="raizes" variante="broto" alvo={activeEarthRoots} />}
-      {activeWallFormation?.map((hex, i) => (
-        <Conjuracao key={`muralha-${hex.q},${hex.r}-${i}`} variante="broto" alvo={hex} />
+      {efeito && desenho?.tipo === 'conjuracao' && efeito.alvos.map((hex, i) => (
+        // A Muralha é a única com várias casas, e por isso `alvos` é lista:
+        // antes ela tinha um campo de store só dela (`activeWallFormation`,
+        // `HexCoordinates[]`) enquanto as outras oito tinham um campo cada.
+        <Conjuracao
+          key={`efeito-conjuracao-${hex.q},${hex.r}-${i}`}
+          variante={desenho.variante}
+          alvo={hex}
+          origem={efeito.de}
+        />
       ))}
+
     </AnimatePresence>
   );
 };

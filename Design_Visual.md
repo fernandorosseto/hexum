@@ -670,6 +670,73 @@ gerados sob demanda do mesmo vetor, quadrados e opacos (alfa no canto é recusa
 na App Store e moldura branca no Play), com a marca a 82% da tela — a margem que
 sobrevive ao recorte redondo do Android e ao canto arredondado do iOS.
 
+---
+
+## 9-B. O efeito é DADO: um campo, dois mapas e uma lente
+
+A §9 definiu o vocabulário (cinco primitivas) e o orçamento (os tetos). Faltava
+dizer **quem escolhe** qual primitiva desenhar, e a resposta estava espalhada:
+
+- o store tinha **quinze campos** de efeito (`activeProjectile`,
+  `activeThrust`, `activeCleave`, `activeOverheadSlash`, `activeShadowSlash`,
+  `activeArcaneExplosion`, `activeMeteor`, `activeTransfusion`,
+  `activeAuraRunica`, `activeDivineBlessing`, `activeFuryPulse`,
+  `activeMistImpact`, `activeWindTrail`, `activeEarthRoots`,
+  `activeWallFormation`), e **cinco deles desenhavam exatamente o mesmo
+  `Conjuracao variante="bencao"`**;
+- a escolha por classe era uma cadeia de `if (unitClass === …)` escrita **duas
+  vezes**, idêntica — uma para a jogada local e outra para repetir a jogada do
+  adversário no PvP;
+- a escolha por carta era uma cadeia de nove `else if` de um lado e, do outro,
+  um `Record<string, string>` com **nomes de campo do store como texto**.
+
+É a mesma forma do bug que o `passives` resolveu nos artefatos, o
+`cardGlyphMap` nos glifos de carta e o `cartaDados.ts` nas cartas: aparência
+cravada em código, em mais de um lugar, sem nada que cobre a igualdade. Aqui o
+custo era específico — a lista de limpeza dos campos era escrita à mão, com
+nove dos quinze, e esquecer um ali deixa o efeito **preso na tela para
+sempre**, sem erro de tipo e sem erro de execução.
+
+Hoje o store tem **um** campo, `efeitoAtivo`, e quem escolhe é dado:
+
+```ts
+// art/efeitoMap.ts
+EFEITO_DE_ATAQUE: Record<UnitClass, Desenho>   // Arqueiro → projetil
+EFEITO_DE_CARTA:  Record<string, Desenho>      // spl_muralha → conjuracao:broto
+```
+
+`Desenho` é a primitiva mais a variante, e nada além disso — é a mesma ideia de
+`glyphMap` (classe → glifo) e `cardGlyphMap` (id → glifo), aplicada ao
+movimento. Trocar o efeito de uma classe é trocar **uma linha**, e os dois
+caminhos (local e PvP) mudam juntos porque leem o mesmo mapa. Há teste que
+cobra: toda classe tem traço, todo feitiço que toca o tabuleiro desenha algo,
+o mapa não inventa carta que não existe, e o número de cartas que dividem o
+mesmo desenho está **travado em teste** — crescer a repetição passa a exigir
+uma decisão, não um descuido.
+
+### A lente: `?lento=N`
+
+Animação de 120ms não se olha em print (§11), e o quadro congelado serve para
+medir, não para julgar. Para julgar é preciso **ver no jogo**, e por isso
+existe a câmera lenta: `?lento=4` na URL (ou `localStorage.hexumLento`)
+multiplica todo prazo de apresentação por 4. Medido no navegador: o corte fica
+120ms na tela em velocidade normal e 466ms com a lente.
+
+Duas regras: a lente multiplica `dur()`, **não** `DURACAO` — o orçamento
+continua cobrando os valores de verdade, senão bastaria olhar devagar para o
+teto subir; e ela não existe fora do navegador (`LENTIDAO === 1` no Node),
+para não contaminar a suíte.
+
+### E o resto do tempo, que não é animação
+
+Nem toda espera é desenho: o auto-pass, o gatilho do turno da IA, a saída da
+sala, a tela de fim. Esses prazos viraram `RITMO`, no mesmo `motion.ts`, mas
+**fora do orçamento** de propósito — não é animação, é ritmo de jogo. O que
+fecha a porta é a varredura: `setTimeout` com número cravado reprova. Dez
+desses literais existiam no caminho dos feitiços (`800`, `1000`) e travavam o
+tabuleiro por quase o dobro do tempo que o desenho durava.
+
+
 ## 10. Ferramentas e pipeline
 
 **Desenhar:** Figma (de graça, com componentes e variantes — o que importa aqui)

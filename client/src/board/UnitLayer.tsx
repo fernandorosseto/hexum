@@ -15,7 +15,14 @@ export const UnitLayer: React.FC = () => {
   const boardUnits = useGameStore(state => state.boardUnits);
   const selectedHex = useGameStore(state => state.selectedHex);
   const animatingUnits = useGameStore(state => state.animatingUnits);
-  const activeThrust = useGameStore(state => state.activeThrust);
+  // A inclinação da peça durante o golpe de haste. Saía de `activeThrust`,
+  // um dos quinze campos `active*`; hoje o efeito é um só e diz QUEM golpeia
+  // (`autorId`) e com que traço (`desenho.variante`).
+  const efeito = useGameStore(state => state.efeitoAtivo);
+  const golpeDeHaste =
+    efeito && efeito.desenho.tipo === 'corte' && efeito.desenho.variante === 'haste'
+      ? efeito
+      : null;
   const dyingUnits = useGameStore(state => state.dyingUnits);
 
   const sortedUnits = useMemo(() => {
@@ -38,13 +45,13 @@ export const UnitLayer: React.FC = () => {
         // isso é a mira no tile (`HexGrid` + `art/sinal.ts`), na cor do dono do
         // alvo. Com isso foram embora o par vermelho/verde e a lista de
         // feitiços de apoio que existia só para escolher entre os dois.
-        const isThrusting = activeThrust?.attackerId === unit.id;
+        const isThrusting = golpeDeHaste?.autorId === unit.id;
         let thrustOffset = { x: 0, y: 0 };
         let thrustDistance = 0;
         let thrustAngle = 0;
 
-        if (isThrusting && activeThrust) {
-          const targetPx = hexToPixel(activeThrust.target);
+        if (isThrusting && golpeDeHaste) {
+          const targetPx = hexToPixel(golpeDeHaste.alvos[0]);
           const dx = targetPx.x - x;
           const dy = targetPx.y - y;
           thrustOffset = { x: dx * 0.05, y: dy * 0.05 };
@@ -101,7 +108,7 @@ export const UnitLayer: React.FC = () => {
                 unit={unit} 
                 isSelected={isSelected} 
                 animation={isThrusting ? 'attacking' : animatingUnits[unit.id]}
-                thrustTarget={isThrusting ? activeThrust!.target : undefined}
+                thrustTarget={isThrusting ? golpeDeHaste!.alvos[0] : undefined}
                 thrustDistance={isThrusting ? thrustDistance : undefined}
                 thrustAngle={isThrusting ? thrustAngle : undefined}
               />

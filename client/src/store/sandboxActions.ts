@@ -1,12 +1,21 @@
 import type { HexCoordinates, Unit } from 'shared';
+import { DURACAO } from '../art/motion';
 import { tryGetUnitCard } from 'shared';
 import type { GameStore } from './gameStore';
 
 type StoreSet = (partial: Partial<GameStore> | ((state: GameStore) => Partial<GameStore>)) => void;
 type StoreGet = () => GameStore;
 
-/** Maior animação de carta (1000ms) + folga. */
-const SANDBOX_MANA_RESTORE_MS = 1100;
+/**
+ * A mana volta ao normal DEPOIS da janela do feitiço (`attemptPlayCard`
+ * aplica o resultado na hora, mas só solta `isResolving` no fim dela). A
+ * folga é o dobro: aqui não há regra em jogo, e errar para mais custa nada
+ * enquanto errar para menos devolve a mana no meio do efeito.
+ *
+ * Eram 1100 fixos, calibrados contra "a maior animação de carta (1000ms)" —
+ * um número que não existia em `art/motion.ts` e que ninguém mais cobrava.
+ */
+const SANDBOX_MANA_RESTORE_MS = DURACAO.feitico * 2;
 
 export const createSandboxActions = (set: StoreSet, get: StoreGet) => ({
   spawnUnit: (unitName: string, hex: HexCoordinates, playerId: string) => {

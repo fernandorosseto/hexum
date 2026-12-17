@@ -2,13 +2,10 @@ import type { HexCoordinates, Unit } from 'shared';
 import { 
   moveTo, attack, heal, playCard, offerCard, getHexDistance, getHexNeighbors, 
   hasAnyValidAction, tryGetUnitCard, getClassDisplayName, ARTIFACT_NAMES, SPELL_NAMES, translateRuleError} from 'shared';
-import { 
-  scheduleProjectileAnimation, scheduleThrustAnimation, scheduleMeleeAnimation, 
-  scheduleMageAttack, scheduleAssassinAttack, scheduleHeavyMelee, scheduleCleaveAttack,
-  AnimationType 
-} from './animationActions';
+import { agendarAtaque, agendarEfeitoDeCarta, AnimationType } from './animationActions';
+import { efeitoDeCarta } from '../art/efeitoMap';
 import { beginAction } from './actionGuard';
-import { ANIMACOES_LIGADAS, DURACAO } from '../art/motion';
+import { ANIMACOES_LIGADAS, DURACAO, RITMO, dur } from '../art/motion';
 import type { GameStore } from './gameStore';
 
 /**
@@ -36,6 +33,20 @@ type StoreGet = () => GameStore;
 // 12–16s de parede que fizeram a animação ser desligada.
 const RESOLVE_WINDOW_MS = DURACAO.ataque;
 
+/**
+ * A janela do feitiço. Eram `800` e `1000` escritos à mão, dez vezes, dentro
+ * de `attemptPlayCard` — números que não passavam por `art/motion.ts` e que
+ * o teste de orçamento (`feitiço ≤ 600ms`) portanto não via. Na prática o
+ * tabuleiro ficava travado 800–1000ms enquanto o desenho acabava em 520:
+ * eram 280–480ms de espera POR FEITIÇO depois de não haver mais nada para
+ * ver, multiplicados pelas ações do turno da IA. É a mesma doença que fez a
+ * animação ser desligada por uma fase inteira, viva num caminho que a 7.7
+ * não mediu.
+ *
+ * Cobre o corpo também: `feitico` (520) é maior que `morte` (320).
+ */
+const SPELL_WINDOW_MS = DURACAO.feitico;
+
 export const createCombatActions = (set: StoreSet, get: StoreGet) => {
   const checkAutoPass = () => {
     const state = get();
@@ -51,7 +62,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         if (latestState.currentTurnPlayerId === state.currentTurnPlayerId && !hasAnyValidAction(latestState, latestState.currentTurnPlayerId)) {
           get().triggerEndTurn();
         }
-      }, 1500);
+      }, RITMO.autoPass);
     }
   };
 
@@ -193,27 +204,19 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         isResolving: ANIMACOES_LIGADAS,
       });
       if (ANIMACOES_LIGADAS) {
-        setTimeout(() => action.set({ isResolving: false }), RESOLVE_WINDOW_MS);
+        setTimeout(() => action.set({ isResolving: false }), dur(RESOLVE_WINDOW_MS));
       }
 
-      const set_ = action.set;
-      if (attacker.unitClass === 'Arqueiro') {
-        scheduleProjectileAnimation(set_, get, attacker, target, animations, attackMsg);
-      } else if (attacker.unitClass === 'Lanceiro') {
-        scheduleThrustAnimation(set_, get, attacker, target, animations, attackMsg);
-      } else if (attacker.unitClass === 'Mago' || attacker.unitClass === 'Alquimista') {
-        scheduleMageAttack(set_, get, attacker, target, animations, attackMsg);
-      } else if (attacker.unitClass === 'Assassino') {
-        scheduleAssassinAttack(set_, get, attacker, target, animations, attackMsg);
-      } else if (attacker.unitClass === 'Cavaleiro') {
-        scheduleHeavyMelee(set_, get, attacker, target, animations, attackMsg, attacker.position);
-      } else if (attacker.unitClass === 'Rei') {
-        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg);
-      } else if (attacker.unitClass === 'Clerigo') {
-        scheduleCleaveAttack(set_, get, attacker, target, animations, attackMsg);
-      } else {
-        scheduleMeleeAnimation(set_, get, attacker, target, animations, attackMsg);
-      }
+      // UM agendador, e o traço vem do mapa. Aqui havia uma cadeia de oito
+      // `if (unitClass === …)` — e a MESMA cadeia existia em
+      // `gameStore.triggerRemoteVfx`, para repetir a jogada do adversário no
+      // PvP. Duas cópias do mesmo mapeamento é a §3.2 do CLAUDE.md, e era a
+      // forma exata do bug do artefato cravado em cinco arquivos.
+      //
+      // `attacker.position` como origem: o Cavaleiro já avançou quando
+      // chegamos aqui (a posição final está no estado), então o corte precisa
+      // partir de onde ele estava — por isso a origem é parâmetro.
+      agendarAtaque(action.set, get, attacker, target, animations, attackMsg, attacker.position);
       checkAutoPass();
     } catch (err) {
       const motivo = translateRuleError(err, idiomaAtual(get));
@@ -253,7 +256,9 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         ? `O ${getClassDisplayName(healer.unitClass, lang)} usou preces divinas para curar o ${getClassDisplayName(target.unitClass, lang)}!`
         : `The ${getClassDisplayName(healer.unitClass, lang)} used divine prayers to heal ${getClassDisplayName(target.unitClass, lang)}!`;
       get().addLog(msg, healer.playerId);
-      setTimeout(() => action.set({ animatingUnits: {} }), 600);
+      // Eram 600 fixos para um `@keyframes cura` que dura `--tempo-cura`
+      // (300ms): 300ms de classe pendurada numa peça parada.
+      setTimeout(() => action.set({ animatingUnits: {} }), dur(DURACAO.cura));
       checkAutoPass();
     } catch (err) {
       const motivo = translateRuleError(err, idiomaAtual(get));
@@ -282,10 +287,31 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         newState.players['p1'].mana = 99;
         newState.players['p1'].maxMana = 99;
       }
-      let hasCustomAnimation = false;
-      let animationDuration = 0;
-      let setupAnimations = () => {};
       const boardUnitsArr = Object.values(currentGameState.boardUnits) as Unit[];
+
+      /**
+       * O EFEITO DA CARTA, como DADO.
+       *
+       * Aqui havia uma cadeia de nove `else if (cardId === …)`, cada ramo
+       * ligando um campo de store diferente e repetindo o seu próprio número
+       * de duração (`800`, `800`, `1000`, `800`…). E o MESMO mapeamento
+       * existia de novo em `gameStore.triggerRemoteVfx`, dessa vez como um
+       * `Record<string, string>` de nomes de campo em texto. Duas cópias, a
+       * §3.2 do CLAUDE.md — e nenhuma das duas passava pelo orçamento.
+       *
+       * Hoje o desenho sai de `art/efeitoMap.ts` e o que sobra aqui é só o
+       * que depende do ESTADO: quais peças o feitiço marca e quais casas ele
+       * cobre. Isso não cabe num mapa, porque depende do tabuleiro.
+       */
+      const desenhoDaCarta = efeitoDeCarta(cardId);
+      /** Peças que o feitiço acende: o raio e o meteoro marcam a PEÇA, não a casa. */
+      const marcadas: Record<string, AnimationType> = {};
+      /** As casas que o desenho cobre. A Muralha são sete; todo o resto, uma. */
+      let alvos: HexCoordinates[] = [targetHex];
+      /** Só o elo da transfusão tem duas pontas. */
+      let origem: HexCoordinates | undefined;
+      /** A carta desenha alguma coisa? A transfusão sem Rei em campo, não. */
+      let temEfeito = desenhoDaCarta !== null;
 
       if (cardId === 'spl_raio') {
         const targetUnitId = Object.keys(currentGameState.boardUnits).find(id => {
@@ -294,90 +320,52 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         });
 
         if (targetUnitId) {
-          hasCustomAnimation = true;
-          animationDuration = 800;
-          setupAnimations = () => {
-            const animations: Record<string, AnimationType> = { [targetUnitId]: 'lightning' };
-            const myKing = boardUnitsArr.find(u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId);
-            const neighbors = getHexNeighbors(targetHex);
-            const neighborUnits = boardUnitsArr.filter(u =>
-              u.playerId !== currentGameState.currentTurnPlayerId &&
-              u.id !== targetUnitId &&
-              neighbors.some(n => n.q === u.position.q && n.r === u.position.r)
-            );
+          marcadas[targetUnitId] = 'lightning';
+          temEfeito = true;
+          // A cadeia salta para o vizinho mais fraco e, no empate, para o
+          // mais perto do próprio Rei: é o alvo que o motor escolhe.
+          const myKing = boardUnitsArr.find(u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId);
+          const neighbors = getHexNeighbors(targetHex);
+          const neighborUnits = boardUnitsArr.filter(u =>
+            u.playerId !== currentGameState.currentTurnPlayerId &&
+            u.id !== targetUnitId &&
+            neighbors.some(n => n.q === u.position.q && n.r === u.position.r)
+          );
 
-            if (neighborUnits.length > 0) {
-              neighborUnits.sort((a, b) => {
-                if (a.hp !== b.hp) return a.hp - b.hp;
-                if (!myKing) return 0;
-                const distA = getHexDistance(a.position, myKing.position);
-                const distB = getHexDistance(b.position, myKing.position);
-                return distA - distB;
-              });
-              animations[neighborUnits[0].id] = 'lightning';
-            }
-            set({ animatingUnits: animations });
-          };
-        }
-      } else if (cardId === 'spl_transfusao') {
-        const myKing = boardUnitsArr.find(u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId);
-        if (myKing) {
-          hasCustomAnimation = true;
-          animationDuration = 1000;
-          setupAnimations = () => {
-            set({ activeTransfusion: { source: targetHex, target: myKing.position } });
-          };
+          if (neighborUnits.length > 0) {
+            neighborUnits.sort((a, b) => {
+              if (a.hp !== b.hp) return a.hp - b.hp;
+              if (!myKing) return 0;
+              const distA = getHexDistance(a.position, myKing.position);
+              const distB = getHexDistance(b.position, myKing.position);
+              return distA - distB;
+            });
+            marcadas[neighborUnits[0].id] = 'lightning';
+          }
         }
       } else if (cardId === 'spl_meteoro') {
-        hasCustomAnimation = true;
-        animationDuration = 1000;
-        setupAnimations = () => {
-          set({ activeMeteor: targetHex });
-          const neighbors = getHexNeighbors(targetHex);
-          const affectedUnitIds = Object.keys(currentGameState.boardUnits).filter(id => {
-            const u = currentGameState.boardUnits[id];
-            return (u.position.q === targetHex.q && u.position.r === targetHex.r) ||
-              neighbors.some(n => n.q === u.position.q && n.r === u.position.r);
-          });
-
-          if (affectedUnitIds.length > 0) {
-            const animations: Record<string, AnimationType> = {};
-            affectedUnitIds.forEach(id => { animations[id] = 'damaged'; });
-            set({ animatingUnits: animations });
+        const neighbors = getHexNeighbors(targetHex);
+        for (const [id, u] of Object.entries(currentGameState.boardUnits)) {
+          const naCasa = u.position.q === targetHex.q && u.position.r === targetHex.r;
+          if (naCasa || neighbors.some(n => n.q === u.position.q && n.r === u.position.r)) {
+            marcadas[id] = 'damaged';
           }
-        };
-      } else if (cardId === 'spl_aurarunica') {
-        hasCustomAnimation = true;
-        animationDuration = 800;
-        setupAnimations = () => { set({ activeAuraRunica: targetHex }); };
-      } else if (cardId === 'spl_nevoa') {
-        hasCustomAnimation = true;
-        animationDuration = 800;
-        setupAnimations = () => { set({ activeMistImpact: targetHex }); };
+        }
+      } else if (cardId === 'spl_transfusao') {
+        // O elo sai do alvo e chega no Rei de quem conjurou. Sem Rei em campo
+        // não há para onde a linha ir, e a carta fica sem desenho.
+        const myKing = boardUnitsArr.find(u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId);
+        if (myKing) {
+          origem = targetHex;
+          alvos = [myKing.position];
+        } else {
+          temEfeito = false;
+        }
       } else if (cardId === 'spl_muralha') {
-        hasCustomAnimation = true;
-        animationDuration = 800;
-        setupAnimations = () => {
-          const wallTargets = [targetHex, ...getHexNeighbors(targetHex)];
-          set({ activeWallFormation: wallTargets });
-        };
-      } else if (cardId === 'spl_passos') {
-        hasCustomAnimation = true;
-        animationDuration = 800;
-        setupAnimations = () => { set({ activeWindTrail: targetHex }); };
-      } else if (cardId === 'spl_bencao') {
-        hasCustomAnimation = true;
-        animationDuration = 800;
-        setupAnimations = () => { set({ activeDivineBlessing: targetHex }); };
-      } else if (cardId === 'spl_raizes') {
-        hasCustomAnimation = true;
-        animationDuration = 800;
-        setupAnimations = () => { set({ activeEarthRoots: targetHex }); };
-      } else if (cardId === 'spl_furia') {
-        hasCustomAnimation = true;
-        animationDuration = 800;
-        setupAnimations = () => { set({ activeFuryPulse: targetHex }); };
+        alvos = [targetHex, ...getHexNeighbors(targetHex)];
       }
+
+      const hasCustomAnimation = temEfeito;
 
       // Prepara a mensagem de log
       const lang: 'en' | 'pt' = (get().language || 'pt') as 'en' | 'pt';
@@ -449,27 +437,24 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       get().addLog(playMsg, currentGameState.currentTurnPlayerId);
 
       if (hasCustomAnimation && ANIMACOES_LIGADAS) {
-        // APRESENTAÇÃO: daqui para baixo nada de jogo muda. `setupAnimations`
-        // liga os efeitos visuais e o timer só os desliga.
-        setupAnimations();
+        // APRESENTAÇÃO: daqui para baixo nada de jogo muda.
+        //
+        // A limpeza era uma LISTA DE NOVE CAMPOS escrita à mão aqui dentro,
+        // e os quinze campos existiam: esquecer um ao acrescentar feitiço
+        // deixava o efeito preso na tela para sempre, sem erro de tipo e sem
+        // erro de execução. Com um campo só, limpar é `efeitoAtivo: null`.
+        if (Object.keys(marcadas).length > 0) action.set({ animatingUnits: marcadas });
+        if (desenhoDaCarta) {
+          agendarEfeitoDeCarta(action.set, desenhoDaCarta, alvos, {
+            de: origem,
+            playerId: currentGameState.currentTurnPlayerId,
+          });
+        }
 
         setTimeout(() => {
-          action.set({
-            isResolving: false,
-            activeTransfusion: null,
-            activeMeteor: null,
-            activeAuraRunica: null,
-            activeMistImpact: null,
-            activeWallFormation: null,
-            activeWindTrail: null,
-            activeDivineBlessing: null,
-            activeEarthRoots: null,
-            activeFuryPulse: null,
-            animatingUnits: {},
-            dyingUnits: {}
-          });
+          action.set({ isResolving: false, animatingUnits: {}, dyingUnits: {} });
           checkAutoPass();
-        }, animationDuration);
+        }, dur(SPELL_WINDOW_MS));
       } else {
         checkAutoPass();
       }
@@ -534,7 +519,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         ? `O ${getClassDisplayName(healer.unitClass, lang)} curou o ${getClassDisplayName(target.unitClass, lang)}`
         : `${getClassDisplayName(healer.unitClass, lang)} healed ${getClassDisplayName(target.unitClass, lang)}`;
       get().addLog(msg, healer.playerId);
-      setTimeout(() => set({ animatingUnits: {} }), 600);
+      setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.cura));
       checkAutoPass();
     } catch (err) {
       const motivo = translateRuleError(err, idiomaAtual(get));

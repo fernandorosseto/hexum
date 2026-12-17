@@ -1,7 +1,8 @@
 import type { HexCoordinates, Unit } from 'shared';
 // Import só de tipo: não cria ciclo em runtime.
 import type { GameStore } from './gameStore';
-import { ANIMACOES_LIGADAS, DURACAO } from '../art/motion';
+import { ANIMACOES_LIGADAS, DURACAO, dur } from '../art/motion';
+import { efeitoDeAtaque, type Desenho } from '../art/efeitoMap';
 
 export type AnimationType = 'attacking' | 'damaged' | 'healing' | 'lightning';
 
@@ -23,29 +24,40 @@ export interface AnimationActor {
   unitClass?: Unit['unitClass'];
 }
 
-export interface TransfusionAnimation { source: HexCoordinates; target: HexCoordinates; }
-export interface ProjectileAnimation { id: string; source: HexCoordinates; target: HexCoordinates; type: 'arrow' | 'bolt'; playerId: string; }
-export interface ThrustAnimation { attackerId: string; target: HexCoordinates; }
-
-// Novas Animações Especiais
 /**
- * O corte largo. O `color: 'gold' | 'cyan'` saiu na 7.7: era o Rei dourado e
- * o Clérigo ciano, duas tintas que não existem nos tokens. O corte sai no
- * ESMALTE de quem golpeia, como tudo o mais que fala de dono.
+ * O EFEITO EM CURSO. **UM**, e não quinze.
+ *
+ * Eram quinze campos `active*` no store — `activeProjectile`, `activeThrust`,
+ * `activeCleave`, `activeOverheadSlash`, `activeShadowSlash`,
+ * `activeArcaneExplosion`, `activeMeteor`, `activeTransfusion`,
+ * `activeAuraRunica`, `activeDivineBlessing`, `activeFuryPulse`,
+ * `activeMistImpact`, `activeWindTrail`, `activeEarthRoots`,
+ * `activeWallFormation` — e cada um aparecia em CINCO lugares: a declaração
+ * do tipo, o inicializador, uma lista de limpeza escrita à mão dentro de
+ * `attemptPlayCard`, um seletor e um ramo de JSX na `CamadaDeEfeitos`.
+ * Esquecer um na lista de limpeza deixava o efeito preso na tela para sempre,
+ * e o compilador não tinha como reclamar.
+ *
+ * Eles nunca foram quinze estados: é sempre UM efeito por vez, e o que mudava
+ * entre eles era o DESENHO — que agora é dado (`art/efeitoMap.ts`).
+ *
+ * O que fica de fora daqui, de propósito: `animatingUnits` (o baque e o raio
+ * são de quem APANHA, e podem ser vários ao mesmo tempo — o meteoro atinge
+ * sete casas), `dyingUnits` (o corpo, que é camada de vista) e o véu de
+ * névoa, que não é efeito mas ESTADO EM CURSO: fica enquanto o buff durar.
  */
-export interface CleaveAnimation { source: HexCoordinates; target: HexCoordinates; }
-export interface OverheadSlashAnimationData { source: HexCoordinates; target: HexCoordinates; }
-/**
- * O corte do Assassino precisa da casa de ORIGEM, como todos os outros: é a
- * direção que decide a rotação do traço. Sem ela o desenho saía sempre na
- * horizontal, apontando para o leste, qualquer que fosse o lado do golpe.
- */
-export interface ShadowSlashAnimation { source: HexCoordinates; target: HexCoordinates; }
-export interface ArcaneExplosionAnimation { epicenter: HexCoordinates; }
-
-// Animações de Cartas de Magia
-export type SimpleSpellAnimation = HexCoordinates;
-export type WallSpellAnimation = HexCoordinates[];
+export interface EfeitoAtivo {
+  /** O que desenhar — a decisão vem dos mapas, não de um `if`. */
+  desenho: Desenho;
+  /** De onde parte: corte, projétil e o elo da transfusão. */
+  de?: HexCoordinates;
+  /** Onde chega. A Muralha são sete casas; todo o resto, uma. */
+  alvos: HexCoordinates[];
+  /** O dono, para o efeito sair no esmalte de quem o fez. */
+  playerId?: string;
+  /** Quem desferiu: a peça se inclina durante o golpe de haste. */
+  autorId?: string;
+}
 
 /**
  * SEPARAÇÃO SIMULAÇÃO / APRESENTAÇÃO
@@ -71,39 +83,56 @@ export type WallSpellAnimation = HexCoordinates[];
 
 /** Desfecho imediato: diz o que aconteceu e solta o corpo. */
 const semCoreografia = (set: AnimationSet, get: AnimationGet, quem: AnimationActor, msg: string) => {
-  get().addLog(msg, quem.playerId);
-  set({ animatingUnits: {}, dyingUnits: {} });
+  if (msg) get().addLog(msg, quem.playerId);
+  set({ animatingUnits: {}, dyingUnits: {}, efeitoAtivo: null });
 };
+
 /**
- * UMA COREOGRAFIA SÓ, e seis maneiras de abri-la.
+ * A COREOGRAFIA DO GOLPE, e um só caminho para chegar a ela.
  *
- * Os seis agendadores eram seis cadeias de `setTimeout` escritas à mão, cada
- * uma com os seus números: 600+500 no projétil, 400+700+500 na investida,
- * 100+300+500 no corte. Ninguém tinha decidido isso — e somado nas ~8 ações
- * de um turno da IA dava os 12–16s de parede que fizeram a animação ser
- * desligada por uma fase inteira.
+ * Eram sete agendadores (`scheduleProjectileAnimation`,
+ * `scheduleThrustAnimation`, `scheduleMageAttack`, `scheduleAssassinAttack`,
+ * `scheduleHeavyMelee`, `scheduleCleaveAttack`, `scheduleMeleeAnimation`) que
+ * diferiam APENAS no campo de store que ligavam e desligavam — dois deles,
+ * `scheduleCleaveAttack` e `scheduleMeleeAnimation`, eram byte a byte o mesmo
+ * código. E quem escolhia entre eles era uma cadeia de oito `if` sobre
+ * `unitClass`, escrita duas vezes (jogada local e repetição do PvP).
  *
- * Agora o tempo vem do orçamento (`art/motion.ts`, `Design_Visual.md` §9):
- * golpe, baque, e o corpo caindo por cima do que vier depois.
+ * Agora a escolha é dado (`art/efeitoMap.ts`) e a coreografia é uma: golpe,
+ * baque, e o corpo caindo por cima do que vier depois. O tempo vem do
+ * orçamento (`art/motion.ts`, `Design_Visual.md` §9).
  */
-const coreografia = (
+export const agendarAtaque = (
   set: AnimationSet,
   get: AnimationGet,
   attacker: AnimationActor,
+  target: AnimationActor,
   animations: Record<string, AnimationType>,
   attackMsg: string,
-  abrir: () => void,
-  fechar: () => void,
+  /** De onde o traço parte. O Cavaleiro avança antes de golpear, e o corte
+   *  tem que sair do lugar de ONDE ele partiu — a posição final já está no
+   *  estado quando chegamos aqui, porque a animação não move ninguém. */
+  de: HexCoordinates = attacker.position,
 ) => {
   if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
-  abrir();
+
+  set({
+    efeitoAtivo: {
+      desenho: efeitoDeAtaque(attacker.unitClass),
+      de,
+      alvos: [target.position],
+      playerId: attacker.playerId,
+      autorId: attacker.id,
+    },
+  });
+
   setTimeout(() => {
-    fechar();
+    set({ efeitoAtivo: null });
     // O BAQUE: a peça recua e o anel abre na casa. O log entra aqui, junto do
     // impacto — é o momento em que o jogador vê o que aconteceu.
     set({ animatingUnits: animations });
-    get().addLog(attackMsg, attacker.playerId);
-    setTimeout(() => set({ animatingUnits: {} }), DURACAO.impacto);
+    if (attackMsg) get().addLog(attackMsg, attacker.playerId);
+    setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.impacto));
     // O corpo cai DEPOIS, e por fora da janela de clique: morte é desenho, e
     // o motor já tirou o morto do tabuleiro no instante do golpe.
     //
@@ -112,65 +141,31 @@ const coreografia = (
     // tombar e o nó ficava mais 130ms na tela, invisível — medido em quadro
     // congelado, com o corpo em `opacity: 0` e a casa ainda ocupada no
     // desenho (o realce dela fica apagado enquanto houver corpo).
-    setTimeout(() => set({ dyingUnits: {} }), DURACAO.morte);
-  }, DURACAO.golpe);
-};
-
-export const scheduleProjectileAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  coreografia(set, get, attacker, animations, attackMsg,
-    () => set({ activeProjectile: { id: `proj_${attacker.id}`, source: attacker.position, target: target.position, type: 'arrow', playerId: attacker.playerId } }),
-    () => set({ activeProjectile: null }));
-};
-
-export const scheduleThrustAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  coreografia(set, get, attacker, animations, attackMsg,
-    () => set({ activeThrust: { attackerId: attacker.id, target: target.position } }),
-    () => set({ activeThrust: null }));
-};
-
-export const scheduleMageAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  coreografia(set, get, attacker, animations, attackMsg,
-    () => set({ activeArcaneExplosion: { epicenter: target.position } }),
-    () => set({ activeArcaneExplosion: null }));
-};
-
-export const scheduleAssassinAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  coreografia(set, get, attacker, animations, attackMsg,
-    () => set({ activeShadowSlash: { source: attacker.position, target: target.position } }),
-    () => set({ activeShadowSlash: null }));
+    setTimeout(() => set({ dyingUnits: {} }), dur(DURACAO.morte));
+  }, dur(DURACAO.golpe));
 };
 
 /**
- * O Cavaleiro avança antes de golpear. A posição final já está no estado
- * quando chegamos aqui, então `fromPos` existe só para o corte sair do lugar
- * de onde ele partiu — a animação não move ninguém.
+ * O EFEITO DE UMA CARTA na casa.
+ *
+ * Mais simples que o golpe porque não tem as duas metades: a conjuração chega
+ * e floresce no mesmo lugar, sem um "de" e um "para" separados no tempo. Quem
+ * marca as peças atingidas (o raio, o meteoro) continua sendo `animatingUnits`,
+ * que o chamador liga junto — podem ser várias ao mesmo tempo.
  */
-export const scheduleHeavyMelee = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string, fromPos: HexCoordinates) => {
-  coreografia(set, get, attacker, animations, attackMsg,
-    () => set({ activeOverheadSlash: { source: fromPos, target: target.position } }),
-    () => set({ activeOverheadSlash: null }));
-};
-
-export const scheduleCleaveAttack = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  coreografia(set, get, attacker, animations, attackMsg,
-    () => set({ activeCleave: { source: attacker.position, target: target.position } }),
-    () => set({ activeCleave: null }));
-};
-
-export const scheduleMeleeAnimation = (set: AnimationSet, get: AnimationGet, attacker: AnimationActor, target: AnimationActor, animations: Record<string, AnimationType>, attackMsg: string) => {
-  coreografia(set, get, attacker, animations, attackMsg,
-    () => set({ activeCleave: { source: attacker.position, target: target.position } }),
-    () => set({ activeCleave: null }));
-};
-
-/** Agendador genérico para o efeito visual de uma carta de magia. */
-export const scheduleSpellCardAnimation = (
+export const agendarEfeitoDeCarta = (
   set: AnimationSet,
-  stateKey: string,
-  target: HexCoordinates | HexCoordinates[],
-  duration: number = DURACAO.feitico,
+  desenho: Desenho,
+  alvos: HexCoordinates[],
+  extras: { de?: HexCoordinates; playerId?: string } = {},
 ) => {
-  if (!ANIMACOES_LIGADAS) { set({ dyingUnits: {} }); return; }
-  set({ [stateKey]: target });
-  setTimeout(() => set({ [stateKey]: null, dyingUnits: {} }), duration);
+  if (!ANIMACOES_LIGADAS) {
+    set({ efeitoAtivo: null, dyingUnits: {} });
+    return;
+  }
+  set({ efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId } });
+  setTimeout(
+    () => set({ efeitoAtivo: null, animatingUnits: {}, dyingUnits: {} }),
+    dur(DURACAO.feitico),
+  );
 };

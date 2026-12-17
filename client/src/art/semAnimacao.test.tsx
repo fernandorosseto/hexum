@@ -35,7 +35,7 @@ describe('com a animação desligada, o jogo continua exato', () => {
       ]),
       isPvP: false, myRole: null, sandboxMode: false,
       actionSeq: 0, isResolving: false, dyingUnits: {}, animatingUnits: {},
-      activeThrust: null, selectedHex: null, selectedCard: null,
+      efeitoAtivo: null, selectedHex: null, selectedCard: null,
       isTimerRunning: false, clockSince: null,
     });
   });

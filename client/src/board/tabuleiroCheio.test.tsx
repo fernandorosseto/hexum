@@ -68,7 +68,7 @@ describe('tabuleiro cheio', () => {
       ...makeState(pecas),
       dyingUnits: {},
       animatingUnits: {},
-      activeThrust: null,
+      efeitoAtivo: null,
       selectedHex: casas[0],
       selectedCard: null,
     });

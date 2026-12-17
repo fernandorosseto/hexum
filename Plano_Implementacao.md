@@ -246,6 +246,55 @@ Medido depois, no navegador: menu e login nos quatro tamanhos de tela, console l
 > que ainda existe, e não é trabalho de identidade visual — fica anotado para
 > depois da Fase 7.
 
+### 7.8-A A animação como dado — **FEITO**
+
+Fase curta, pedida antes da revisão manual dos efeitos: o que atrapalharia
+refazer uma animação de cada vez.
+
+- [x] **Um campo de efeito no lugar de quinze.** `activeProjectile`,
+  `activeThrust`, `activeCleave`, `activeOverheadSlash`, `activeShadowSlash`,
+  `activeArcaneExplosion`, `activeMeteor`, `activeTransfusion`,
+  `activeAuraRunica`, `activeDivineBlessing`, `activeFuryPulse`,
+  `activeMistImpact`, `activeWindTrail`, `activeEarthRoots` e
+  `activeWallFormation` viraram `efeitoAtivo`. Cada um aparecia em CINCO
+  lugares, e um deles era uma **lista de limpeza escrita à mão** com nove dos
+  quinze: esquecer um ali deixava o efeito preso na tela para sempre, sem erro
+  de tipo e sem erro de execução.
+- [x] **O mapeamento virou dado** (`art/efeitoMap.ts`, ao lado de `glyphMap`
+  e `cardGlyphMap`). A cadeia de oito `if (unitClass === …)` existia **duas
+  vezes**, idêntica — uma para a jogada local e outra em `triggerRemoteVfx`,
+  para repetir a jogada do adversário no PvP —, e o mapeamento de feitiço
+  também, uma delas como nomes de campo do store **em texto**
+  (`'spl_aurarunica': 'activeAuraRunica'`), onde errar uma letra não dava erro
+  nenhum: o feitiço só não desenhava. Sete agendadores viraram um, e dois
+  deles eram byte a byte o mesmo código.
+- [x] **Todo prazo sai de `art/motion.ts`.** Os dez `animationDuration = 800`
+  / `= 1000` do caminho dos feitiços e os dois `600` da cura não passavam pelo
+  orçamento — o tabuleiro ficava travado 800–1000ms enquanto o desenho acabava
+  em 520, e a cura segurava a classe CSS 300ms depois de o `@keyframes`
+  terminar. As esperas que não são animação (auto-pass, gatilho da IA, saída
+  de sala) viraram `RITMO`, no mesmo arquivo, fora do orçamento de propósito.
+  Rede nova: varredura que falha se um `setTimeout` do app receber número
+  cravado — e que conta parêntese em vez de casar regex, porque a primeira
+  versão acusou seis prazos e três eram invenção dela.
+- [x] **Câmera lenta** (`?lento=4`, ou `localStorage.hexumLento`), para olhar
+  um efeito de 120ms no jogo de verdade em vez de no quadro congelado. Medido
+  no navegador: o corte fica 120ms na tela em velocidade normal e 466ms com
+  `?lento=4`. `DURACAO` não é multiplicada — a lente não mexe no orçamento.
+
+Verificado no navegador, no Simulador: **as sete classes que atacam** desenham
+o traço que o mapa manda (haste, projétil, adaga, pesado, lâmina, lâmina,
+queda) e **os onze feitiços** desenham o que devem — o único sem desenho na
+casa é o Chamado dos Reforços, que não toca o tabuleiro (põe um Lanceiro na
+mão). Turno da IA em 4,0–4,5s, console limpo, `npm run cliques` verde nos
+quatro tamanhos, 287 testes no cliente (eram 270).
+
+> **O que a revisão vai encontrar, e que o mapa agora deixa à vista:** cinco
+> cartas (aura, benção, fúria, névoa, passos) dividem o mesmo desenho de
+> `bencao`, e Rei, Clérigo e Estrutura dividem a mesma `lamina`. Não é defeito
+> novo — era assim antes, espalhado por cinco campos de store que renderizavam
+> a mesma coisa. Separar qualquer um deles agora é trocar uma linha.
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

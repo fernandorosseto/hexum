@@ -41,6 +41,11 @@ tabuleiro recebem clique. Painel fixo com `pointer-events-auto` cobre casa sem
 pintar um pixel sobre ela, e nenhum teste unitário pega isso — jsdom não faz
 layout. Ver a armadilha do clique na §4.
 
+`?lento=4` na URL (ou `localStorage.hexumLento = '4'`) roda a apresentação em
+câmera lenta, para olhar no jogo um efeito de 120ms — o quadro congelado mede,
+a lente deixa julgar. Multiplica `dur()`, nunca `DURACAO`: o orçamento continua
+cobrando os valores de verdade.
+
 `npm run marca` regrava `client/public/favicon.svg` a partir da geometria da
 marca (`client/src/art/marcaCaminhos.ts`), pelo mesmo pipeline do app — favicon
 é arquivo solto que não pode importar componente, e sem isto a marca passa a
@@ -113,7 +118,10 @@ client/src/
   scripts/marca.mjs        `npm run marca` — o favicon, a folha da marca e os
                            ícones de loja, todos do MESMO vetor
   art/motion.ts            a FONTE ÚNICA do TEMPO: DURACAO, SUAVIZACAO,
-                           ORCAMENTO e o interruptor ANIMACOES_LIGADAS
+                           ORCAMENTO, o interruptor ANIMACOES_LIGADAS, o
+                           RITMO (espera que não é animação) e a lente
+                           LENTIDAO/dur() da câmera lenta
+  art/efeitoMap.ts         classe → efeito e id de carta → efeito, como DADO
   animations/              as CINCO primitivas de efeito: Baque, Corte,
                            Projetil, Conjuracao, VeuDeNevoa — e
                            CamadaDeEfeitos, que desenha todas elas
@@ -312,6 +320,34 @@ client/src/
   `data-variante` e `data-corpo` existem no nó, ao lado de `data-casa`,
   `data-dono` e `data-realce`: o navegador é o árbitro, e precisa poder dizer
   o que apareceu na tela e quando.
+- **O EFEITO É UM CAMPO SÓ, E QUEM ESCOLHE É DADO.** O store tinha QUINZE
+  campos `active*`, cada um enumerado em cinco lugares — e um desses lugares
+  era uma **lista de limpeza escrita à mão** com nove dos quinze: esquecer um
+  ali deixa o efeito preso na tela para sempre, sem erro de tipo e sem erro de
+  execução. Cinco dos quinze desenhavam o MESMO `Conjuracao variante="bencao"`.
+  A escolha por classe era uma cadeia de oito `if (unitClass === …)` escrita
+  DUAS vezes, idêntica — uma para a jogada local e outra em `triggerRemoteVfx`,
+  que repete a jogada do adversário no PvP —, e a de feitiço também, uma delas
+  com **nomes de campo do store em texto** (`'spl_aurarunica':
+  'activeAuraRunica'`), onde errar uma letra não dava erro nenhum: o feitiço só
+  não desenhava. Hoje: `efeitoAtivo` (um campo), `EFEITO_DE_ATAQUE` e
+  `EFEITO_DE_CARTA` em `art/efeitoMap.ts`, ao lado de `glyphMap` e
+  `cardGlyphMap` — a mesma forma do `passives` dos artefatos (§4) e do
+  `cartaDados.ts` das cartas. **Efeito novo é linha de mapa, não campo de
+  store**, e os dois caminhos mudam juntos porque leem o mesmo dado. Há teste
+  que cobra o PvP desenhando pelo mesmo mapa, e que TRAVA o número de cartas
+  que dividem o mesmo desenho — hoje cinco em `bencao`, e Rei/Clérigo/Estrutura
+  em `lamina`: repetir mais passa a exigir decisão.
+- **PRAZO CRAVADO EM `setTimeout` REPROVA.** `DURACAO` é animação e tem teto
+  cobrado; `RITMO` é espera que NÃO é animação (auto-pass, gatilho da IA, saída
+  de sala, tela de fim) e fica fora do orçamento de propósito. Entre os dois não
+  sobra número solto, e há varredura em `art/motion.test.ts` que falha se um
+  `setTimeout` do app receber literal — ela conta parêntese em vez de casar
+  regex, porque a primeira versão acusou seis prazos e três eram invenção dela.
+  Eram dez literais `800`/`1000` no caminho dos feitiços: o tabuleiro ficava
+  travado por quase o dobro do tempo que o desenho durava. Para olhar efeito de
+  120ms no jogo existe a lente `?lento=N` (§1), que multiplica `dur()` e nunca
+  `DURACAO`.
 - **`prefers-reduced-motion` TEM DUAS METADES.** A regra do `index.css` zera
   `animation` e `transition`, que é só o que o CSS controla — e nenhum dos
   efeitos novos é CSS. A outra metade é `MotionConfig reducedMotion="user"`
@@ -557,6 +593,10 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | `public/favicon.svg` era o raio roxo do template do Vite (9,5 kB), que não é a marca de nada | gerado da mesma geometria por `npm run marca` (705 bytes), com teste que falha se o versionado divergir do código |
 | `Logotipo` recebia `largura="100%"` **e** as classes `md:w-[340px] lg:w-[400px] …`: estilo inline ganha de classe, então os cinco pontos de corte eram letra morta e o lockup saía maior no celular (358px) do que no desktop (300px) | ou `largura`, ou classe — nunca as duas. Medido no navegador nos quatro tamanhos: 440 / 440 / 400 / 220 |
 | As duas fontes vinham com o subconjunto **latino estendido** (93 kB) para uma UI que fala só PT e EN | saíram. Varrido o código inteiro: nenhum caractere cai na faixa do estendido, e o que cai fora do latino (emoji, `═`, `≤`, `→`) já caía fora das duas |
+| A escolha do efeito por classe era uma cadeia de oito `if` escrita DUAS vezes, idêntica: uma para a jogada local (`combatActions`) e outra em `triggerRemoteVfx`, o caminho do PvP. A de feitiço também, e uma das cópias mapeava id de carta para **nome de campo do store em texto** — errar uma letra ali não dava erro nenhum, o feitiço só não desenhava | `art/efeitoMap.ts`: `EFEITO_DE_ATAQUE` e `EFEITO_DE_CARTA`, como dado, lidos pelos dois caminhos. Sete agendadores viraram um (dois deles eram byte a byte o mesmo código) |
+| Quinze campos `active*` de efeito no store, enumerados em cinco lugares — e um deles era uma lista de limpeza escrita à mão com NOVE dos quinze: esquecer um deixa o efeito preso na tela para sempre, sem erro de tipo e sem erro de execução. Cinco dos quinze desenhavam o mesmo `Conjuracao variante="bencao"` | um campo, `efeitoAtivo` |
+| Dez literais `800`/`1000` de `animationDuration` no caminho dos feitiços e dois `600` na cura não passavam por `DURACAO`: o tabuleiro ficava travado 800–1000ms enquanto o desenho acabava em 520, e a cura segurava a classe CSS 300ms depois de o `@keyframes` terminar | tudo por `DURACAO`/`RITMO`, com varredura que reprova `setTimeout` com número cravado |
+| O log do fim de turno ainda dizia `Purple's turn ended` — o par de cor de jogador APOSENTADO vivo em texto, enquanto o tabuleiro pinta azul e vermelho | `Red` |
 
 ### PvP, autenticação e infraestrutura
 

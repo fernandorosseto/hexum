@@ -73,6 +73,85 @@ export const DURACAO = {
 export const ORCAMENTO = { ataque: 250, morte: 400, feitico: 600 } as const;
 
 /**
+ * RITMO: as esperas que NÃO são animação.
+ *
+ * Também é tempo, então também mora aqui — mas o orçamento da §9 não se
+ * aplica: ninguém está olhando um desenho nesses intervalos. São as pausas
+ * entre ações, e elas existem para a partida ser legível, não para um efeito
+ * caber na tela. Ficavam soltas como `1500`, `500` e `2000` dentro do store e
+ * da tela de fim de jogo.
+ */
+export const RITMO = {
+  /** Antes de passar a vez sozinho: o jogador precisa ver o que acabou. */
+  autoPass: 1500,
+  /** Entre o turno virar e a IA começar a pensar. */
+  turnoDaIa: 500,
+  /** Antes de a tela de resultado cobrir o tabuleiro. */
+  telaDeFim: 2000,
+  /** Entre o descarte forçado e a IA retomar. */
+  aposDescarte: 1000,
+  /** O mesmo, em auto-jogo: ninguém está lendo o tabuleiro. */
+  autoJogo: 200,
+  /** Entre o turno virar e o gatilho da IA disparar (`useBot`). */
+  gatilhoDaIa: 300,
+  /** De quanto em quanto a IA pergunta se a animação acabou. */
+  esperaDeAnimacao: 60,
+  /** Entre desistir no PvP e a volta ao menu, para a sala fechar antes. */
+  saidaDaSala: 500,
+  /** Quanto a tela de resultado espera antes de voltar ao menu sozinha. */
+  saidaAutomatica: 60_000,
+} as const;
+
+/**
+ * CÂMERA LENTA (`?lento=4` na URL, ou `localStorage.hexumLento`).
+ *
+ * Uma animação de 120ms não se olha: `page.screenshot` demora mais do que ela
+ * dura, e foi preciso serializar o SVG no meio do quadro para enxergar que o
+ * anel de baque nascia dentro da medalha da peça (§4, "quadro congelado").
+ * Isso serve para medir, não para DECIDIR — decidir é olho, e olho precisa
+ * ver a coisa acontecer no jogo de verdade.
+ *
+ * O fator multiplica TODO tempo de animação num lugar só: `dur()`. Como a
+ * janela de `isResolving` e os `setTimeout` dos agendadores também passam por
+ * `dur()`, o jogo inteiro desacelera junto e nada atropela nada.
+ *
+ * `DURACAO` NÃO é multiplicada: ela continua sendo a verdade que o teste de
+ * orçamento cobra. Câmera lenta é lente, não decisão de projeto.
+ *
+ * Lido uma vez, na carga do módulo, porque `art/` também é carregado fora do
+ * navegador (`npm run arte`, `npm run marca`, os testes em jsdom) — daí o
+ * try/catch e o `typeof`.
+ */
+function lerLentidao(): number {
+  try {
+    if (typeof window === 'undefined') return 1;
+    const daUrl = new URLSearchParams(window.location.search).get('lento');
+    const guardado = window.localStorage?.getItem('hexumLento');
+    const bruto = Number(daUrl ?? guardado ?? 1);
+    if (!Number.isFinite(bruto)) return 1;
+    // Teto de 10: acima disso a janela de clique fica tão longa que o jogo
+    // deixa de ser jogável e a medição deixa de dizer algo sobre o jogo.
+    return Math.min(10, Math.max(1, bruto));
+  } catch {
+    return 1;
+  }
+}
+
+export const LENTIDAO = lerLentidao();
+
+/**
+ * A duração de verdade: o número do projeto vezes a lente.
+ *
+ * TODO prazo de animação passa por aqui — o `transition` do framer (via
+ * `tempo`), os `setTimeout` dos agendadores e a janela de `isResolving`.
+ * Número cru de duração em qualquer outro lugar é bug: há varredura de fonte
+ * que falha (`art/motion.test.ts`).
+ */
+export function dur(ms: number): number {
+  return ms * LENTIDAO;
+}
+
+/**
  * As curvas. Três, e cada uma diz uma física:
  *  - `golpe` sai rápido e assenta devagar (o que foi lançado chega e para);
  *  - `queda` acelera (o que vem do alto cai);
@@ -90,7 +169,7 @@ export const SUAVIZACAO = {
  * precisa perguntar se está ligado.
  */
 export function tempo(ms: number): number {
-  return ANIMACOES_LIGADAS ? ms / 1000 : 0;
+  return ANIMACOES_LIGADAS ? dur(ms) / 1000 : 0;
 }
 
 /**
@@ -105,7 +184,7 @@ export function aplicarModoDeAnimacao(doc: Document = document): void {
   doc.documentElement.dataset.animacoes = ANIMACOES_LIGADAS ? 'on' : 'off';
   const raiz = doc.documentElement.style;
   for (const [nome, ms] of Object.entries(DURACAO)) {
-    raiz.setProperty(`--tempo-${nome}`, `${ms}ms`);
+    raiz.setProperty(`--tempo-${nome}`, `${dur(ms)}ms`);
   }
 }
 
