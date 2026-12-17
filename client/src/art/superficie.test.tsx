@@ -198,6 +198,11 @@ describe('o fundo', () => {
   });
 });
 
+/** Tira comentários de bloco e de linha, para a varredura ver só código. */
+function semComentarios(fonte: string): string {
+  return fonte.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+}
+
 describe('nenhuma cor literal fora dos tokens', () => {
   it('nenhum arquivo de `art/` crava cor', async () => {
     // A varredura de `board/` entra na 7.3: o que resta de literal lá é o
@@ -208,12 +213,20 @@ describe('nenhuma cor literal fora dos tokens', () => {
     for (const [caminho, fonte] of Object.entries(modulos)) {
       if (caminho.includes('.test.')) continue;
       const texto = fonte as string;
-      // `#000` com opacidade é o entalhe interno do glifo, permitido por
-      // design (`Design_Visual.md` §4: "nunca chapado").
-      const limpo = texto.replace(/#000\b/g, '');
+      // A isenção de `#000` MORREU na 7.4. Ela existia para o entalhe interno
+      // do glifo — frestas do elmo, vão do capuz, juntas da muralha —, que era
+      // desenhado como mancha preta POR CIMA. A folha de contato mostrou o
+      // preço: em silhueta a mancha some junto com a cor e o elmo vira uma pá
+      // chapada. Hoje o entalhe é BURACO no próprio caminho (`fillRule`), que
+      // sobrevive à silhueta e ainda deixa o esmalte do dono aparecer por
+      // dentro. Nenhum arquivo de `art/` crava cor nenhuma, nem preto.
+      // Comentário fora: o que a varredura procura é cor CRAVADA NO DESENHO.
+      // Os comentários da 7.4 citam o `#000` que foi embora, e citar a
+      // doença não pode reprovar a cura.
+      const codigo = semComentarios(texto);
       const achados = [
-        ...limpo.matchAll(/#[0-9a-fA-F]{3,8}\b/g),
-        ...limpo.matchAll(/\brgba?\(/g),
+        ...codigo.matchAll(/#[0-9a-fA-F]{3,8}\b/g),
+        ...codigo.matchAll(/\brgba?\(/g),
       ].map(m => m[0]);
       if (achados.length) ofensores.push(`${caminho}: ${achados.join(', ')}`);
     }

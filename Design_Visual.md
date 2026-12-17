@@ -143,8 +143,19 @@ dois viram ruído.
 ### O que NÃO entra no glifo
 
 Gradiente, filtro, sombra, textura. O brilho mora na **medalha** (o disco de
-esmalte), nunca no desenho. Preto é permitido só como entalhe interno — fresta
-de visor, vazio do capuz — e sempre com opacidade, nunca chapado.
+esmalte), nunca no desenho. **E nenhuma cor, preto incluído.**
+
+A primeira versão desta regra abria exceção: preto com opacidade valia como
+entalhe interno — fresta de visor, vazio do capuz, junta da alvenaria. A folha
+de contato (§11) matou a exceção no primeiro render. Mancha escura por cima só
+existe enquanto houver cor; no teste de silhueta ela evapora e o elmo vira uma
+pá chapada, o capuz vira um pentágono e a muralha vira uma caixa. As três
+viraram.
+
+**O vazio interno é BURACO no próprio caminho** (`fillRule="evenodd"`), nunca
+mancha por cima. Sobrevive à silhueta, sobrevive à impressão em preto, e de
+quebra deixa o **esmalte do dono aparecer por dentro do glifo** — a peça ganha
+a própria cor no vazio, sem um segundo elemento.
 
 ### A regra que faz a peça servir aos dois jogadores
 
@@ -154,17 +165,52 @@ construtor de deck e ao tutorial — sem segunda arte, sem segunda exportação,
 sem um arquivo saindo de sincronia com o outro. Há teste que falha se um glifo
 cravar a própria cor.
 
+### E a regra que a anterior deixava faltando: o ARO
+
+`currentColor` resolve arte e abre um buraco: se a única diferença entre a
+peça do p1 e a do p2 é o matiz do esmalte, então **tirada a cor as duas peças
+são a mesma peça**. Daltonismo, escala de cinza, impressão em preto — nos três
+o tabuleiro vira uma cor só. É o mesmo erro que o tabuleiro cometia com as
+nove cores de sinal (§7), um nível abaixo.
+
+Então o dono também é **forma**: o aro da medalha é **liso no p1 e entalhado
+no p2** — seis dentes curtos, um por direção do hexágono, nos mesmos ângulos
+das pontas do tile. A diferença está no **contorno**, que é o que sobrevive a
+qualquer redução. `client/src/art/aro.ts` tem a geometria e a única pergunta
+sobre dono (`aroEhEntalhado`); `art/AroEntalhado.tsx` desenha.
+
+Três coisas que a verificação ensinou, nesta ordem:
+
+| Tentativa | O que aconteceu |
+| --- | --- |
+| Polígono-estrela de seis pontas | Retas entre as pontas: o olho fecha em **hexágono**. O p2 virava peça de outro formato, não a mesma com outro aro. Os vãos viraram **arcos** do mesmo raio do aro liso. |
+| Dente de 0,075 do raio | Nítido na folha de contato, **invisível no jogo**: a peça tem uma aura de identificação borrada logo fora da medalha, e o dente nascia dentro do borrão. |
+| Dente de 0,11 | A ponta sai três unidades além da aura. Vão de 45° de arco contra 15° de dente: redondo com dentes. É o valor de hoje. |
+
+A Muralha não tem medalha — o glifo é desenhado em tamanho de casa. Ela ganha
+um **plinto** com os mesmos seis dentes, achatado em Y porque é visto de viés.
+
 ### Onde isso já está
 
-`client/src/art/UnitGlyph.tsx`. Os nove glifos de hoje são **provisórios** —
-existem para o jogo continuar jogável e para provar as regras acima rodando.
-Substituir é trocar os caminhos nesse arquivo; **nenhum outro arquivo precisa
-mudar**. Era esse o ponto de tirar o `includes` de cor e id de dentro do motor
-de desenho.
+`client/src/art/UnitGlyph.tsx`. Substituir uma peça é trocar os caminhos nesse
+arquivo; **nenhum outro arquivo precisa mudar**. Era esse o ponto de tirar o
+`includes` de cor e id de dentro do motor de desenho.
 
-Pela prova de 32px, os dois que mais pedem a arte de verdade são **Lanceiro**
-(a haste está lendo como flecha, invadindo o território do Arqueiro) e
-**Estrutura** (lê como caixa, não como muralha).
+A 7.4 passou os oito glifos pela folha de contato. Quatro mudaram, e em todos
+os casos foi a folha que acusou — nenhum apareceu em typecheck, lint ou teste:
+
+| Peça | O que a folha mostrou | O que virou |
+| --- | --- | --- |
+| **Lanceiro** | Em silhueta era uma **flecha** — o glifo do Arqueiro em tamanho maior. Duas classes, uma leitura. | Arma de haste na **vertical**, lâmina estreita e **orelhas** (a travessa do chuço). Flecha nenhuma tem travessa. A primeira volta pôs travessa reta e larga, e a folha devolveu uma **cruz latina**: o glifo do Clérigo. Viraram esporões curtos. |
+| **Assassino** | Capuz: em silhueta, pentágono chapado a dois pixels do elmo do Cavaleiro. Tentativa 2, adagas cruzadas: as duas guardas se encontram no centro de rotação e a 32px aquilo é um borrão com quatro pernas. | **Adaga na diagonal** — a 60°, na grade de ângulos. A diagonal só ficou livre porque o Lanceiro foi para a vertical; hoje nenhuma outra peça é diagonal. |
+| **Estrutura** | "Caixa". Depois, com ameia rasa, "caixa com tampa". | **Muralha ameada**: três dentes de 4,3 com vãos de 3 por 5 de fundo — recorte de silhueta, não textura. A fiada horizontal é **partida ao meio**: de ponta a ponta ela lia como linha de tampa. |
+| **Cavaleiro** | As frestas do visor sumiam na silhueta: o elmo virava uma pá. | Frestas como **buraco**, crista em bloco (era uma lasca de 3×2,5 que sumia a 32px). |
+
+**Rei**, **Arqueiro**, **Alquimista** e **Clérigo** passaram. O Arqueiro ganhou
+massa (arco mais grosso, ponta maior, as empenas de fio saíram) porque a 20px
+o conjunto todo era linha.
+
+Resultado: **oito silhuetas distintas a 20px**, sem rótulo e sem cor.
 
 ---
 
@@ -394,9 +440,27 @@ Quatro testes, e os três primeiros são de olho:
 4. **Contraste.** Texto ≥ 4.5:1. Realce de casa distinguível em escala de
    cinza — se sumir, o sinal estava dependendo só de matiz.
 
-O script que monta a folha de contato lendo os glifos direto do código está em
-`/tmp/.../sheet.cjs` nesta sessão; a Fase 7.4 o traz para dentro do repositório,
-onde ele vira o olho oficial do projeto.
+O script está no repositório desde a 7.4: **`npm run arte`**
+(`client/scripts/folhaDeContato.mjs`). Ele escreve `client/arte/` — HTML e PNG,
+fora do git, porque versionar raster de arte é reabrir a dívida 2.
+
+Ele lê os glifos do **código**, por Vite em `middlewareMode` + `ssrLoadModule`:
+o mesmo pipeline do app, mesmo tsconfig, mesmos plugins. Não existe segunda
+cópia dos caminhos, e há teste que falha se alguém colar um `d="M…"` lá dentro
+— uma folha com a própria cópia do desenho mente exatamente quando mais
+importa, logo depois de alguém mexer num glifo.
+
+```bash
+npm run arte                     # HTML + PNG em client/arte/
+npm run arte -- --saida /tmp/x   # outro diretório
+npm run arte -- --sem-png        # só o HTML, sem precisar de Chromium
+```
+
+A folha tem duas partes. A tabela é o **teste de 32px** (cada classe nos três
+tamanhos, em esmalte dos dois lados e em silhueta) e serve para julgar peça a
+peça. A **fila de confusão** é a que decide: todas as classes lado a lado, sem
+rótulo, em silhueta. Na tabela o olho já sabe o que está vendo antes de olhar;
+na fila, não.
 
 ---
 

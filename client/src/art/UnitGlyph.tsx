@@ -65,40 +65,68 @@ const Glifo: React.FC<GlyphProps & { nome: string; children: React.ReactNode }> 
 
 // ─────────────────────────────────────────────────────────────
 // REI — coroa. Primitiva: círculo (autoridade), gancho: as pontas.
+// As pedras do aro são BURACOS (`evenodd`), não pontos escuros por cima:
+// é o esmalte do dono que aparece por dentro da coroa.
 // ─────────────────────────────────────────────────────────────
 export const ReiGlyph: React.FC<GlyphProps> = (p) => (
   <Glifo {...p} nome="Rei">
     <path d="M3 16 L3 7 L8 11 L12 5 L16 11 L21 7 L21 16 Z" fill="currentColor" />
-    <path d="M3 18 H21 V21 H3 Z" fill="currentColor" />
+    <path
+      d="M3 18 H21 V21.5 H3 Z M6.2 19.1 H8.4 V20.4 H6.2 Z M10.9 19.1 H13.1 V20.4 H10.9 Z M15.6 19.1 H17.8 V20.4 H15.6 Z"
+      fill="currentColor"
+      fillRule="evenodd"
+    />
   </Glifo>
 );
 
 // ─────────────────────────────────────────────────────────────
 // CAVALEIRO — elmo de crista. Primitiva: retângulo (pesado, lento).
+// Topo CHATO e ombro reto: é o INVERSO do Assassino, que afina para cima.
 // ─────────────────────────────────────────────────────────────
 export const CavaleiroGlyph: React.FC<GlyphProps> = (p) => (
   <Glifo {...p} nome="Cavaleiro">
-    {/* Crista, e o elmo de topo CHATO — é o topo chato que separa o Cavaleiro
-        do capuz pontudo do Assassino a 20px. */}
-    <path d="M10.5 1.5 H13.5 V4 H10.5 Z" fill="currentColor" />
-    <path d="M5.5 4 H18.5 V13 L12 21.5 L5.5 13 Z" fill="currentColor" />
-    {/* Duas frestas de olho em diagonal. Era uma barra horizontal só, que
-        lia como sinal de menos. */}
-    <path d="M8 9.5 L11 10.8 V13.2 L8 11.9 Z" fill="#000" fillOpacity="0.6" stroke="none" />
-    <path d="M16 9.5 L13 10.8 V13.2 L16 11.9 Z" fill="#000" fillOpacity="0.6" stroke="none" />
+    {/* Crista em bloco. Era uma lasca de 3×2,5 que sumia a 32px. */}
+    <path d="M9.6 2 H14.4 V5 H9.6 Z" fill="currentColor" />
+    {/*
+      O elmo, com as FRESTAS DE OLHO como buraco no mesmo caminho. Eram
+      `fill="#000" opacity=.6` por cima: na folha de contato, em silhueta, o
+      elmo virava uma pá chapada. Detalhe que depende de cor não é detalhe —
+      é a mesma lição do tabuleiro, na peça.
+    */}
+    <path
+      d="M5.5 5 H18.5 V13 L12 21.8 L5.5 13 Z M7.9 9.3 L11 10.7 V13.4 L7.9 12 Z M16.1 9.3 L13 10.7 V13.4 L16.1 12 Z"
+      fill="currentColor"
+      fillRule="evenodd"
+    />
   </Glifo>
 );
 
 // ─────────────────────────────────────────────────────────────
-// LANCEIRO — lança na diagonal. Primitiva: a diagonal (alcance).
+// LANCEIRO — a ARMA DE HASTE, na vertical. Primitiva: o retângulo longo.
+//
+// Era uma lança na diagonal com cabeça triangular larga, e a folha de contato
+// disse o óbvio: em silhueta aquilo É uma flecha — exatamente o glifo do
+// Arqueiro, só que maior. Duas classes com a mesma leitura.
+//
+// O que separa um lanço de uma flecha não é o tamanho: é a LÂMINA ESTREITA e
+// as ORELHAS logo abaixo dela (a travessa do chuço, que impede a arma de
+// entrar demais). Flecha nenhuma tem travessa. Mais: na vertical, o Lanceiro
+// deixa de disputar o eixo diagonal com a flecha do Arqueiro, que é
+// horizontal.
 // ─────────────────────────────────────────────────────────────
 export const LanceiroGlyph: React.FC<GlyphProps> = (p) => (
   <Glifo {...p} nome="Lanceiro">
-    <path d="M21.5 2.5 L13.5 4.5 L19.5 10.5 Z" fill="currentColor" />
-    {/* Haste longa e limpa. Tinha um segundo traço paralelo que lia como
-        guarda de espada — e espada o Lanceiro não usa. */}
-    <path d="M2.5 21.5 L16.5 7.5" strokeWidth={2.6} strokeLinecap="square" />
-    <path d="M6.5 13.5 L9.5 16.5" strokeWidth={1.6} strokeLinecap="square" transform="rotate(90 8 15)" />
+    {/* Lâmina longa e estreita: é ela que tem que dominar a massa. */}
+    <path d="M12 1.6 L14.8 7 L12 11.2 L9.2 7 Z" fill="currentColor" />
+    {/*
+      As ORELHAS. Foram uma travessa reta de 11 de largura na primeira volta,
+      e a folha devolveu uma CRUZ LATINA — ou seja, o glifo do Clérigo. Agora
+      são dois esporões curtos e inclinados para baixo, que é o desenho real
+      da peça (eles param o golpe, não guardam a mão) e não fecham cruz.
+    */}
+    <path d="M10.2 10.2 L5.8 12.6 L10.2 13 Z" fill="currentColor" />
+    <path d="M13.8 10.2 L18.2 12.6 L13.8 13 Z" fill="currentColor" />
+    <path d="M10.6 10.4 H13.4 V21.8 H10.6 Z" fill="currentColor" />
   </Glifo>
 );
 
@@ -110,23 +138,40 @@ export const ArqueiroGlyph: React.FC<GlyphProps> = (p) => (
     {/* O arco curva para a ESQUERDA e a flecha sai pela direita. Curvando
         para o mesmo lado da flecha, arco e corda fechavam um "D" chapado —
         era o que aparecia na mão a 34px. Foi o teste de 32px que pegou. */}
-    <path d="M10 2 Q 2.5 12 10 22" strokeWidth={2.4} />
-    <path d="M10 2 L10 22" strokeWidth={1.2} />
-    <path d="M5 12 H17" strokeWidth={2.2} strokeLinecap="square" />
-    <path d="M22 12 L16 8.5 V15.5 Z" fill="currentColor" />
-    <path d="M5 12 L8.5 9.2 M5 12 L8.5 14.8" strokeWidth={1.6} strokeLinecap="square" />
+    <path d="M9.5 2 Q 2.2 12 9.5 22" strokeWidth={3} />
+    <path d="M9.5 2 L9.5 22" strokeWidth={1.2} />
+    {/* A flecha ganhou MASSA: a 20px o conjunto todo era fio, e sumia. Os
+        dois riscos de empena saíram pelo mesmo motivo. */}
+    <path d="M6 12 H16" strokeWidth={2.8} strokeLinecap="square" />
+    <path d="M22 12 L15 7.8 V16.2 Z" fill="currentColor" />
   </Glifo>
 );
 
 // ─────────────────────────────────────────────────────────────
-// ASSASSINO — capuz de ponta. Primitiva: triângulo (rápido, letal).
+// ASSASSINO — ADAGA NA DIAGONAL. Primitiva: o triângulo (a lâmina).
+//
+// Duas trocas, nesta ordem, e as duas vieram da folha de contato:
+//
+// 1. Era um capuz. Em silhueta virava pentágono chapado — o vão do rosto era
+//    `fill="#000"` por cima e evaporava — e a 20px ficava a dois pixels do
+//    elmo do Cavaleiro.
+// 2. Virou um par de adagas CRUZADAS, e o X era único no conjunto, mas as
+//    duas guardas se encontram no centro de rotação: a 32px aquilo é um
+//    borrão com quatro pernas.
+//
+// O que resolveu foi a DIAGONAL — que só ficou livre quando o Lanceiro foi
+// para a vertical. Hoje nenhuma outra peça é diagonal: o Arqueiro é
+// horizontal, o Lanceiro é vertical, o resto é simétrico. Uma lâmina só, a
+// 60° (grade de `ANGULOS`), curta e larga: rápida e letal, lida de longe.
 // ─────────────────────────────────────────────────────────────
 export const AssassinoGlyph: React.FC<GlyphProps> = (p) => (
   <Glifo {...p} nome="Assassino">
-    <path d="M12 1.5 L19.5 11 L17.5 22 H6.5 L4.5 11 Z" fill="currentColor" />
-    {/* O vazio do capuz é LARGO: era um zigue-zague fino que sumia e deixava
-        a peça como um pentágono chapado. */}
-    <path d="M7 10.5 Q12 17 17 10.5 L17 14.5 Q12 21 7 14.5 Z" fill="#000" fillOpacity="0.62" stroke="none" />
+    <g transform="rotate(-30 12 12)">
+      <path d="M12 1.6 L14.6 8.4 V13.2 H9.4 V8.4 Z" fill="currentColor" />
+      <path d="M7.4 13.2 H16.6 V15.4 H7.4 Z" fill="currentColor" />
+      <path d="M10.9 15.4 H13.1 V20.4 H10.9 Z" fill="currentColor" />
+      <path d="M9.6 20.4 H14.4 V22.4 H9.6 Z" fill="currentColor" />
+    </g>
   </Glifo>
 );
 
@@ -153,14 +198,32 @@ export const ClerigoGlyph: React.FC<GlyphProps> = (p) => (
 );
 
 // ─────────────────────────────────────────────────────────────
-// ESTRUTURA (Muralha de Gelo) — alvenaria cortada. Primitiva:
-// retângulo, topo em cristal.
+// ESTRUTURA (Muralha de Gelo) — MURALHA AMEADA. Primitiva: retângulo.
+//
+// Era um bloco de topo chanfrado com riscos escuros por dentro, e a folha de
+// contato leu "caixa" — nos dois tamanhos pequenos, "caixa fechada". O que
+// diz muralha é a AMEIA: o dente de cima, que é recorte de silhueta e não
+// textura. As juntas viraram buraco pelo mesmo motivo do elmo.
 // ─────────────────────────────────────────────────────────────
 export const EstruturaGlyph: React.FC<GlyphProps> = (p) => (
   <Glifo {...p} nome="Estrutura">
-    <path d="M3 8 L6 4 H18 L21 8 V21 H3 Z" fill="currentColor" />
-    <path d="M3 13 H21 M9 8 V13 M15 13 V21 M9 8 V4 M15 8 V4"
-      stroke="#000" strokeOpacity="0.45" strokeWidth={1.4} />
+    <path
+      d={
+        // A AMEIA: três dentes de 4,3 com vãos de 3 e 5 de fundo. Na
+        // primeira volta o vão tinha 2,3 por 3,5 e a folha devolveu "caixa
+        // com tampa" — recorte raso demais o olho preenche.
+        'M2.5 5 H6.6 V11 H10 V5 H14 V11 H17.4 V5 H21.5 V21.5 H2.5 Z' +
+        // As juntas, como BURACO. A fiada horizontal é PARTIDA ao meio: de
+        // ponta a ponta ela lia como linha de tampa, não como alvenaria.
+        ' M4.4 15.6 H11.1 V16.8 H4.4 Z' +
+        ' M12.9 15.6 H19.6 V16.8 H12.9 Z' +
+        ' M11.4 11 H12.6 V15.6 H11.4 Z' +
+        ' M7.4 16.8 H8.6 V20.6 H7.4 Z' +
+        ' M15.4 16.8 H16.6 V20.6 H15.4 Z'
+      }
+      fill="currentColor"
+      fillRule="evenodd"
+    />
   </Glifo>
 );
 
