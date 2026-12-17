@@ -21,6 +21,26 @@ import { PEDRA, TIPO, ESPACO, corteCss } from '../art/tokens';
 import { varTema } from '../art/tema';
 import { translations } from './translations';
 
+/**
+ * Celular ou desktop, ouvindo o `resize`.
+ *
+ * Era `window.innerWidth < 768` lido direto no corpo do componente: o valor
+ * congelava no primeiro render e só se corrigia quando o store mudava por
+ * outro motivo. Girar o aparelho deixava o painel no modo errado.
+ */
+function useEstreito(): boolean {
+  const [estreito, setEstreito] = React.useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768,
+  );
+  React.useEffect(() => {
+    const medir = () => setEstreito(window.innerWidth < 768);
+    medir();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, []);
+  return estreito;
+}
+
 /** O rótulo do estado sem o emoji: quem desenha o estado é o `BuffGlyph`. */
 function semEmoji(texto: string): string {
   return texto.replace(/^[^\p{L}]+/u, '');
@@ -70,7 +90,7 @@ export const CardDetailsUI: React.FC = () => {
     }
   }
 
-  const estreito = typeof window !== 'undefined' && window.innerWidth < 768;
+  const estreito = useEstreito();
 
   if (!dados) {
     if (!isInspectMode || !estreito) return null;
@@ -117,11 +137,17 @@ export const CardDetailsUI: React.FC = () => {
       }}
       exit={{ x: '-100%', opacity: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+      // O `position` sai de UM lado só. Era `relative ... ${estreito ? 'fixed
+      // left-0 top-1/2 -translate-y-1/2' : ''}`, com as duas classes na mesma
+      // lista: no celular quem vencia era o `relative`, então `top-1/2` e
+      // `-translate-y-1/2` passavam a contar a partir da posição ESTÁTICA, no
+      // alto do invólucro, e o painel nascia metade fora da tela, por cima do
+      // HUD. Medido: caixa em y = -132 de 263 de altura.
       // `w-fit` no desktop: sem isso o invólucro ocupa a coluna inteira e o
       // botão de fechar, que é ancorado nele, flutua longe da carta.
-      className={`relative z-40 flex flex-col ${estreito
+      className={`z-40 flex flex-col ${estreito
         ? 'fixed left-0 top-1/2 -translate-y-1/2 w-[65%] max-w-[240px]'
-        : 'w-fit'}`}
+        : 'relative w-fit'}`}
     >
       <Carta
         dados={dados}

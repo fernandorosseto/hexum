@@ -1,14 +1,22 @@
 // ============================================================
 //  cliqueNoTabuleiro.mjs — `npm run cliques`
 //
-//  UMA pergunta, e nenhum olho responde: as 37 casas do tabuleiro recebem
-//  clique? Painel fixo que atravessa a tela com `pointer-events-auto` cobre
-//  casa sem pintar um pixel sobre ela, e o sintoma não é erro nenhum — é o
-//  clique não chegar ao motor. Sem recusa no log, sem erro no console, sem
-//  teste unitário possível: jsdom não faz layout.
+//  UMA pergunta, e nenhum olho responde: o que recebe clique recebe mesmo?
+//  As 37 casas do tabuleiro E as cartas da mão. Painel fixo com
+//  `pointer-events-auto` cobre alvo sem pintar um pixel sobre ele, e o
+//  sintoma não é erro nenhum — é o clique não chegar ao motor. Sem recusa no
+//  log, sem erro no console, sem teste unitário possível: jsdom não faz
+//  layout.
 //
 //  Foi assim que a faixa da mão comeu a fileira de baixo INTEIRA no desktop
 //  — a fileira do Rei do p1 —, e com ela invocar ao lado do próprio Rei.
+//
+//  A mão entrou na pergunta depois, por relato de quem estava jogando no
+//  celular: o botão de ATALHOS (que é de TECLADO, e só devia existir no
+//  desktop) cobria o meio da PRIMEIRA carta, e a lupa dos botões flutuantes
+//  cobria o topo da ÚLTIMA. Dois sintomas, a mesma forma: controle fixo por
+//  cima de conteúdo clicável. A carta é medida em quatro pontos, não só no
+//  centro — o que a cobria era a borda, e pelo centro ela passava.
 //
 //  Como funciona: para cada casa, `document.elementFromPoint` no centro dela
 //  tem que devolver a PRÓPRIA casa. Qualquer outra coisa é uma camada por
@@ -42,6 +50,32 @@ const TELAS = [
   { nome: 'tablet', viewport: { width: 820, height: 1180 } },
   { nome: 'celular', viewport: { width: 390, height: 844 } },
 ];
+
+/** Carta da mão coberta por outra camada. Quatro pontos, não só o centro. */
+const cartasCobertas = (page) => page.evaluate(() => {
+  const fora = [];
+  for (const carta of document.querySelectorAll('[data-carta]')) {
+    const id = carta.getAttribute('data-carta');
+    const caixa = carta.getBoundingClientRect();
+    if (caixa.width < 4 || caixa.height < 4) continue;
+    for (const [fx, fy] of [[0.5, 0.15], [0.5, 0.5], [0.5, 0.85], [0.85, 0.5]]) {
+      const x = caixa.x + caixa.width * fx;
+      const y = caixa.y + caixa.height * fy;
+      const no = document.elementFromPoint(x, y);
+      if (no && no.closest('[data-carta]') === carta) continue;
+      const botao = no && no.closest('button');
+      fora.push({
+        carta: id,
+        ponto: `${Math.round(fx * 100)}%,${Math.round(fy * 100)}%`,
+        cobertaPor: botao
+          ? `botão "${(botao.getAttribute('title') || botao.textContent || '?').trim().slice(0, 24)}"`
+          : (no ? no.tagName : 'nada'),
+      });
+      break;
+    }
+  }
+  return fora;
+});
 
 const cobertas = (page) => page.evaluate(() => {
   const fora = [];
@@ -81,6 +115,8 @@ for (const tela of TELAS) {
 
   const casas = await page.locator('g.cursor-pointer[data-casa]').count();
   const problemas = await cobertas(page);
+  const naMao = await page.locator('[data-carta]').count();
+  const cartasForaDeAlcance = await cartasCobertas(page);
 
   if (casas !== 37) {
     console.error(`✗ ${tela.nome}: ${casas} casas desenhadas, esperava 37`);
@@ -92,6 +128,19 @@ for (const tela of TELAS) {
     for (const p of problemas) console.error(`    ${p.casa} coberta por ${p.cobertaPor}`);
   } else {
     console.log(`✓ ${tela.nome}: as ${casas} casas recebem clique`);
+  }
+
+  if (!naMao) {
+    console.error(`✗ ${tela.nome}: nenhuma carta na mão — a verificação da mão não rodou`);
+    falhou = true;
+  } else if (cartasForaDeAlcance.length) {
+    falhou = true;
+    console.error(`✗ ${tela.nome}: ${cartasForaDeAlcance.length} carta(s) da mão sem clique`);
+    for (const c of cartasForaDeAlcance) {
+      console.error(`    ${c.carta} coberta por ${c.cobertaPor} em ${c.ponto}`);
+    }
+  } else {
+    console.log(`✓ ${tela.nome}: as ${naMao} cartas da mão recebem clique`);
   }
   await page.close();
 }

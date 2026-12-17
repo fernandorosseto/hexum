@@ -36,10 +36,12 @@ npm run test:rules   # firestore.rules no emulador (não precisa de credenciais)
 `npm run test:client`.
 
 `npm run cliques` abre o jogo no navegador (precisa de `npm run preview` noutro
-terminal e de um Chromium do Playwright) e confere UMA coisa: as 37 casas do
-tabuleiro recebem clique. Painel fixo com `pointer-events-auto` cobre casa sem
-pintar um pixel sobre ela, e nenhum teste unitário pega isso — jsdom não faz
-layout. Ver a armadilha do clique na §4.
+terminal e de um Chromium do Playwright) e confere UMA coisa, nos quatro
+tamanhos de tela: **o que recebe clique recebe mesmo** — as 37 casas do
+tabuleiro e as cartas da mão. Painel fixo com `pointer-events-auto` cobre alvo
+sem pintar um pixel sobre ele, e nenhum teste unitário pega isso — jsdom não faz
+layout. A carta é medida em quatro pontos, não só no centro: o que a cobria era
+a borda, e pelo centro ela passava. Ver a armadilha do clique na §4.
 
 `?lento=4` na URL (ou `localStorage.hexumLento = '4'`) roda a apresentação em
 câmera lenta, para olhar no jogo um efeito de 120ms — o quadro congelado mede,
@@ -480,10 +482,33 @@ client/src/
   baixa. A rede é `npm run cliques` (`client/scripts/cliqueNoTabuleiro.mjs`):
   para cada uma das 37 casas, `elementFromPoint` no centro tem que devolver a
   própria casa, em quatro tamanhos de tela. Falha no código antigo (4 casas no
-  desktop, 1 no laptop). As casas, as peças, as cartas e o REALCE têm
+  desktop, 1 no laptop).
+  **A MÃO entrou na mesma pergunta depois**, por relato de quem estava jogando
+  no celular: o botão de ATALHOS cobria o meio da PRIMEIRA carta e a lupa dos
+  botões flutuantes cobria o topo da ÚLTIMA — o toque não selecionava a carta,
+  e nada no log dizia por quê. A carta é medida em QUATRO pontos, não só no
+  centro: nos dois casos o centro passava e a borda não. As casas, as peças, as cartas e o REALCE têm
   `data-casa` / `data-dono` / `data-classe` / `data-carta` / `data-realce` no
   nó justamente para o navegador poder perguntar — é o árbitro (§4), então
   precisa conseguir ler o tabuleiro. Realce novo entra nessa lista.
+- **A MESMA PROPRIEDADE EM DOIS LUGARES — E O CELULAR É ONDE ISSO APARECE.**
+  Três defeitos de uma vez, todos da mesma forma, e nenhum deles dá erro de
+  tipo, de lint ou de execução: (1) `BotaoFlutuante` escrevia
+  `style={{ display: 'flex' }}`, e **estilo inline ganha de classe**, então o
+  `hidden md:flex` de quem chamava era letra morta e o botão de ATALHOS — que é
+  de TECLADO — aparecia no celular, em cima da primeira carta; (2)
+  `CardDetailsUI` tinha `relative` E `fixed` na mesma lista de classes, vencia o
+  `relative`, e aí `top-1/2 -translate-y-1/2` passava a contar da posição
+  ESTÁTICA: o painel nascia metade fora da tela, por cima do HUD (medido, caixa
+  em y = -132 de 263 de altura); (3) a coluna de botões flutuantes começava a
+  100px do fundo e a carta tem 131px de altura. É a mesma armadilha que o
+  `Logotipo` já tinha com `largura` e as classes de largura, e ela volta toda
+  vez que duas fontes decidem a mesma coisa. Duas regras daqui: **`display` e
+  `position` saem de UM lado só**, e `BotaoFlutuante` escreve o `display` na
+  CLASSE, com base `flex` e não `inline-flex` — numa folha do Tailwind
+  `.hidden` vem depois de `.flex` e antes de `.inline-flex`, então com
+  `inline-flex` o `hidden` continuava perdendo. Quem garante isso de verdade
+  não é a ordem da folha, é `npm run cliques`.
 - **O CAVALO NÃO PULA.** `isLine` diz a DIREÇÃO, não licença para atravessar
   corpo. Até esta rodada o Cavaleiro era a única peça que passava por dentro de
   outra — no movimento de 2 e na Investida —, enquanto o Lanceiro, com a mesma
@@ -596,6 +621,10 @@ A busca não era "imprecisa": era estruturalmente inválida.
 | A escolha do efeito por classe era uma cadeia de oito `if` escrita DUAS vezes, idêntica: uma para a jogada local (`combatActions`) e outra em `triggerRemoteVfx`, o caminho do PvP. A de feitiço também, e uma das cópias mapeava id de carta para **nome de campo do store em texto** — errar uma letra ali não dava erro nenhum, o feitiço só não desenhava | `art/efeitoMap.ts`: `EFEITO_DE_ATAQUE` e `EFEITO_DE_CARTA`, como dado, lidos pelos dois caminhos. Sete agendadores viraram um (dois deles eram byte a byte o mesmo código) |
 | Quinze campos `active*` de efeito no store, enumerados em cinco lugares — e um deles era uma lista de limpeza escrita à mão com NOVE dos quinze: esquecer um deixa o efeito preso na tela para sempre, sem erro de tipo e sem erro de execução. Cinco dos quinze desenhavam o mesmo `Conjuracao variante="bencao"` | um campo, `efeitoAtivo` |
 | Dez literais `800`/`1000` de `animationDuration` no caminho dos feitiços e dois `600` na cura não passavam por `DURACAO`: o tabuleiro ficava travado 800–1000ms enquanto o desenho acabava em 520, e a cura segurava a classe CSS 300ms depois de o `@keyframes` terminar | tudo por `DURACAO`/`RITMO`, com varredura que reprova `setTimeout` com número cravado |
+| O botão de ATALHOS, que é de TECLADO, aparecia no CELULAR e cobria o meio da primeira carta da mão: o toque não selecionava a carta, sem recusa no log. `BotaoFlutuante` escrevia `display` inline, e estilo inline ganha de classe — o `hidden md:flex` de quem chamava era letra morta | o `display` saiu para a classe, com base `flex` (com `inline-flex` o `hidden` do Tailwind continuava perdendo). `npm run cliques` passou a medir as cartas da mão também |
+| A coluna de botões flutuantes do celular começava a 100px do fundo, e a carta da mão tem 131px: a lupa cobria o TOPO da última carta | a coluna subiu para 156px, e a conta virou constante nomeada |
+| O painel de detalhe da carta nascia metade FORA da tela no celular, por cima do HUD: `relative` e `fixed` estavam na mesma lista de classes, vencia o `relative`, e `top-1/2 -translate-y-1/2` passava a contar da posição estática. Medido: caixa em y = -132 de 263 de altura | o `position` sai de um lado só. E `estreito` (a leitura de `innerWidth`) ganhou ouvinte de `resize`: congelava no primeiro render, então girar o aparelho deixava o painel no modo errado |
+| Tocar quatro vezes numa carta cara enchia o log de `Mana insuficiente.` idêntico, e no celular o painel tem 160px: as cópias empurravam para fora da tela tudo o que tinha acabado de acontecer | linha repetida CONTA (`×6`) em vez de empilhar; de quebra o id da linha virou contador, porque `Math.random` podia repetir `key` |
 | O log do fim de turno ainda dizia `Purple's turn ended` — o par de cor de jogador APOSENTADO vivo em texto, enquanto o tabuleiro pinta azul e vermelho | `Red` |
 
 ### PvP, autenticação e infraestrutura

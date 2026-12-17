@@ -295,6 +295,40 @@ quatro tamanhos, 287 testes no cliente (eram 270).
 > novo — era assim antes, espalhado por cinco campos de store que renderizavam
 > a mesma coisa. Separar qualquer um deles agora é trocar uma linha.
 
+### 7.8-B A moldura no celular — **FEITO**
+
+Quatro defeitos relatados jogando no telefone. Os três primeiros são a mesma
+forma: a MESMA propriedade escrita em dois lugares, com um dos dois vencendo em
+silêncio — sem erro de tipo, sem erro de lint, sem erro de console.
+
+- [x] **O botão de ATALHOS aparecia no celular**, em cima da PRIMEIRA carta da
+  mão, e comia o toque dela. Ele é de TECLADO e já pedia `hidden md:flex` — mas
+  `BotaoFlutuante` escrevia `display` no `style`, e estilo inline ganha de
+  classe. O `display` saiu para a classe, com base `flex`: numa folha do
+  Tailwind `.hidden` vem depois de `.flex` e antes de `.inline-flex`, então com
+  `inline-flex` o `hidden` continuava perdendo.
+- [x] **A lupa cobria o topo da ÚLTIMA carta.** A coluna de botões flutuantes
+  começava a 100px do fundo e a carta tem 131px de altura. Subiu para 156, com
+  a conta em constante nomeada.
+- [x] **O painel de detalhe nascia metade fora da tela**, por cima do HUD:
+  `relative` e `fixed` na mesma lista de classes, vencia o `relative`, e aí
+  `top-1/2 -translate-y-1/2` contava da posição estática. Medido antes: caixa
+  em y = -132 de 263 de altura. Depois: y = 232 numa tela de 760, centrada.
+  De quebra, a leitura de `innerWidth` ganhou ouvinte de `resize` — congelava
+  no primeiro render, e girar o aparelho deixava o painel no modo errado.
+- [x] **O log repetia a mesma linha.** Tocar quatro vezes numa carta cara
+  enchia o painel de `Mana insuficiente.` idêntico, e no celular ele tem 160px:
+  as cópias empurravam para fora da tela tudo o que tinha acabado de acontecer.
+  Agora a repetição CONTA (`×6`). A recusa continua sendo dita — é a §3.5, o
+  clique não pode ficar sem resposta.
+
+**A rede:** `npm run cliques` passou a perguntar ao navegador, nos quatro
+tamanhos de tela, se as cartas da mão recebem clique, além das 37 casas. A
+carta é medida em quatro pontos, não só no centro: nos dois casos de cima o
+centro passava e a borda não. Falha no código antigo, nomeando os dois
+culpados. Mais seis testes de unidade (296 no cliente, eram 287+3).
+
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

@@ -72,6 +72,13 @@ export const BattleLog: React.FC = () => {
               lineHeight: 1.3,
             }}>
               {log.message}
+              {/* A repetição se diz por CONTADOR, não por cópia: seis recusas
+                  iguais empurravam o resto do log para fora da tela. */}
+              {log.vezes > 1 && (
+                <span style={{ opacity: 0.7, fontWeight: TIPO.peso.normal }}>
+                  {` \u00d7${log.vezes}`}
+                </span>
+              )}
             </p>
           </motion.div>
         );

@@ -27,6 +27,18 @@ import { BotaoFlutuante } from './ui/BotaoFlutuante';
 import { IconeTeclado, IconeCarta } from './art/Icone';
 import { Girando } from './ui/Girando';
 
+/*
+ * Onde a coluna de botões flutuantes começa, medida do fundo da tela.
+ *
+ * Era `100px`, e a carta da mão tem 131px de altura: a lupa ficava por cima
+ * do TOPO da última carta e comia o clique dela. Mesmo defeito da faixa da mão
+ * que cobria as quatro casas do Rei (§4) — controle fixo por cima de conteúdo
+ * que recebe clique, sem pintar um pixel que denuncie. Aqui a conta é a carta
+ * (131) mais o `p-2` da bandeja (8) mais um vão (17), e `npm run cliques`
+ * confere as duas coisas: as 37 casas E as cartas da mão.
+ */
+const ALTURA_DA_MAO = 'calc(156px + env(safe-area-inset-bottom, 0px))';
+
 function App() {
   const { user, loading } = useAuth();
   useBot();
@@ -180,7 +192,7 @@ function App() {
           roxo antigo do p2): cor de jogador usada para falar de BOTÃO. Hoje
           ligado é latão e desligado é pedra, como o resto do chrome. */}
       {currentView === 'PLAY' && (
-        <div className="sm:hidden fixed right-3 z-50 pointer-events-auto flex flex-col gap-3" style={{ bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}>
+        <div className="sm:hidden fixed right-3 z-50 pointer-events-auto flex flex-col gap-3" style={{ bottom: ALTURA_DA_MAO }}>
           {!sandboxMode && isMyTurn && !isAiThinking && phase === 'MAIN_PHASE' && (
             <BotaoFlutuante
               lado={56}
