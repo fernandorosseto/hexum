@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import type { HexCoordinates } from 'shared';
-import { hexToPixel, HEX_SIZE } from '../board/HexUtils';
+import { hexToPixel, HEX_SIZE, GIRO_DO_TABULEIRO } from '../board/HexUtils';
 import { DURACAO, SUAVIZACAO, tempo } from '../art/motion';
 import { pontosHexagono } from '../art/tokens';
 import { varTema } from '../art/tema';
@@ -27,7 +27,7 @@ export const Baque: React.FC<{ alvo: HexCoordinates }> = ({ alvo }) => {
   return (
     <motion.g transform={`translate(${x}, ${y})`} className="pointer-events-none" data-efeito="baque" data-casa={`${alvo.q},${alvo.r}`}>
       <motion.polygon
-        points={pontosHexagono(raio)}
+        points={pontosHexagono(raio, GIRO_DO_TABULEIRO)}
         fill="none"
         stroke={varTema('destaque')}
         strokeWidth={HEX_SIZE * 0.09}

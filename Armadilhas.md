@@ -367,3 +367,376 @@
 
 ---
 
+
+## A virada do hexágono, o HUD espremido e o leque da mão (Fase 7.8-D)
+
+- **A ORIENTAÇÃO DA GRADE SAI DA FORMA DA CAIXA, e isso foi medido nas duas
+  pontas.** O tabuleiro de raio 3 mede `√3·(2R+1)` por `3R+2` lados — 12,12
+  por 11 — e cresce até encostar na PRIMEIRA borda. Num telefone, quem limita
+  é a largura: a grade deitada encostava nos lados e parava, e sobrava altura
+  sem uso. Medido a 390×760: casas em 363×328 px, 93% da largura e **43% da
+  altura**, com 166 px de vão vazio em cima. Virar 30° transpõe a conta e dá
+  **367×406** (94% e 53%), com a casa indo de 60 para 67 px de bico a bico —
+  28% mais área de tabuleiro.
+
+  A tentação era virar e pronto. Mas a medição do OUTRO lado desmentiu a
+  generalização: a 1280×800 quem limita é a ALTURA (o HUD em cima, a mão
+  embaixo), e ali a grade em pé é pior — a casa cairia de 49,5 para 44,9 px, e
+  o tabuleiro de 609 para 511 px de largura. Por isso a orientação não é uma
+  constante nem um ponto de corte por tela: `orientacaoParaCaixa` compara as
+  duas projeções na caixa medida e devolve a que rende a casa maior. Um ponto
+  de corte por largura erraria o tablet em pé e a janela estreita no desktop.
+
+  Quem mede é só o `HexMap`, com um `ResizeObserver` na própria caixa; ele
+  guarda a orientação no módulo (síncrono, para quem lê `hexToPixel` fora de
+  componente) e re-renderiza a própria subárvore, que é onde vivem tabuleiro,
+  peças e efeitos.
+
+  **O hexágono da MARCA não acompanha.** `pontosHexagono` e
+  `pontosHexagonoChanfrado` ganharam um parâmetro de giro, mas o PADRÃO
+  continua sendo bico para cima — é ele que desenha o pip de mana, o custo da
+  carta, o "carregando" e a geometria de `marcaCaminhos.ts`, que gera o
+  `favicon.svg` versionado. Girar o padrão para virar o tabuleiro giraria o
+  logotipo junto e derrubaria `art/marca.test.ts`. Há teste cobrando as duas
+  coisas: a família de ângulos da casa (0°, 60°, 120°) e que o padrão não
+  mudou.
+
+  A virada também trocou de eixo a ambiguidade do teclado. De bico para cima
+  não havia vizinho exatamente acima e havia exatamente à direita; de topo
+  chato é o contrário. Por isso o desempate de `hexNaDirecao` não pergunta a
+  orientação: ele guarda a âncora no eixo PERPENDICULAR ao da seta (a coluna
+  para quem sobe, a fileira para quem anda de lado) e, no primeiro passo —
+  onde os dois candidatos empatam de verdade —, desempata por coordenada, não
+  pela ordem em que `generateHexMap` varreu o tabuleiro. O teste roda nas duas
+  orientações.
+
+- **COLUNA ESTREITA NÃO CENTRA NADA: ela deixa transbordar, sem erro nenhum.**
+  O HUD era uma fila `flex` com o botão de sair na frente, então o bloco do
+  meio nascia empurrado pelo que vinha antes. Medido a 390×760: centro do
+  bloco em 241 px numa tela cujo centro é 195, e o painel do p2 vazando 7 px
+  para fora da direita. Virou grade de `minmax(0,1fr) auto minmax(0,1fr)`, que
+  reparte o que sobra em partes iguais — mas aí apareceu o segundo meio do
+  problema: `minmax(0,1fr)` deixa a trilha ficar MENOR que o conteúdo, e o
+  painel do p1 passou 21 px da própria coluna e pintou por cima do "T" de
+  "TURN 1". Nada no console, nada em teste unitário: só se vê em print.
+
+  A correção não foi mexer na grade, foi fazer o conteúdo caber: no celular a
+  medalha some (36 px que repetem o que o rótulo ao lado já diz) e a mana vira
+  número ao lado de UM ponto, em vez de uma fileira de até seis — que a 13 px
+  cada custava 88 px por lado. Com os dois painéis cheios a conta dava 433 px
+  numa barra de 374. O desktop continua com medalha e pontos.
+
+- **A MÃO É UM LEQUE quando não cabe.** Com quatro cartas num telefone de 390
+  a quarta ficava fora da tela: a faixa rolava (7.8-C), mas rolar ESCONDE, e
+  carta que não se vê não se considera. A saída foi a da mão de carta de
+  verdade: cada carta mora numa caixa que encolhe e a carta, de largura fixa,
+  passa por cima da vizinha. O que destravava isso era `min-width` — o piso
+  `auto` do item flex é o tamanho do conteúdo, e era ele que impedia o
+  encolher e forçava a rolagem.
+
+  Quem faz a conta é o flex, não o código: com três cartas nada encolhe e o
+  leque nem aparece. Medido a 390×760 — 4 cartas: 86 px expostos cada; 5
+  cartas: 65 px; 6 cartas (o limite de mão mais o descarte pendente): 52 px,
+  todas na tela e todas clicáveis. A ÚLTIMA não encolhe, para a da ponta
+  aparecer inteira.
+
+  Isso obrigou a rede a aprender a diferença: `npm run cliques` reprovava
+  carta coberta por carta, que aqui é o desenho. Hoje ele pergunta a coisa
+  certa — cada carta expõe pelo menos 44 px (o alvo de toque confortável) e
+  esse pedaço responde a `elementFromPoint`? Painel ou botão por cima
+  continua reprovando como antes.
+
+---
+
+## Uma grade só, a barra no rodapé e o menu que não cabia (Fase 7.8-E)
+
+A 7.8-D tinha deixado a orientação do tabuleiro ser **escolhida** pela forma
+da caixa: em pé no celular, deitada no desktop, pela conta de qual das duas
+rende a casa maior. Tecnicamente era o melhor aproveitamento possível. A
+pergunta que derrubou isso veio do dono do projeto, e não era técnica:
+
+> *"não seria melhor o tabuleiro do celular em todo tipo de tela, porque no
+> pc fica bom também, e mantém um padrão do jogo"*
+
+É o argumento certo. O tabuleiro é a cara do jogo — um print do celular e um
+print do desktop têm que ser o mesmo jogo. E a versão adaptativa tinha um
+efeito que a medição não mostra: a grade **girava ao vivo** quando a janela
+mudava de forma, e com ela girava o significado das setas do teclado.
+
+### O que custou, medido antes de aceitar
+
+Na caixa do desktop (1120×544, já descontados HUD e mão), as duas projeções
+dão:
+
+| | lado do hexágono | tabuleiro |
+| --- | --- | --- |
+| bico para cima (o de antes) | 50,0 px | 609×550 |
+| topo chato, viewBox de então | 43,5 px (−13%) | 477×528 |
+
+Os 13% assustaram, mas **não eram todos geometria**. A conta pura diz −9,3%;
+os outros 4 estavam no `viewBox`. O da grade deitada era `-700 -650 1400
+1300` para um tabuleiro de 1455×1320 unidades — **menor que o tabuleiro**, de
+propósito: com `overflow-visible` o que passa continua desenhado, e cada
+unidade de folga vira `preserveAspectRatio` ajustando pelo lado que não
+limita, ou seja, casa menor. O da grade em pé era `-670 -750 1340 1500` para
+um tabuleiro de 1320×1455: 45 unidades de folga de cada lado na altura, que é
+justamente o eixo que limita no desktop. Apertar para `1400` devolveu 7%.
+
+O resto veio da reserva de baixo. No desktop a mão fica encostada à direita
+(`md:justify-end`), então os 176px de `md:pb-44` reservados na largura toda
+são quase todos vazios. Baixar para `md:pb-40` (160px) devolveu mais 3% — e
+160 é o último passo seguro: as cartas do desktop começam a 146px do fundo,
+então `md:pb-36` já as alcançaria.
+
+Resultado: **526×582 no desktop** (lado de 48,0 contra 50,0), **367×406 no
+celular** (contra 363×328 da grade deitada). O desktop paga 4%, o celular
+ganha 28% de área de casa, e o jogo tem UMA forma.
+
+O que some de código é tão importante quanto: `orientacaoParaCaixa`, o
+`ResizeObserver` que media a caixa, o estado de orientação no `HexMap`, as
+três tabelas `Record<Orientacao, …>` do `HexGrid` e o `giroDa` que as
+animações chamavam. Sobra uma constante e uma projeção.
+
+**O que NÃO mudou de propósito:** o padrão de `pontosHexagono*` continua bico
+para cima, porque é dele que sai o favicon. E `hexNaDirecao` continua
+desempatando pelo eixo perpendicular à seta — não porque haja duas
+orientações, mas porque de topo chato não existe vizinho exatamente à
+direita, e as duas setas horizontais empatam sempre.
+
+---
+
+## O painel que comia o clique das casas de destino
+
+O relato:
+
+> *"ao tocar numa peça, o painel de detalhe abre cobrindo o lado esquerdo do
+> tabuleiro (…) no celular atrapalha mesmo, aí tem que clicar na lupa pra
+> sumir"*
+
+Medido a 390×760, com o Rei selecionado: o painel era uma caixa de **240×317
+em `fixed left-0 top-1/2`** — 62% da largura, no meio exato do tabuleiro. As
+TRÊS casas de destino do Rei caíam dentro dela, e `elementFromPoint` no
+centro das três devolvia o painel. Não era tapar: era **comer o clique**. Sem
+apagar o painel na lupa, o Rei não se movia.
+
+Encolher não resolvia: a 390px de largura não existe coluna livre, e
+verticalmente o tabuleiro ocupa 406 dos 548 úteis. Qualquer painel no meio
+cobre casa.
+
+A saída veio de um fato que já estava no layout e que ninguém tinha usado: **o
+`App` esconde a mão sempre que há casa ou carta escolhida** — e é exatamente
+quando o detalhe tem o que mostrar. Então os 156px reservados embaixo estão
+livres, garantido, toda vez que o painel aparece. A barra cabe ali inteira
+(155px medidos) e **não cobre casa nenhuma**: 0 de 3 realces cobertos, 0
+bloqueados.
+
+A carta inteira continua a um toque — na própria barra ou na lupa —, e aí ela
+sobe do rodapé como gaveta. Nesse estado ela cobre o pé do tabuleiro, e isso
+é escolha do jogador, não o padrão.
+
+Três detalhes que só aparecem montando:
+
+- **A barra é a mesma `Carta`**, em `pequena`, deitada ao lado do que só esta
+  tela mostra (estados, artefatos, habilidade, regra). Não é um segundo
+  desenho de carta — seria a terceira leitura de id de carta voltando.
+- **O ✕ troca de lado.** Na carta ele mora FORA (`top:-10; right:-10`), senão
+  cai em cima do nome, que é alinhado à direita. Na barra é o contrário: fora
+  dela ele vira um alvo de 24px pairando sobre uma casa do tabuleiro. Dentro
+  na barra, fora na carta aberta.
+- **Os botões flutuantes são `z-50`, o detalhe é `z-40`.** Com a carta aberta
+  eles ficavam por cima do nome e da janela. Enquanto ela está aberta, eles
+  saem.
+
+A regra do CLAUDE.md que sai disto: **no celular nada de jogo mora no meio da
+tela.**
+
+---
+
+## O menu que não cabia e não rolava
+
+> *"na tela inicial como jogar está muito próximo do 2026 hexum studios"*
+
+Estava a **2px** numa tela de 390×760. Mas medindo a 360×640 apareceu o
+defeito de verdade: a coluna do menu tem 565px de conteúdo mais 64 de folga
+no alto, e o invólucro era `h-full flex flex-col justify-center` com
+`overflow-hidden`. A coluna terminava **62px depois do fim da tela**: o botão
+"Como jogar" ficava cortado e o de feedback, fora de alcance — e sem barra de
+rolagem, porque `overflow-hidden` não dá uma.
+
+Duas correções, as duas de posição:
+
+1. **Quem rola, rola** — `overflow-y-auto` no invólucro. E aqui mora a
+   armadilha: **quem rola não pode centrar com `justify-center`**. Num
+   contêiner que rola, o que não cabe num `flex-col justify-center`
+   transborda para CIMA, e o topo fica inalcançável: não existe rolar para
+   antes do início. O padrão é `min-h-full` no filho — ele ocupa a tela
+   quando sobra espaço (e centra) e cresce quando falta (e rola).
+2. **O copyright entra no fluxo.** Era `absolute bottom-4` em toda tela, e
+   contra um menu alto isso é dois textos no mesmo lugar sem erro nenhum. No
+   celular ele vira o último item da coluna; `md:fixed` devolve o
+   comportamento antigo no desktop, onde o conteúdo cabe sobrando.
+
+Com isso ainda sobravam 64px de rolagem a 390×760, e o copyright só aparecia
+rolando. Quatro pixels de cada um dos seis vãos da coluna (`gap-2 md:gap-3`,
+no lugar de `gap: ESPACO.md` inline), `pt-12` no lugar de `pt-16` e o resto
+nas folgas fizeram o menu fechar em **exatamente 760px**: a 390×760 cabe tudo
+sem rolar. A 360×640 continua rolando, o que é correto — não existe arranjo
+que caiba em toda altura de celular.
+
+O vão teve que sair do `style` inline para a classe por um motivo já
+conhecido da §4: **estilo inline ganha de classe**, e em `style` não dá para
+variar por tamanho de tela.
+
+---
+
+## O cursor que apontava para o outro lado (Fase 7.8-F)
+
+A 7.8-E virou o tabuleiro para topo chato. Na mesma semana entrou o PR #19,
+os cursores vetoriais — e um deles, o **bloqueado**, é um selo hexagonal. Ele
+nasceu de `pontosHexagono(9)`, que usa o padrão `BICO_PARA_CIMA` da marca.
+Resultado: um selo apontando para cima pairando sobre uma casa apontando para
+os lados. Nada quebra; só fica torto, e torto do jeito mais difícil de
+enxergar — as duas orientações são o MESMO hexágono girado 30°.
+
+O pedido foi direto: *"deixa o cursor acompanhando o tabuleiro"*.
+
+### Onde a escolha podia morar
+
+A primeira ideia era `art/cursores.ts` importar `GIRO_DO_TABULEIRO` de
+`board/HexUtils.ts`, onde ele estava. Conferido antes de escrever:
+`art/` **não importa de `board/` em lugar nenhum** — é uma fronteira de
+camada de verdade, e quem a atravessa é `animations/`, que fica no meio.
+Furá-la por uma constante de 20 caracteres seria pagar caro.
+
+A constante foi para `art/tokens.ts`, ao lado de `BICO_PARA_CIMA` e
+`TOPO_CHATO`, que já moravam lá. É onde ela deveria estar desde o começo: o
+giro é APARÊNCIA, e a §4 já diz que a aparência sai dos tokens. `board/` e
+`art/` leem do mesmo lugar sem se conhecerem.
+
+### O corte não é simetria, é vértice a vértice
+
+Girar o hexágono não basta: o corte do selo tinha que ir junto, e não por
+capricho de simetria. Ele corre de **vértice a vértice** — é isso que o faz
+atravessar o selo de ponta a ponta em vez de cruzar uma aresta no meio.
+
+- Deitado, os vértices caem a ±30° e ±90°, e o corte ia a 30°.
+- Em pé, caem a 0°, 60° e 120°.
+
+Transpor o corte (o mesmo giro de 30° do hexágono) dava 60°. Montado e olhado
+**a 28px, que é o tamanho em que o cursor existe**, o selo virou letra: lia
+como "Ø" ou "N", não como proibição. A 120° é o espelho, com o mesmo problema.
+
+Sobrou a horizontal — e ela é a melhor das três por um motivo que não é de
+geometria: é a barra da placa de "entrada proibida", sem o vermelho (que aqui
+é esmalte do p2). Das quatro variantes montadas lado a lado, é a única que se
+lê sem pensar.
+
+A lição que já estava na §4 e se repetiu: **desenho de 28px não se julga
+ampliado**. Ampliado, as quatro variantes pareciam equivalentes.
+
+---
+
+## O painel que piscava, e a carta do inimigo que ninguém pediu (Fase 7.8-G)
+
+Dois relatos de quem estava jogando no computador, que pareciam dois:
+
+> "a carta fica aparecendo e sumindo quando jogo no computador, como tem
+> espaço não seria interessante aparecer sempre a última carta clicada?"
+
+> "eu clico no meu arqueiro, aí vou atacar o inimigo, preciso clicar nele, aí
+> aparece a carta do inimigo na lateral esquerda — não tem necessidade, pq só
+> tô clicando nele porque tô atacando"
+
+Era **um**. A sonda de navegador mostrou a sequência inteira, em três cliques,
+numa partida de verdade:
+
+```
+turno 3: meu Lanceiro em -1,1, inimigo em 1,-1
+  [peça selecionada]      painel: "El Cid | UNIT | Phalanx Impact…"   ← a MINHA carta
+  >>> clique no inimigo para ATACAR
+  [logo após o ataque]    painel: null                                ← o painel SOME
+  [2º clique no inimigo]  painel: "Landsknecht | UNIT | …"            ← a carta DELE
+```
+
+O clique que ataca **não** mostra a carta do adversário. Quem mostra é o
+**clique seguinte**. E esse clique seguinte acontece o tempo todo justamente
+porque o painel ficou vazio: o vazio lê como "o clique não pegou".
+
+### Por que ele apagava
+
+`CardDetailsUI` lia só `selectedHex` e `selectedCard`. E **toda ação do jogo
+limpa os dois**: `attemptAttack`, `attemptMove`, `attemptHeal` e
+`attemptPlayCard` fazem `set({ selectedHex: null })` no instante em que a
+jogada entra no estado — o que é correto, porque a peça já agiu e a seleção
+não quer dizer mais nada. O painel foi pendurado na seleção, e a seleção é
+justamente o que se perde quando algo acontece.
+
+Então o painel apagava **exatamente no instante em que tinha mais o que
+dizer**: a vida nova do atacante, o estado que acabou de entrar, o artefato
+que disparou.
+
+### A memória é referência, nunca cópia
+
+`ultimoDetalhe` guarda `{ tipo: 'unidade', id }` ou `{ tipo: 'carta', id }` —
+e o painel relê `boardUnits[id]` a cada render. Guardar o objeto da peça seria
+mais fácil e estaria errado de duas maneiras ao mesmo tempo:
+
+- a vida mostrada seria a de **antes** do golpe, que é o oposto do que se quer
+  ver depois de atacar;
+- a peça morta continuaria em cartaz, e **corpo não se lê** — é a mesma regra
+  de `dyingUnits`, que é vista e não entra no caminho de clique.
+
+Com referência, as duas coisas se resolvem sozinhas: a vida é sempre a de
+agora, e a peça que morreu simplesmente não está mais em `boardUnits`, então
+o painel se apaga sem ninguém mandar. Há teste para os dois casos.
+
+### Quem limpa a memória, e por quê funciona
+
+A distinção que faz isso andar é sutil e vale escrever:
+
+- as **ações** limpam a seleção com `set({ selectedHex: null })` direto — não
+  passam pelos setters, então **a memória sobrevive**;
+- o **✕**, o **Escape** e o clique fora do tabuleiro chamam
+  `setSelectedHex(null)` / `setSelectedCard(null)` — e é o setter que zera a
+  memória.
+
+Não foi sorte: é o que dá ao painel a saída que a §4 exige de toda seleção.
+Se as ações passassem pelo setter, não haveria memória nenhuma; se o ✕ não
+passasse, não haveria como fechar.
+
+### Coluna lateral só onde cabe coluna
+
+E aqui a armadilha velha cobrou pedágio. Com o painel parado na tela em vez de
+indo e vindo, medi o que ele cobre:
+
+| tela | painel | casas cobertas | clique comido |
+| --- | --- | --- | --- |
+| 1280×800 | 232×296 em 16,80 | 0 | 0 |
+| 1120×700 | 232×296 em 16,80 | 0 | 0 |
+| **780×1100** | 232×296 em 16,80 | **2** — (-3,0) e (-2,-1) | **2** |
+
+`elementFromPoint` devolvia o **painel** nas duas casas: é a armadilha do
+painel fixo (§4) de novo, a mesma que comeu a fileira do Rei. Enquanto o
+painel aparecia e sumia com a seleção, isso passava batido — a casa morria
+por um segundo e voltava. Parado, morreria de vez.
+
+O corte do `useEstreito` era 768 (`md`), que responde "é um telefone?". A
+pergunta certa é outra: **cabe uma coluna ao lado do tabuleiro?** A 780 cabia
+no papel e não cabia na tela. O corte virou 1024 (`lg`), e abaixo disso o
+detalhe é a barra do rodapé da 7.8-E, que mora na faixa que a mão desocupa.
+Medido depois: 0 casas cobertas a 1024, 1120 e 1280; 0 clique comido pela
+barra a 390, 780 e 1010.
+
+A lição: **tornar permanente o que era intermitente não é mudança de grau.**
+Um painel que cobre uma casa por um segundo é um incômodo; o mesmo painel
+parado ali é uma casa que não existe mais.
+
+### O feedback saiu da partida
+
+De carona, pelo mesmo relato: havia um "Feedback Beta" flutuando no canto
+durante o jogo, e ele **escorregava 336px para a direita** quando o painel de
+detalhe abria na mesma coluna — movimento sem informação nenhuma, num botão
+que ninguém aperta no meio de um turno. Saiu; o botão de atalhos desceu de
+`bottom-16` para `bottom-4` e a coluna esquerda ficou com uma coisa só. O link
+continua no MENU, onde a pessoa está entre partidas: no alto no desktop e
+debaixo de "Como jogar" no celular. Há varredura de fonte para que não volte.

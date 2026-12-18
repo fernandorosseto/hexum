@@ -17,14 +17,13 @@ import { translations } from './ui/translations';
 import { useAuth } from './hooks/useAuth';
 import { LoginPage } from './ui/LoginPage';
 import { useEffect } from 'react';
-import { motion } from 'framer-motion';
 import './index.css';
 import { Fundo } from './art/Fundo';
 import { LATAO, TIPO, ESPACO, VEU } from './art/tokens';
 import { varTema } from './art/tema';
 import { Rotulo } from './ui/Tipografia';
 import { BotaoFlutuante } from './ui/BotaoFlutuante';
-import { IconeTeclado, IconeCarta } from './art/Icone';
+import { IconeTeclado } from './art/Icone';
 import { Girando } from './ui/Girando';
 
 /*
@@ -52,10 +51,18 @@ function App() {
   const currentView = useGameStore(s => s.currentView);
   const isHandVisible = useGameStore(s => s.isHandVisible);
   const toggleHand = useGameStore(s => s.toggleHand);
-  const isCardDetailsVisible = useGameStore(s => s.isCardDetailsVisible);
+  const isCardDetailsExpanded = useGameStore(s => s.isCardDetailsExpanded);
   const toggleCardDetails = useGameStore(s => s.toggleCardDetails);
   const selectedHex = useGameStore(s => s.selectedHex);
   const selectedCard = useGameStore(s => s.selectedCard);
+  /**
+   * A carta aberta no celular SOBE do rodapé até a metade da tela, e os três
+   * botões flutuantes moram justamente ali — em `z-50`, contra o `z-40` do
+   * detalhe. Ficavam por cima do nome e da janela da carta. Enquanto ela está
+   * aberta eles saem: a carta se fecha tocando nela mesma, e o ✕ larga a
+   * seleção inteira.
+   */
+  const detalheAberto = isCardDetailsExpanded && !!(selectedHex || selectedCard);
   const triggerEndTurn = useGameStore(s => s.triggerEndTurn);
   const sandboxMode = useGameStore(s => s.sandboxMode);
   const isAiThinking = useGameStore(s => s.isAiThinking);
@@ -142,11 +149,11 @@ function App() {
 
       {/* CAMADA 3: Detalhes da Carta (Independente)
           No ALTO da coluna esquerda, espelhando o BattleLog à direita. Ficava
-          embaixo, e os dois botões flutuantes (atalhos e feedback) moram em
-          `bottom-16`/`bottom-4` à esquerda, com `z-50`: cobriam a regra da
-          carta. Em cima a carta ainda fica à altura do olho e a coluna
-          esquerda deixa de ter duas coisas disputando o mesmo canto. */}
-      <div className="absolute md:top-20 md:left-4 md:w-80 z-40 pointer-events-none">
+          embaixo, e o botão flutuante de atalhos mora em `bottom-4` à
+          esquerda, com `z-50`: cobria a regra da carta. Em cima a carta ainda
+          fica à altura do olho e a coluna esquerda deixa de ter duas coisas
+          disputando o mesmo canto. */}
+      <div className="absolute lg:top-20 lg:left-4 lg:w-80 z-40 pointer-events-none">
         <div className="pointer-events-auto">
           <CardDetailsUI />
         </div>
@@ -198,7 +205,7 @@ function App() {
           Eram AZUL (passar turno, e azul é a cor do p1) e ROXO (inspeção, o
           roxo antigo do p2): cor de jogador usada para falar de BOTÃO. Hoje
           ligado é latão e desligado é pedra, como o resto do chrome. */}
-      {currentView === 'PLAY' && (
+      {currentView === 'PLAY' && !detalheAberto && (
         <div className="sm:hidden fixed right-3 z-50 pointer-events-auto flex flex-col gap-3" style={{ bottom: ALTURA_DA_MAO }}>
           {!sandboxMode && isMyTurn && !isAiThinking && phase === 'MAIN_PHASE' && (
             <BotaoFlutuante
@@ -234,7 +241,7 @@ function App() {
             </svg>
           </BotaoFlutuante>
           <BotaoFlutuante
-            aceso={isCardDetailsVisible}
+            aceso={isCardDetailsExpanded}
             onClick={toggleCardDetails}
             title={translations[language].toggleInspect}
           >
@@ -246,13 +253,21 @@ function App() {
       )}
 
       {/* Atalhos: sem um botão, só quem já sabe que existem os descobre.
-          Canto inferior ESQUERDO, empilhado acima do de feedback: à direita
-          ele caía em cima da última carta da mão. O ⌨️ e o 📩 viraram desenho
-          pelo mesmo motivo do ⚔ e do ♥ (§4): emoji é fonte de terceiro, e sai
-          colorido numa fonte e chapado em outra. */}
+          Canto inferior ESQUERDO, porque à direita ele caía em cima da última
+          carta da mão. O ⌨️ virou desenho pelo mesmo motivo do ⚔ e do ♥ (§4):
+          emoji é fonte de terceiro, e sai colorido numa fonte e chapado em
+          outra.
+
+          Era o de CIMA de dois: embaixo dele morava um "Feedback Beta" que
+          abria o formulário do Google. Dentro da partida ele não tinha o que
+          fazer — ninguém para de jogar para responder formulário, e ele ainda
+          escorregava 336px para a direita quando o painel de detalhe abria na
+          mesma coluna, que é movimento sem informação nenhuma. O link continua
+          no MENU, onde a pessoa está entre partidas: no alto no desktop e
+          debaixo de "Como jogar" no celular. */}
       <BotaoFlutuante
         barra
-        className="fixed bottom-16 left-4 z-50 pointer-events-auto hidden md:flex"
+        className="fixed bottom-4 left-4 z-50 pointer-events-auto hidden md:flex"
         onClick={() => useGameStore.getState().toggleShortcutHelp()}
         title={translations[language].shortcuts}
         aria-label={translations[language].shortcuts}
@@ -267,27 +282,6 @@ function App() {
         </span>
       </BotaoFlutuante>
 
-      {/* Feedback do beta. Desliza para a direita quando o painel de detalhe
-          abre na mesma coluna. */}
-      <motion.div
-        initial={{ left: 16 }}
-        animate={{ left: (selectedHex || selectedCard) ? 352 : 16 }}
-        className="fixed bottom-4 z-50 pointer-events-auto hidden md:block"
-      >
-        <BotaoFlutuante
-          barra
-          onClick={() => window.open('https://forms.gle/c9ReRbd2SAc5dggr7', '_blank')}
-        >
-          <IconeCarta size={16} />
-          <span style={{
-            fontFamily: TIPO.familia.texto, fontSize: 10,
-            fontWeight: TIPO.peso.display, textTransform: 'uppercase',
-            letterSpacing: TIPO.rastreio.largo,
-          }}>
-            Feedback Beta
-          </span>
-        </BotaoFlutuante>
-      </motion.div>
     </div>
   );
 }

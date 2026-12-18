@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { generateHexMap, hexToPixel, HEX_SIZE } from './HexUtils';
+import { generateHexMap, hexToPixel, HEX_SIZE, GIRO_DO_TABULEIRO } from './HexUtils';
 import { BOARD_RADIUS, HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { unidadeDesenhadaEm } from './dyingLayer';
@@ -26,19 +26,19 @@ interface HexGridProps {
  *
  * Ver `Design_Visual.md` §7 e `art/tokens.ts`.
  */
-const PONTOS_TILE = pontosHexagonoChanfrado(HEX_SIZE, CHANFRO_TILE);
+const PONTOS_TILE = pontosHexagonoChanfrado(HEX_SIZE, CHANFRO_TILE, GIRO_DO_TABULEIRO);
 /** A casa selecionada: o MESMO tile, com o corte aberto. Ver `art/sinal.ts`. */
-const PONTOS_SELECAO = pontosSelecao(HEX_SIZE);
+const PONTOS_SELECAO = pontosSelecao(HEX_SIZE, CHANFRO_TILE, GIRO_DO_TABULEIRO);
 /**
  * Os quatro traços de mira do alvo. Ficam DENTRO da casa (`tracosDaMira` não
  * os empurra para fora): o realce de uma casa que invade a vizinha é pintado
  * por cima por ela, porque os tiles desenham em ordem de mapa. Foi assim que
  * dois dos quatro traços sumiram na primeira versão.
  */
-const MIRA = tracosDaMira(HEX_SIZE);
+const MIRA = tracosDaMira(HEX_SIZE, CHANFRO_TILE, GIRO_DO_TABULEIRO);
 
 export const HexGrid: React.FC<HexGridProps> = ({ 
-  validMoves, validAttacks, validSpawns, chargePathHexes, handleHexClick 
+  validMoves, validAttacks, validSpawns, chargePathHexes, handleHexClick
 }) => {
   const hexes = useMemo(() => generateHexMap(BOARD_RADIUS), []);
   const [hoveredHex, setHoveredHex] = useState<HexCoordinates | null>(null);

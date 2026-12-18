@@ -81,12 +81,21 @@ const Jogador: React.FC<{
   aDireita?: boolean;
 }> = ({ id, nome, ehVoce, daVez, mana, maxMana, rotuloVoce, aDireita = false }) => {
   const esmalte = esmalteDe(id);
+  /*
+   * A medalha some no celular. Ela custa 36 px (28 do disco e 8 do vão) em
+   * cada lado de uma barra de 374 px, e repete o que o rótulo ao lado já
+   * diz: quem é o jogador. De quem é a VEZ continua dito pelo esmalte de
+   * fundo do painel, que não ocupa largura nenhuma. Medido: com ela, o
+   * painel do p1 passava 21 px da própria coluna e pintava por cima do
+   * "T" de "TURN 1".
+   */
   const medalha = (
     <div
+      className="hidden md:flex"
       style={{
         width: 28, height: 28, borderRadius: '50%',
         background: esmalte.base, border: `2px solid ${esmalte.claro}`,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        alignItems: 'center', justifyContent: 'center',
         color: PEDRA[50], fontSize: 10, fontWeight: TIPO.peso.display,
         flexShrink: 0,
       }}
@@ -98,6 +107,7 @@ const Jogador: React.FC<{
     <div
       style={{
         display: 'flex', alignItems: 'center', gap: ESPACO.sm,
+        minWidth: 0,
         padding: `${ESPACO.xs}px ${ESPACO.md}px`,
         clipPath: corteCss(8),
         // Quem está na vez é marcado por ESMALTE de fundo e opacidade, não
@@ -108,8 +118,8 @@ const Jogador: React.FC<{
       }}
     >
       {!aDireita && medalha}
-      <div style={{ textAlign: aDireita ? 'right' : 'left' }}>
-        <span style={{
+      <div className="min-w-0" style={{ textAlign: aDireita ? 'right' : 'left' }}>
+        <span className="truncate" style={{
           display: 'block', lineHeight: 1,
           fontSize: TIPO.micro, fontWeight: TIPO.peso.negro,
           color: varTema('molduraTexto'),
@@ -121,17 +131,46 @@ const Jogador: React.FC<{
             </span>
           )}
         </span>
+        {/*
+          * A MANA, em duas leituras da MESMA coisa.
+          *
+          * Os pontos são a leitura boa: conta-se de relance quantos sobraram,
+          * sem ler número. Mas eles custam largura — `maxMana` chega a 6, e
+          * seis pontos são 88 px em cada lado de uma barra que, num telefone
+          * de 390, ainda precisa caber o turno, o relógio e o botão da vez.
+          * Com os dois blocos cheios a conta dava 433 px numa barra de 374:
+          * o meio era espremido e o nome do turno aparecia cortado ("RN 5").
+          *
+          * No celular, então, a mesma informação vira número ao lado de UM
+          * ponto. Não é emoji nem texto solto: é o mesmo hexágono de latão,
+          * o mesmo desenho que a carta usa para o custo (§4).
+          */}
         <div
           title={`${mana} / ${maxMana}`}
           aria-label={`${mana} / ${maxMana}`}
-          style={{
-            display: 'flex', gap: 2, marginTop: ESPACO.xs,
-            justifyContent: aDireita ? 'flex-end' : 'flex-start',
-          }}
+          style={{ marginTop: ESPACO.xs }}
         >
-          {Array.from({ length: Math.max(maxMana, 1) }).map((_, i) => (
-            <PontoDeMana key={i} cheio={i < mana} />
-          ))}
+          <div
+            className="hidden md:flex"
+            style={{ gap: 2, justifyContent: aDireita ? 'flex-end' : 'flex-start' }}
+          >
+            {Array.from({ length: Math.max(maxMana, 1) }).map((_, i) => (
+              <PontoDeMana key={i} cheio={i < mana} />
+            ))}
+          </div>
+          <div
+            className="flex md:hidden"
+            style={{
+              gap: ESPACO.xs, alignItems: 'center',
+              justifyContent: aDireita ? 'flex-end' : 'flex-start',
+              fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+              fontWeight: TIPO.peso.negro, fontVariantNumeric: 'tabular-nums',
+              lineHeight: 1, color: LATAO.claro, whiteSpace: 'nowrap',
+            }}
+          >
+            <PontoDeMana cheio={mana > 0} />
+            <span>{mana}/{Math.max(maxMana, 1)}</span>
+          </div>
         </div>
       </div>
       {aDireita && medalha}
@@ -215,7 +254,16 @@ export const BattleHUD: React.FC = () => {
 
   return (
     <div
-      className="flex items-center gap-1 md:gap-4 w-full px-2 md:px-4 py-1 md:py-2 z-20 shrink-0 relative"
+      /*
+       * TRÊS COLUNAS, e a do meio é `auto` entre duas `minmax(0, 1fr)`: a
+       * grade reparte o que sobra em partes IGUAIS, então o turno e o
+       * relógio ficam no centro da tela independentemente do que cada lado
+       * carrega. Era uma fila `flex` com o botão de sair na frente, e por
+       * isso o meio nascia empurrado — medido a 390×760: centro do bloco em
+       * 241 px numa tela cujo centro é 195, e o bloco do p2 vazando 7 px
+       * para fora da direita. Ver a armadilha do alinhamento no CLAUDE.md §4.
+       */
+      className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 md:gap-4 w-full px-2 md:px-4 py-1 md:py-2 z-20 shrink-0 relative"
       style={{
         background: varTema('moldura'),
         borderBottom: `1px solid ${varTema('molduraAresta')}`,
@@ -256,28 +304,38 @@ export const BattleHUD: React.FC = () => {
         document.body,
       )}
 
-      <Botao
-        tom="fantasma"
-        tamanho="pequeno"
-        onClick={() => {
-          if (phase === 'GAME_OVER') handleQuit();
-          else setShowConfirm(true);
-        }}
-        title={isPvP ? t.forfeit : t.quit}
-        style={{ display: 'flex', alignItems: 'center', gap: ESPACO.xs, flexShrink: 0 }}
-      >
-        <svg width={14} height={14} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-        </svg>
-        <span className="md:hidden">{isPvP ? t.forfeit : t.quit}</span>
-      </Botao>
+      {/* ESQUERDA: sair e o jogador local. */}
+      <div className="flex items-center gap-1 md:gap-4 min-w-0">
+        <Botao
+          tom="fantasma"
+          tamanho="pequeno"
+          onClick={() => {
+            if (phase === 'GAME_OVER') handleQuit();
+            else setShowConfirm(true);
+          }}
+          title={isPvP ? t.forfeit : t.quit}
+          aria-label={isPvP ? t.forfeit : t.quit}
+          style={{ display: 'flex', alignItems: 'center', gap: ESPACO.xs, flexShrink: 0 }}
+        >
+          {/*
+           * Só a seta, também no celular. A palavra custava 38 px numa linha
+           * que já não cabia — com ela, o bloco do p2 vazava 7 px para fora
+           * da tela a 390 px. O rótulo continua existindo para quem lê a
+           * tela (`title` e `aria-label`), e a saída pede confirmação, então
+           * o ícone sozinho não arrisca nada.
+           */}
+          <svg width={14} height={14} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+        </Botao>
 
-      <div className="flex-1 flex items-center justify-between gap-4">
         {!sandboxMode
           ? <Jogador {...blocoDe('p1')} nome={isPvP ? p1Name : 'P1'} ehVoce={isPvP && myRole === 'p1'} />
           : <div className="hidden md:block w-48" />}
+      </div>
 
-        <div className="flex flex-col items-center gap-1">
+      {/* MEIO: turno, relógio e a ação principal. */}
+      <div className="flex flex-col items-center gap-1">
           <div style={{ display: 'flex', alignItems: 'center', gap: ESPACO.sm, whiteSpace: 'nowrap' }}>
             <Rotulo tamanho={10}>
               {sandboxMode ? t.simulator : `${t.turn} ${turnNumber}`}
@@ -315,6 +373,8 @@ export const BattleHUD: React.FC = () => {
           )}
         </div>
 
+      {/* DIREITA: o adversário, encostado na borda. */}
+      <div className="flex items-center justify-end min-w-0">
         {!sandboxMode ? (
           <Jogador {...blocoDe('p2')} nome={isPvP ? p2Name : 'P2'} ehVoce={isPvP && myRole === 'p2'} aDireita />
         ) : (

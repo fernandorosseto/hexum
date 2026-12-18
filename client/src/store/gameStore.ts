@@ -115,6 +115,29 @@ export interface GameStore extends GameState {
    */
   cursorHex: HexCoordinates | null;
   selectedCard: string | null;
+  /**
+   * A ÚLTIMA COISA QUE O JOGADOR ESCOLHEU, para o painel de detalhe do
+   * desktop não piscar.
+   *
+   * O painel mostrava só `selectedHex`/`selectedCard`, e toda ação do jogo
+   * limpa os dois — atacar, mover, curar, jogar carta. O resultado, medido no
+   * navegador: escolher a peça acende a carta, atacar APAGA, e a tela volta
+   * ao vazio no instante em que a pessoa mais quer ver o que mudou. Pior, o
+   * sumiço parece que o clique não pegou, então ela clica de novo — e aí, com
+   * a peça já desmarcada, o clique vira SELEÇÃO do inimigo e a carta dele
+   * aparece. Os dois incômodos (a carta piscando e a carta do inimigo
+   * aparecendo sem motivo) são o mesmo defeito.
+   *
+   * Guarda uma REFERÊNCIA, nunca uma cópia: o painel relê `boardUnits` a cada
+   * render, então vida e estados são sempre os de agora e a peça que morreu
+   * cai fora sozinha. Estado de VISTA, como `cursorHex` e `dyingUnits` — não
+   * entra no `GameState`, não entra em `cloneGameState()` e não entra no
+   * `partialize` do `persist`.
+   *
+   * SÓ o desktop lê. No celular o painel continua nascendo e sumindo com a
+   * escolha, porque lá o espaço é o problema e não a sobra (§4).
+   */
+  ultimoDetalhe: { tipo: 'carta'; id: string } | { tipo: 'unidade'; id: string } | null;
   targetHex: HexCoordinates | null;
   selectedAbility: string | null;
   inspectedItem: { type: 'card' | 'unit'; id: string } | null;
@@ -191,7 +214,13 @@ export interface GameStore extends GameState {
   impactosVisuais: Record<string, ImpactoVisual>;
   isHandVisible: boolean;
   toggleHand: () => void;
-  isCardDetailsVisible: boolean;
+  /**
+   * No CELULAR, se o detalhe da carta está ABERTO na carta inteira ou
+   * recolhido na barra do rodapé. Fechado é o padrão, e é o que tira o painel
+   * de cima das casas realçadas — ver a §4 do `CLAUDE.md`. No desktop não
+   * muda nada: lá o detalhe mora na coluna da esquerda, que é vazia.
+   */
+  isCardDetailsExpanded: boolean;
   toggleCardDetails: () => void;
   /**
    * Instante (Date.now) em que o relógio do jogador da vez passou a correr.
@@ -242,7 +271,8 @@ export const useGameStore = create<GameStore>()(
           isMatchStarted: false,
           logs: [],
           selectedHex: null,
-          selectedCard: null
+          selectedCard: null,
+          ultimoDetalhe: null
         }));
       },
       setCurrentView: (view) => {
@@ -263,6 +293,7 @@ export const useGameStore = create<GameStore>()(
             currentView: view,
             selectedHex: null,
             selectedCard: null,
+            ultimoDetalhe: null,
             logs: []
           }));
         } else if (view === 'PLAY') {
@@ -279,6 +310,7 @@ export const useGameStore = create<GameStore>()(
             isAutoPlay: false,
             selectedHex: null,
             selectedCard: null,
+            ultimoDetalhe: null,
             clockSince: null,
             isTimerRunning: true
           }));
@@ -295,12 +327,14 @@ export const useGameStore = create<GameStore>()(
             sandboxMode: false,
             isPvP: false,
             selectedHex: null,
-            selectedCard: null
+            selectedCard: null,
+            ultimoDetalhe: null
           });
         }
       },
       selectedHex: null,
       selectedCard: null,
+      ultimoDetalhe: null,
       targetHex: null,
       selectedAbility: null,
       inspectedItem: null,
@@ -405,15 +439,31 @@ export const useGameStore = create<GameStore>()(
       isHandVisible: true,
       toggleHand: () => set(state => ({ isHandVisible: !state.isHandVisible })),
 
-      isCardDetailsVisible: true,
-      toggleCardDetails: () => set(state => ({ isCardDetailsVisible: !state.isCardDetailsVisible })),
+      isCardDetailsExpanded: false,
+      toggleCardDetails: () => set(state => ({ isCardDetailsExpanded: !state.isCardDetailsExpanded })),
 
       setSandboxMode: (enabled) => set({ sandboxMode: enabled }),
 
-      setSelectedHex: (hex) => set({ selectedHex: hex, targetHex: null, selectedAbility: null }),
+      // A memória é a última PEÇA ou CARTA escolhida. Escolher o que não é
+      // nenhuma das duas (casa vazia no Sandbox) ou largar a escolha no ✕ /
+      // Escape limpa — é a saída do painel, que toda seleção precisa ter (§4).
+      // As AÇÕES não passam por aqui: elas limpam `selectedHex` com `set`
+      // direto, e é por isso que a memória sobrevive ao ataque.
+      setSelectedHex: (hex) => set(state => {
+        const peca = hex && Object.entries(state.boardUnits).find(
+          ([, u]) => u.position.q === hex.q && u.position.r === hex.r,
+        );
+        return {
+          selectedHex: hex, targetHex: null, selectedAbility: null,
+          ultimoDetalhe: peca ? { tipo: 'unidade' as const, id: peca[0] } : null,
+        };
+      }),
       cursorHex: null,
       setCursorHex: (hex) => set({ cursorHex: hex }),
-      setSelectedCard: (cardId) => set({ selectedCard: cardId, selectedHex: null, targetHex: null, selectedAbility: null }),
+      setSelectedCard: (cardId) => set({
+        selectedCard: cardId, selectedHex: null, targetHex: null, selectedAbility: null,
+        ultimoDetalhe: cardId ? { tipo: 'carta', id: cardId } : null,
+      }),
       setTargetHex: (hex) => set({ targetHex: hex }),
       setSelectedAbility: (ability) => set({ selectedAbility: ability }),
       setInspectedItem: (item) => set({ inspectedItem: item }),

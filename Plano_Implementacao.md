@@ -370,6 +370,90 @@ arrasto, não coberta).
 > perto de 374×413. É mudança de desenho, não de margem.
 
 
+### 7.8-D O tabuleiro em pé, o HUD centrado e o leque da mão — **FEITO**
+
+Três relatos do celular, um deles medido nos dois sentidos antes de virar
+qualquer coisa.
+
+**A grade escolhe a orientação pela FORMA da caixa.** `orientacaoParaCaixa`
+(`board/HexUtils.ts`) compara as duas projeções e devolve a que rende a casa
+maior ali: topo chato no celular, bico para cima no desktop. Não é ponto de
+corte por tela — é a conta de qual encosta mais tarde na borda que limita.
+Medido: celular 390×760 passou de **363×328 para 367×406** px (43% → 53% da
+altura, casa de 60 → 67 px, +28% de área); desktop 1280×800 ficou **igual**
+(609×550), porque ali a grade em pé encolheria a casa de 49,5 para 44,9 px.
+O hexágono da MARCA não acompanha: o padrão de `pontosHexagono*` segue bico
+para cima, e há teste cobrando isso junto com o favicon.
+
+**O meio do HUD virou coluna de grade** (`minmax(0,1fr) auto minmax(0,1fr)`).
+Era uma fila com o botão de sair na frente, e o bloco do turno nascia 46 px à
+direita do centro, com o painel do p2 vazando 7 px para fora da tela. Para o
+conteúdo caber de verdade nas colunas laterais, no celular a medalha some e a
+mana vira número ao lado de um ponto (seis pontos custavam 88 px por lado).
+Medido a 390, 360 e 1280: centro do bloco exatamente no centro da tela, nada
+transbordando, em todas as fases do turno.
+
+**A mão virou leque.** Com quatro cartas a quarta ficava fora da tela; rolar
+resolvia o transbordo mas escondia. Agora a caixa de cada carta encolhe e a
+carta passa por cima da vizinha, como numa mão de verdade — a última não
+encolhe, para a da ponta aparecer inteira. Medido a 390: 4 cartas expõem 86 px
+cada, 5 expõem 65, 6 expõem 52, todas na tela e todas clicáveis.
+`npm run cliques` aprendeu a diferença entre carta tapada pela vizinha (o
+desenho) e carta tapada por painel (o defeito), e cobra 44 px de alvo exposto.
+
+Testes: as duas projeções, a escolha de orientação por caixa, a família de
+ângulos da casa nova, o padrão da marca intacto e a navegação por teclado nas
+DUAS orientações. Suíte em 311 testes no cliente, 239 no motor.
+
+### 7.8-E Uma grade só, a barra no rodapé e o menu que cabe — **FEITO**
+
+A 7.8-D deixava a orientação do tabuleiro ser escolhida pela forma da tela.
+Passou a ser UMA, de topo chato, por decisão de identidade: o tabuleiro é a
+cara do jogo e tem que ser o mesmo em toda tela. O custo foi medido e quase
+todo recuperado no `viewBox` e na reserva de baixo.
+
+- **Topo chato em toda tela.** Saem `orientacaoParaCaixa`, o `ResizeObserver`
+  do `HexMap`, o estado de orientação e as três tabelas por orientação do
+  `HexGrid`; fica `GIRO_DO_TABULEIRO` e uma `hexToPixel`. Desktop 526×582
+  (lado 48,0 contra 50,0 de antes), celular 367×406.
+- **O detalhe da carta sai do meio do tabuleiro no celular.** Era 240×317 no
+  centro-esquerda, e comia o clique das três casas de destino do Rei. Virou
+  barra na faixa que a mão desocupa — 0 casas cobertas —, com a carta inteira
+  a um toque.
+- **O menu cabe, e quando não cabe ele rola.** A 360×640 o "Como jogar"
+  ficava cortado e o feedback, fora da tela; a 390×760 o copyright encostava
+  no "Como jogar" (2px). Agora fecha em 760px exatos a 390, e rola abaixo
+  disso.
+
+### 7.8-F O cursor acompanhando o tabuleiro — **FEITO**
+
+O selo do cursor BLOQUEADO (PR #19) nascia de `pontosHexagono(9)`, que usa o
+padrão da marca: um selo de bico para cima sobre uma casa de topo chato.
+Passou a ler `GIRO_DO_TABULEIRO`, que mudou de `board/HexUtils.ts` para
+`art/tokens.ts` — `art/` não importa de `board/`, e o giro é aparência. O
+corte do selo anda junto, porque corre de vértice a vértice; das três
+direções do topo chato só a horizontal lê como proibição a 28px.
+
+### 7.8-G O painel que não pisca, e o feedback fora da partida — **FEITO**
+
+Dois relatos de quem jogava no computador ("a carta fica aparecendo e sumindo"
+e "não preciso ver a carta do inimigo, só cliquei nele para atacar") eram **um
+defeito só**. Medido em três cliques: toda ação limpa `selectedHex`, o painel
+apaga no instante em que tinha mais o que dizer, o vazio lê como "o clique não
+pegou", e o clique seguinte no inimigo acende a carta DELE.
+
+- `ultimoDetalhe` no store (vista pura, fora do `GameState` e do `persist`):
+  guarda REFERÊNCIA da última peça ou carta escolhida, e o painel relê
+  `boardUnits` — vida sempre a de agora, peça morta cai fora sozinha. As ações
+  limpam com `set` direto e a memória sobrevive; os setters limpam, e é assim
+  que o ✕ e o Escape continuam sendo a saída.
+- O corte do detalhe foi de 768 (`md`) para 1024 (`lg`): a 780 a carta cobria
+  duas casas e comia o clique delas. Medido: 0 casas cobertas a 1024/1120/1280.
+- O "Feedback Beta" saiu da partida (escorregava 336px quando o painel abria
+  na mesma coluna) e ficou só no menu, nos dois tamanhos de tela.
+
+Dez testes novos; `npm run cliques` verde nas quatro telas.
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

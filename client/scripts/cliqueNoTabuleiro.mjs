@@ -58,35 +58,60 @@ const TELAS = [
  * Carta rolada para fora da faixa não conta: ela está a um arrasto de
  * distância, não coberta. Por isso cada ponto é testado só se cair DENTRO da
  * parte visível da faixa.
+ *
+ * E a mão é um LEQUE: quando não cabem lado a lado, as cartas se sobrepõem
+ * de propósito, como numa mão de verdade — a de cima é a da direita. Carta
+ * tapada pela VIZINHA não é defeito; o que seria defeito é ela não sobrar
+ * nenhuma faixa para o dedo. Então a pergunta vira a certa: cada carta expõe
+ * um pedaço CLICÁVEL de pelo menos `ALVO_MINIMO` px, e esse pedaço responde
+ * de verdade a `elementFromPoint`? Qualquer outra coisa por cima — painel,
+ * botão flutuante — continua reprovando como antes.
  */
-const cartasCobertas = (page) => page.evaluate(() => {
+const ALVO_MINIMO = 44; // o mínimo de toque confortável, em px
+
+const cartasCobertas = (page) => page.evaluate((ALVO_MINIMO) => {
   const fora = [];
   const faixa = document.querySelector('.mao-rolante');
   const janela = faixa ? faixa.getBoundingClientRect() : null;
   const visivel = (x, y) => !janela || (x >= janela.left && x <= janela.right && y >= janela.top && y <= janela.bottom);
-  for (const carta of document.querySelectorAll('[data-carta]')) {
+  const cartas = [...document.querySelectorAll('[data-carta]')];
+
+  cartas.forEach((carta, i) => {
     const id = carta.getAttribute('data-carta');
     const caixa = carta.getBoundingClientRect();
-    if (caixa.width < 4 || caixa.height < 4) continue;
-    for (const [fx, fy] of [[0.5, 0.15], [0.5, 0.5], [0.5, 0.85], [0.85, 0.5]]) {
-      const x = caixa.x + caixa.width * fx;
+    if (caixa.width < 4 || caixa.height < 4) return;
+
+    // Quanto desta carta a VIZINHA de cima deixa à mostra.
+    const vizinha = cartas[i + 1]?.getBoundingClientRect();
+    const exposto = vizinha ? Math.min(caixa.width, vizinha.left - caixa.left) : caixa.width;
+    if (exposto < ALVO_MINIMO) {
+      fora.push({ carta: id, ponto: 'faixa exposta', cobertaPor: `só ${Math.round(exposto)}px de alvo (mínimo ${ALVO_MINIMO})` });
+      return;
+    }
+
+    // Os pontos de prova ficam DENTRO da faixa exposta, não no meio da
+    // carta: no leque, o meio da carta é legitimamente da vizinha.
+    const meio = caixa.left + Math.min(exposto, caixa.width) / 2;
+    for (const [x, fy] of [[meio, 0.15], [meio, 0.5], [meio, 0.85], [caixa.left + 6, 0.5]]) {
       const y = caixa.y + caixa.height * fy;
       if (!visivel(x, y)) continue;
       const no = document.elementFromPoint(x, y);
       if (no && no.closest('[data-carta]') === carta) continue;
       const botao = no && no.closest('button');
+      const outra = no && no.closest('[data-carta]');
       fora.push({
         carta: id,
-        ponto: `${Math.round(fx * 100)}%,${Math.round(fy * 100)}%`,
+        ponto: `x=${Math.round(x - caixa.left)}px,${Math.round(fy * 100)}%`,
         cobertaPor: botao
-          ? `botão "${(botao.getAttribute('title') || botao.textContent || '?').trim().slice(0, 24)}"`
+          ? `botão "${(botao.getAttribute('title') || botao.getAttribute('aria-label') || botao.textContent || '?').trim().slice(0, 24)}"`
+          : outra ? `carta ${outra.getAttribute('data-carta')} (leque fora de ordem)`
           : (no ? no.tagName : 'nada'),
       });
       break;
     }
-  }
+  });
   return fora;
-});
+}, ALVO_MINIMO);
 
 /**
  * A faixa da mão cabe na tela?

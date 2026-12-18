@@ -4,6 +4,7 @@ import type { HexCoordinates } from 'shared';
 import { hexToPixel, HEX_SIZE } from '../board/HexUtils';
 import { DURACAO, SUAVIZACAO, tempo } from '../art/motion';
 import { LATAO, ANGULOS, pontosHexagono } from '../art/tokens';
+import { GIRO_DO_TABULEIRO } from '../board/HexUtils';
 
 /**
  * A CONJURAÇÃO: cinco maneiras de um feitiço acontecer numa casa.
@@ -39,6 +40,8 @@ interface Props {
 
 export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
   const centro = hexToPixel(alvo);
+  // O hexágono do efeito é o da CASA, não o da marca: ele é desenhado em
+  // cima dela e tem que assentar.
 
   if (variante === 'elo') {
     const de = hexToPixel(origem ?? alvo);
@@ -67,7 +70,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
         <>
           {/* O corpo que cai: hexágono, como tudo aqui. */}
           <motion.polygon
-            points={pontosHexagono(RAIO_CASA * 0.42)}
+            points={pontosHexagono(RAIO_CASA * 0.42, GIRO_DO_TABULEIRO)}
             fill={LATAO.base}
             initial={{ y: -HEX_SIZE * 6, scale: 1.6, opacity: 0 }}
             animate={{ y: 0, scale: 0.8, opacity: [0, 1, 1, 0] }}
@@ -75,7 +78,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
           />
           {/* A onda do impacto, já no chão. */}
           <motion.polygon
-            points={pontosHexagono(RAIO_CASA)}
+            points={pontosHexagono(RAIO_CASA, GIRO_DO_TABULEIRO)}
             fill="none" stroke={LATAO.claro} strokeWidth={HEX_SIZE * 0.06}
             initial={{ scale: 0.2, opacity: 0 }}
             animate={{ scale: [0.2, 0.2, 1.5], opacity: [0, 1, 0] }}
@@ -109,7 +112,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
             />
           ))}
           <motion.polygon
-            points={pontosHexagono(RAIO_CASA * 0.9)}
+            points={pontosHexagono(RAIO_CASA * 0.9, GIRO_DO_TABULEIRO)}
             fill="none" stroke={LATAO.base} strokeWidth={HEX_SIZE * 0.05}
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: 1, opacity: [0, 1, 0] }}
@@ -121,7 +124,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
       {variante === 'bencao' && (
         <g>
           <motion.polygon
-            points={pontosHexagono(RAIO_CASA * 0.75)}
+            points={pontosHexagono(RAIO_CASA * 0.75, GIRO_DO_TABULEIRO)}
             fill="none" stroke={LATAO.claro} strokeWidth={HEX_SIZE * 0.05}
             initial={{ scale: 1.5, opacity: 0 }}
             animate={{ scale: 0.85, opacity: [0, 1, 0] }}

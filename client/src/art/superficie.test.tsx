@@ -11,6 +11,7 @@ import { render, cleanup } from '@testing-library/react';
 import {
   CHANFRO, CORTE_TAN, ANGULOS, PEDRA, TEMAS, TEMA_PADRAO,
   corteCss, pontosHexagono, pontosHexagonoChanfrado, sombraDePeca, SOMBRA_PECA,
+  BICO_PARA_CIMA, TOPO_CHATO, CHANFRO_TILE,
 } from './tokens';
 import { aplicarTema, PERNA_DO_CORTE, varTema, temaAtual } from './tema';
 import { Fundo } from './Fundo';
@@ -43,7 +44,7 @@ function angulosDasArestas(points: string): number[] {
 }
 
 describe('o corte de 30°, uma geometria só', () => {
-  it('o hexágono do tile só tem arestas nos ângulos permitidos', () => {
+  it('o hexágono da MARCA só tem arestas nos ângulos permitidos', () => {
     // Um hexágono de bico para cima tem arestas verticais (90°) e inclinadas
     // a ±30° — as três direções que o chanfro depois herda.
     expect(angulosDasArestas(pontosHexagono(100))).toEqual([30, 90, 150]);
@@ -56,6 +57,22 @@ describe('o corte de 30°, uma geometria só', () => {
     const angs = angulosDasArestas(pontosHexagonoChanfrado(100));
     expect(angs).toEqual([0, 30, 60, 90, 120, 150]);
     angs.forEach(a => expect(ANGULOS).toContain(a as (typeof ANGULOS)[number]));
+  });
+
+  it('a CASA do tabuleiro é de topo chato — e a marca NÃO acompanha', () => {
+    // As duas orientações são o mesmo hexágono girado 30°, então as arestas
+    // da casa caem na outra metade da mesma família: 0°, 60° e 120°.
+    expect(angulosDasArestas(pontosHexagono(100, TOPO_CHATO))).toEqual([0, 60, 120]);
+    expect(angulosDasArestas(pontosHexagonoChanfrado(100, CHANFRO, TOPO_CHATO)))
+      .toEqual([0, 30, 60, 90, 120, 150]);
+
+    // E o padrão continua sendo o da marca. Esta linha é a rede do favicon:
+    // quem trocar o padrão para girar o tabuleiro gira o logotipo junto, e
+    // `client/public/favicon.svg` passa a divergir do vetor.
+    expect(pontosHexagono(100)).toBe(pontosHexagono(100, BICO_PARA_CIMA));
+    expect(pontosHexagono(100)).not.toBe(pontosHexagono(100, TOPO_CHATO));
+    expect(pontosHexagonoChanfrado(100, CHANFRO_TILE))
+      .not.toBe(pontosHexagonoChanfrado(100, CHANFRO_TILE, TOPO_CHATO));
   });
 
   it('o chanfro come a fração declarada do lado, metade por canto', () => {

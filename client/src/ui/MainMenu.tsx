@@ -268,8 +268,21 @@ export const MainMenu: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Main content — two-column on md+, single column on mobile ── */}
-      <div className="relative z-10 h-full flex flex-col md:flex-row items-center justify-center gap-0 md:gap-12 lg:gap-20 px-4 md:px-12 lg:px-20 pt-16">
+      {/* ── Main content — two-column on md+, single column on mobile ──
+          A coluna ROLA no celular, e não é zelo preventivo: medido, ela tem
+          565px de conteúdo mais 64 de folga no alto, e numa tela de 360×640
+          passava 62px do fim — com `overflow-hidden` no invólucro, o "Como
+          jogar" ficava CORTADO e o botão de feedback, fora da tela. A 390×760
+          sobravam 2px entre ele e o copyright.
+
+          O padrão é `min-h-full` por dentro de quem rola, e NÃO
+          `justify-center` em quem rola: com `flex-col justify-center`, o que
+          não cabe transborda para CIMA e some — o topo some sem barra de
+          rolagem para alcançá-lo. Com `min-h-full` o filho ocupa a tela
+          quando sobra espaço (e aí centra) e cresce quando falta (e aí
+          rola). */}
+      <div className="relative z-10 h-full overflow-y-auto overscroll-contain md:overflow-visible">
+      <div className="min-h-full flex flex-col md:flex-row items-center justify-center gap-0 md:gap-12 lg:gap-20 px-4 md:px-12 lg:px-20 pt-12 md:pt-16 pb-3 md:pb-0">
 
         {/* LEFT — Hero art. Continua raster: é a dívida 2 da §7, e a fase 7.8
             a troca por um lockup vetorial. */}
@@ -299,8 +312,12 @@ export const MainMenu: React.FC = () => {
           initial={{ opacity: 0, x: 24 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.55, ease: 'easeOut', delay: 0.08 }}
-          className="flex flex-col w-full max-w-sm md:max-w-[320px] lg:max-w-[360px]"
-          style={{ gap: ESPACO.md }}
+          // O vão sai da CLASSE, não do `style`: no celular a coluna inteira
+          // tem 565px de conteúdo, e 4px a menos em cada um dos seis vãos é
+          // o que faz o copyright caber na tela sem rolar. Em `style` não dá
+          // para variar por tamanho de tela — e estilo inline ganha de
+          // classe, então os dois juntos não funcionariam.
+          className="flex flex-col w-full max-w-sm md:max-w-[320px] lg:max-w-[360px] gap-2 md:gap-3"
         >
           <div className="md:hidden text-center">
             <Rotulo tamanho={TIPO.micro} style={{ color: varTema('molduraTexto') }}>
@@ -367,10 +384,15 @@ export const MainMenu: React.FC = () => {
             </button>
           </div>
         </motion.div>
-      </div>
 
-      <div className="absolute bottom-4 left-0 right-0 flex justify-center z-10 pointer-events-none">
-        <Rotulo tamanho={10}>{t.copyright}</Rotulo>
+        {/* O copyright é FILHO do fluxo no celular e fixo no desktop. Era
+            `absolute bottom-4` sempre: numa tela curta o menu chegava nele,
+            e os dois textos se encostavam sem erro nenhum — medido, 2px entre
+            o "Como jogar" e o "© 2026". No fluxo não existe encostar. */}
+        <div className="flex justify-center z-10 pointer-events-none w-full pt-4 md:pt-0 md:fixed md:bottom-4 md:inset-x-0">
+          <Rotulo tamanho={10}>{t.copyright}</Rotulo>
+        </div>
+      </div>
       </div>
     </div>
   );
