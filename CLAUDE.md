@@ -103,6 +103,8 @@ client/src/
   art/Icone.tsx            os ícones do CHROME (menu, tutorial, botões).
                            NÃO é arte de jogo — ver §4
   ui/cartaDados.ts         id de carta → o que a carta mostra. UMA vez
+  ui/cartaMedidas.ts       os três tamanhos da carta, em dado puro —
+                           a grade de cartas lê a largura daqui
   ui/Carta.tsx             a carta: um componente, três tamanhos, três telas
   ui/Painel.tsx            a superfície cortada a 30°. Duas camadas: a aresta
                            é desenho, porque clip-path come o `border`
@@ -219,6 +221,14 @@ metade destes defeitos de volta uma segunda vez.
   (`ui/cartaDados.ts`). `dadosDaUnidade` existe à parte porque a Muralha em
   campo tem `cardId: 'spl_muralha'`. Tipo de carta se diz pelo CORTE e pela
   FAIXA, nunca por cor de fundo.
+- **A CARTA TEM UMA PROPORÇÃO, E É UMA SÓ**: `PROPORCAO_DA_CARTA` = 1,4
+  (pôquer), piso de altura em `ui/Carta.tsx` e largura de desenho em
+  `ui/cartaMedidas.ts`. Quem monta grade de cartas mede a COLUNA pela carta
+  (`repeat(auto-fill, minmax(larguraDaCarta(...), 1fr))`), nunca a carta pela
+  coluna: `esticar` dentro de colunas fixas dá largura por fora e altura por
+  dentro, e a proporção fica sem dono — foi assim que o construtor chegou a
+  242×201, uma carta DEITADA. `esticar` é só para contêiner que MANDA na
+  largura (a barra de detalhe do celular).
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
 - **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** — `GIRO_DO_TABULEIRO` em
@@ -269,6 +279,12 @@ metade destes defeitos de volta uma segunda vez.
   ação principal e urgência = latão; moldura e texto = chaves `moldura*`. O par
   verde/roxo está APOSENTADO, inclusive no texto dos logs — há varredura
   (`ui/corDeJogador.test.ts`).
+- **FORMA NÃO SEPARA SOZINHA A 22px.** O custo de mana (hexágono) e a
+  contagem de cópias (quadrado cortado) eram os dois de LATÃO, nos dois
+  cantos de cima da carta, e liam como o mesmo par de números dourados.
+  Latão é RECURSO; quantas cópias estão na receita é CHROME do construtor, e
+  veste `moldura*`. Antes de confiar só na forma, pergunte em que tamanho o
+  sinal existe de verdade — é a mesma lição do selo do cursor a 28px.
 - **SINAL É FORMA, NÃO COR**, e sobrevive a `grayscale(1)`. Realce novo precisa
   de forma própria e de `data-realce` no nó. **Estado é da PEÇA, não da casa**:
   desenha no anel, com glifo em `art/BuffGlyph.tsx`.

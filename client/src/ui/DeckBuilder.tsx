@@ -20,6 +20,7 @@ import {
 import { useGameStore } from '../store/gameStore';
 import { translations } from './translations';
 import { Carta } from './Carta';
+import { larguraDaCarta } from './cartaMedidas';
 import { dadosDaCarta } from './cartaDados';
 import { Botao } from './Botao';
 import { Titulo, Rotulo } from './Tipografia';
@@ -60,7 +61,29 @@ const Secao: React.FC<{
         {de} / {ate}
       </span>
     </div>
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" style={{ gap: ESPACO.sm }}>
+    {/*
+      A COLUNA SE MEDE PELA CARTA, não a carta pela coluna.
+
+      Era `grid-cols-2 sm:grid-cols-3 lg:grid-cols-4` com a carta `esticar`:
+      num monitor de 1280 a coluna dava 242px e a carta obedecia, enquanto a
+      altura continuava vindo do conteúdo (201px). Resultado medido: 242×201,
+      razão 0,83 — uma carta DEITADA, e ninguém tinha escolhido isso. No
+      celular a mesma carta dava 175×201 (1,15). A mesma carta, quatro
+      proporções na mesma build (ver `PROPORCAO_DA_CARTA` em `art/tokens.ts`).
+
+      Com `auto-fill` e um trilho que começa na largura de DESENHO, o número
+      de colunas é o que couber e a carta fica do tamanho que foi desenhada em
+      qualquer tela. O `1fr` no topo da faixa só reparte a sobra do fim da
+      linha; a carta não estica dentro dela, porque não recebe mais `esticar`.
+    */}
+    <div
+      className="grid"
+      style={{
+        gap: ESPACO.sm,
+        gridTemplateColumns: `repeat(auto-fill, minmax(${larguraDaCarta('media')}px, 1fr))`,
+        justifyItems: 'center',
+      }}
+    >
       {children}
     </div>
   </section>
@@ -167,7 +190,6 @@ export const DeckBuilder: React.FC = () => {
                   dados={dados}
                   rotulos={t}
                   tamanho="media"
-                  esticar
                   copias={herois.filter(x => x === h.id).length}
                   selecionada={herois.includes(h.id)}
                   onClick={() => alternarHeroi(h.id)}
@@ -186,7 +208,6 @@ export const DeckBuilder: React.FC = () => {
                   dados={dados}
                   rotulos={t}
                   tamanho="media"
-                  esticar
                   selecionada={artefatos.includes(a.id)}
                   onClick={() => alternarUnico(a.id, artefatos, setArtefatos)}
                 />
@@ -204,7 +225,6 @@ export const DeckBuilder: React.FC = () => {
                   dados={dados}
                   rotulos={t}
                   tamanho="media"
-                  esticar
                   selecionada={feiticos.includes(sp.id)}
                   onClick={() => alternarUnico(sp.id, feiticos, setFeiticos)}
                 />

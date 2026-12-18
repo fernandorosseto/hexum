@@ -454,6 +454,27 @@ pegou", e o clique seguinte no inimigo acende a carta DELE.
 
 Dez testes novos; `npm run cliques` verde nas quatro telas.
 
+### 7.8-H A proporção da carta, e o selo que se confundia com a mana — **FEITO**
+
+Três relatos no construtor de baralho, e o terceiro era uma pergunta:
+"já existe um padrão para as proporções?". Medido: **não existia**, e a mesma
+carta tinha quatro proporções na mesma build — 1,42 na mão, 1,28 no detalhe,
+1,15 no construtor do celular e **0,83 no do desktop**, que é uma carta
+deitada que ninguém escolheu.
+
+- `PROPORCAO_DA_CARTA = 1,4` (pôquer) em `art/tokens.ts`, como PISO de altura.
+  Depois: 1,399–1,418 em todo lugar e em toda tela.
+- `ui/cartaMedidas.ts`: as medidas saem do componente para dado puro, porque
+  a grade de cartas precisa da largura de desenho. A coluna se mede pela
+  carta (`auto-fill` + `minmax`), e não a carta pela coluna.
+- A última linha da regra se apaga quando há mais texto — por máscara
+  condicional (33/33 na sonda), porque alargar não resolve: 30/33 cortam a
+  158px e 19/33 ainda cortam a 210px.
+- O selo de cópias sai do latão e veste `moldura*`: latão é recurso, e mana é
+  recurso; contagem de cópias é chrome do construtor.
+
+Oito testes novos.
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

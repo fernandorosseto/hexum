@@ -740,3 +740,104 @@ que ninguém aperta no meio de um turno. Saiu; o botão de atalhos desceu de
 `bottom-16` para `bottom-4` e a coluna esquerda ficou com uma coisa só. O link
 continua no MENU, onde a pessoa está entre partidas: no alto no desktop e
 debaixo de "Como jogar" no celular. Há varredura de fonte para que não volte.
+
+---
+
+## A carta que ninguém tinha mandado deitar (Fase 7.8-H)
+
+Três relatos, olhando o construtor de baralho:
+
+> "a cor da mana se confunde com o número de cartas, e tô achando as cartas
+> muito largas. É interessante, ou já existe um padrão para as proporções de
+> cartas, tiles, etc?"
+
+A terceira é a que importa, e a resposta medida foi **não existe** — e o
+estrago estava à vista:
+
+| onde | tamanho | razão altura/largura |
+| --- | --- | --- |
+| mão | 92×131 | 1,42 |
+| detalhe | 232×296 | 1,28 |
+| construtor, celular | 175×201 | 1,15 |
+| **construtor, desktop** | **242×201** | **0,83** |
+
+A última é uma carta **deitada**, e ninguém escolheu isso. Veio de uma
+combinação que parece inocente nos dois lados:
+
+- `MEDIDAS` (`ui/Carta.tsx`) declarava só a **largura**, e a altura caía do
+  conteúdo — nome + janela + faixa + três linhas de regra;
+- o construtor mandava a carta `esticar` dentro de `grid-cols-2 sm:3 lg:4`,
+  então a **largura** virava a da coluna (242px num monitor de 1280).
+
+Largura por fora, altura por dentro, e a proporção no meio **sem dono**. Nem
+`Carta.tsx` nem `DeckBuilder.tsx` estavam errados sozinhos: a proporção não
+era de ninguém porque não estava escrita em lugar nenhum.
+
+O detalhe que fecha o diagnóstico: o tamanho `media` foi desenhado com 158px
+de largura e **nunca tinha aparecido na tela**, porque todo uso dele estica.
+Um valor declarado, versionado e nunca visto.
+
+### As outras proporções já tinham dono
+
+É por isso que só a carta derivou. A CASA sai da matemática do hexágono (topo
+chato de raio r mede 2r × √3r, razão 0,866, em `board/HexUtils.ts`); o GLIFO
+sai da `GRADE` de 24; o texto sai de `TIPO`; o espaço sai de `ESPACO`. A carta
+era o único objeto do jogo cuja forma dependia de quem a renderizava.
+
+`PROPORCAO_DA_CARTA = 1,4` é a carta de pôquer (2,5 × 3,5 polegadas) — e não
+foi escolha de gosto: a carta da MÃO já estava em 1,42 **por acaso**, e é a
+que se vê mais. É **piso**, não gaiola: a carta nunca fica mais baixa que
+largura × 1,4 e pode passar disso quando a regra é longa.
+
+Depois: **1,399 a 1,418** em todo lugar, em todas as telas.
+
+### O piso não empurra sozinho
+
+Pôr `minHeight` no nó raiz não bastou. A carta é três camadas — raiz, borda,
+face — e a sobra do piso ficava **por baixo** da face, como uma tira de borda
+exposta embaixo. As duas camadas internas precisaram de `flex: 1` para
+crescer; aí a sobra vai para o rodapé de stats, que já tinha `margin-top:
+auto`. A carta respira embaixo em vez de esticar a janela. Há teste.
+
+### Alargar não conserta texto longo
+
+Com a carta de volta aos 158px, quase toda regra passou a cortar. Medi antes
+de reagir:
+
+| largura | altura | regra cortada |
+| --- | --- | --- |
+| 158 | 221 | **30/33** |
+| 176 | 246 | 25/33 |
+| 190 | 266 | 23/33 |
+| 210 | 294 | 19/33 |
+
+Mesmo a 210px — larga a ponto de reabrir o relato original — 19 das 33 ainda
+cortam. **O texto é longo, não a caixa é estreita.** Alargar a carta para
+caber regra é pagar o preço errado: a §6 fixa três linhas justamente para a
+grade ter uma altura só.
+
+O que faltava não era espaço, era **dizer que cortou**. A última linha se
+apaga por máscara — e por máscara, não por degradê de cor: numa máscara só o
+alfa conta, então `currentColor` serve e nenhum arquivo de `ui/` nomeia tinta
+(que é o que `ui/superficie.test.ts` varre).
+
+E a máscara é **condicional**, medida com `scrollHeight` contra
+`clientHeight`. A primeira versão era incondicional e ficou bonita — mas
+mentia nas 3 cartas que cabem, apagando uma frase que tinha terminado. Isso é
+a §4 outra vez: realce não mente. Sonda de navegador: 33/33 acertos, 30
+mascaradas.
+
+### Forma não separa sozinha a 22px
+
+O primeiro relato, e o mais simples: o custo de mana (hexágono) e a contagem
+de cópias (quadrado cortado) eram **os dois de latão**, nos dois cantos de
+cima da mesma carta. A forma distingue — e a 22px, lidos de relance, viram o
+mesmo par de números dourados.
+
+Latão é **recurso** (§4), e mana é recurso. Quantas cópias eu pus na receita
+não é dado da carta: é chrome do construtor. Então o selo veste `moldura*`, a
+mesma paleta dos rótulos e das bordas da tela, com aresta porque ele encosta
+metade na carta clara e metade na moldura escura.
+
+É a mesma lição do selo do cursor da 7.8-F, por outro caminho: **pergunte em
+que tamanho o sinal existe de verdade** antes de confiar na forma.
