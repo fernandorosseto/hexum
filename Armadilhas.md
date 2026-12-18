@@ -1011,3 +1011,67 @@ frente. A espera virou `RITMO.anuncioDeFim` (600ms: cobre o golpe de 120 e a
 queda do corpo de 320, e ainda sobra antes dos 2000 da tela de resultado), e
 não existe com a animação desligada, onde não há agendador nenhum para
 esperar.
+
+## A formação que o peão não cabia mais (Fase 7.11)
+
+### O sintoma
+
+Nenhum. Nada quebrou, nada deu erro, nenhum teste reprovou. A partida abria e
+funcionava. Só que o Rei abria na PONTA da própria formação e um Lanceiro
+nascia em cima dele, na casa da coluna.
+
+### Por que isso virou problema sem ninguém mexer nela
+
+A formação era de antes da 7.10, quando o Lanceiro ainda andava por distância
+e não nomeava eixo nenhum. Com a peça virando peão — anda na COLUNA, 1 casa —,
+a casa logo acima do Rei deixou de ser uma casa qualquer:
+
+- é a **única vizinha do Rei que fica no meio dos dois flancos**, e portanto a
+  casa natural de invocação;
+- e é a casa para onde o Lanceiro **não** anda, porque ele anda na coluna
+  DELE, não na do Rei.
+
+Ou seja: a peça que estava lá era a que menos tinha o que fazer ali, e ela
+tapava justamente o que o Rei precisava. A regra mudou numa fase, a
+consequência apareceu na geometria de outra, e entre as duas não havia nada
+que ligasse uma coisa à outra — nem teste, nem documento.
+
+### A correção
+
+A cunha, na PONTA do tabuleiro: Rei na casa que se sobressai na base — o fim
+da coluna do meio —, um Lanceiro em cada diagonal dele, coluna livre no meio.
+
+```
+       0,2          ← a casa da COLUNA, vazia: é por ela que o Rei invoca
+ -1,3       1,2     ← as duas diagonais do Rei
+       0,3
+```
+
+No p1 isso lê ↖ e ↗; no p2, que é a coordenada negada (`0,-3` com `1,-3` e
+`-1,-2`), lê ↙ e ↘.
+
+A ponta encaixa porque ela tem **só três vizinhas dentro do tabuleiro**, que é
+exatamente o tamanho da cunha: as duas de canto para os Lanceiros e a do meio
+livre. O preço é real e está medido no teste: ali o Rei tem UMA casa de
+invocação, não duas.
+
+### A armadilha que fica
+
+**O teste não procura as setas de um dos lados.** Foi a primeira versão que eu
+escrevi, e ela passava — porque eu tinha construído a formação errada e depois
+escrito o teste que a descrevia. Uma seta literal descreve o p1 e mente sobre o
+p2; pior, ela trava a posição em vez de travar a FORMA, e qualquer giro futuro
+da grade vai fazer o teste falhar pelo motivo errado (ou passar pelo motivo
+errado).
+
+O que o teste cobra é o que a forma SIGNIFICA:
+
+- cada Lanceiro é vizinho do Rei, numa diagonal rasa, nunca na coluna;
+- um tem `q` menor que o do Rei e o outro `q` maior — um de cada lado;
+- existe **exatamente uma** casa vizinha dos três, ela é a da coluna, está
+  vazia, e está mais perto do centro do tabuleiro que o Rei;
+- o p2 é o p1 com a coordenada negada.
+
+É a mesma lição da entrada ["O eixo que girou junto com o
+tabuleiro"](#o-eixo-que-girou-junto-com-o-tabuleiro-fase-710): o que se trava é
+a direção na tela e o papel da casa, não a letra nem a seta.

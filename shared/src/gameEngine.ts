@@ -178,13 +178,30 @@ export function createInitialState(recipes?: { p1?: DeckRecipe; p2?: DeckRecipe 
     boardUnits: {}
   };
 
-  addInitialUnit(state, p1Id, 'hero_balduino', { q: -2, r: 3, s: -1 });
-  addInitialUnit(state, p1Id, 'hero_elcid', { q: -2, r: 2, s: 0 });
-  addInitialUnit(state, p1Id, 'hero_elcid', { q: -1, r: 2, s: -1 });
+  // A CUNHA. O Rei atrás e um Lanceiro em cada diagonal dele — a da esquerda e
+  // a da direita, AS DUAS para o lado do tabuleiro —, com a casa da COLUNA
+  // vazia no meio dos dois. No topo chato cada casa tem três vizinhas acima
+  // (↖ ↑ ↗) e três abaixo: os Lanceiros ficam nas duas de canto, o Rei na
+  // ponta de trás, e a do meio fica livre — é por ela que o Rei invoca, e é
+  // para ela que cada Lanceiro NÃO anda (ele anda na própria coluna).
+  //
+  // Antes da 7.11 um Lanceiro nascia na coluna do Rei, bem em cima dele. Isso
+  // ficou torto quando a peça virou peão na 7.10: ele tapava a casa de
+  // invocação, e o Rei abria a partida na ponta da formação em vez de atrás
+  // dela.
+  // O Rei nasce na PONTA: a casa que se sobressai na base do tabuleiro, embaixo
+  // de todas as outras. Com o topo chato ela é o fim da coluna do meio
+  // (`q = 0`), e o tabuleiro tem uma em cada extremidade — uma para cada lado.
+  // Ela tem só TRÊS vizinhas dentro do tabuleiro (↖ ↑ ↗), que é exatamente o
+  // tamanho da cunha: os Lanceiros nas duas de canto e a coluna livre no meio.
+  addInitialUnit(state, p1Id, 'hero_balduino', { q: 0, r: 3, s: -3 });
+  addInitialUnit(state, p1Id, 'hero_elcid', { q: -1, r: 3, s: -2 });
+  addInitialUnit(state, p1Id, 'hero_elcid', { q: 1, r: 2, s: -3 });
 
-  addInitialUnit(state, p2Id, 'hero_leonidas', { q: 2, r: -3, s: 1 });
-  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 2, r: -2, s: 0 });
-  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 1, r: -2, s: 1 });
+  // O p2 é o giro de 180° do p1 (coordenadas negadas): a mesma cunha, virada.
+  addInitialUnit(state, p2Id, 'hero_leonidas', { q: 0, r: -3, s: 3 });
+  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 1, r: -3, s: 2 });
+  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: -1, r: -2, s: 3 });
 
   drawInitialHand(state, p1Id);
   drawInitialHand(state, p2Id);

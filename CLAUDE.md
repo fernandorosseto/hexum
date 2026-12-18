@@ -225,6 +225,16 @@ metade destes defeitos de volta uma segunda vez.
   na tela, e a peça mudou de caráter sem ninguém ter mexido nela.
   `movimentoDasPecas.test.ts` trava a forma pela DIREÇÃO NA TELA, não pela
   letra, para que o próximo giro falhe em vez de passar batido.
+- **A FORMAÇÃO INICIAL É UMA CUNHA NA PONTA, E MORA EM UM LUGAR SÓ**
+  (`createInitialState`). O Rei na casa que se sobressai — o fim da coluna do
+  meio, `(0,3)` e `(0,-3)` —, um Lanceiro em cada diagonal dele, e a casa da
+  COLUNA vazia entre os dois. A ponta tem só TRÊS vizinhas dentro do
+  tabuleiro, que é o tamanho exato da cunha, e por isso o Rei abre a partida
+  com UMA casa de invocação, não duas. Desde que o Lanceiro virou peão (7.10),
+  nascer na coluna do Rei era tapar justamente essa casa. O p2 é a coordenada
+  negada, então a mesma cunha lê ↖/↗ no p1 e ↙/↘ no p2: o teste trava a FORMA
+  (uma diagonal de cada lado, coluna livre no meio, apontando para dentro),
+  não as setas de um dos lados.
 - **`Mago` é apelido de `Alquimista`.** Não existe unidade `Mago` invocável.
 
 ### A regra mora em um lugar só

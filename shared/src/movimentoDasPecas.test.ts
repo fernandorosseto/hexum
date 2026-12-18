@@ -23,9 +23,9 @@
 // ============================================================
 import { describe, it, expect } from 'vitest';
 import { makeState, makeUnit, hex } from './testUtils';
-import { moveTo, attack, getValidMoveCoordinates } from './gameEngine';
+import { moveTo, attack, getValidMoveCoordinates, createInitialState } from './gameEngine';
 import { getHexDistance, isInsideBoard, isDiagonal } from './hexMath';
-import { UNIT_BEHAVIORS } from './unitBehaviors';
+import { UNIT_BEHAVIORS, ehColuna, ehDiagonalRasa } from './unitBehaviors';
 
 const CENTRO = hex(0, 0);
 
@@ -254,4 +254,136 @@ describe('helper e motor concordam, casa por casa', () => {
       }
     });
   }
+});
+
+// ============================================================
+//  A FORMAÇÃO INICIAL: A CUNHA
+//
+//  O Rei atrás e um Lanceiro em cada diagonal dele — a da esquerda e a da
+//  direita —, com a casa da COLUNA vazia entre as duas. No topo chato cada
+//  casa tem três vizinhas de um lado (↖ ↑ ↗, ou ↙ ↓ ↘ do outro): os Lanceiros
+//  ficam nas de canto e a do meio fica livre.
+//
+//  Mesma pergunta do resto desta suíte, aplicada a quem nasce onde: a forma se
+//  diz pela DIREÇÃO NA TELA, não pela letra do eixo. Por isso o teste não
+//  procura `↖`/`↗` literais — esses são do p1, e o p2 é o giro de 180°, onde a
+//  mesma cunha lê `↙`/`↘`. O que vale para os dois é a FORMA: uma diagonal de
+//  cada lado, a coluna livre no meio, apontando para dentro do tabuleiro.
+// ============================================================
+describe('a formação inicial: a cunha, com o Rei atrás e a coluna livre', () => {
+  const inicial = () => {
+    const estado = createInitialState();
+    const de = (p: string) => Object.values(estado.boardUnits).filter((u) => u.playerId === p);
+    const rei = (p: string) => de(p).find((u) => u.unitClass === 'Rei')!;
+    const lanceiros = (p: string) => de(p).filter((u) => u.unitClass === 'Lanceiro');
+    const vazia = (h: { q: number; r: number }) =>
+      !Object.values(estado.boardUnits).some((u) => u.position.q === h.q && u.position.r === h.r);
+    return { estado, de, rei, lanceiros, vazia };
+  };
+
+  it('o Rei nasce na PONTA: o fim da coluna do meio, a casa que se sobressai', () => {
+    const { rei } = inicial();
+    for (const p of ['p1', 'p2']) {
+      const r = rei(p).position;
+      // Coluna do meio (`q = 0`), no extremo do tabuleiro: é a única casa a
+      // essa distância do centro com `q` zerado — uma em cada ponta.
+      expect(r.q).toBe(0);
+      expect(getHexDistance(CENTRO, r)).toBe(3);
+      // E ela tem só três vizinhas dentro do tabuleiro: o tamanho da cunha.
+      expect(casas().filter((h) => getHexDistance(r, h) === 1)).toHaveLength(3);
+    }
+  });
+
+  it('cada lado abre com exatamente um Rei e dois Lanceiros', () => {
+    const { de, rei, lanceiros } = inicial();
+    for (const p of ['p1', 'p2']) {
+      expect(de(p)).toHaveLength(3);
+      expect(rei(p)).toBeTruthy();
+      expect(lanceiros(p)).toHaveLength(2);
+    }
+  });
+
+  it('os dois Lanceiros estão nas DIAGONAIS do Rei — um à esquerda, outro à direita', () => {
+    const { rei, lanceiros } = inicial();
+    for (const p of ['p1', 'p2']) {
+      const r = rei(p).position;
+      const lados = lanceiros(p).map((l) => {
+        // Vizinho do Rei...
+        expect(getHexDistance(r, l.position)).toBe(1);
+        // ...numa diagonal rasa, e NÃO na coluna (que é por onde ele anda).
+        expect(ehDiagonalRasa(r, l.position)).toBe(true);
+        expect(ehColuna(r, l.position)).toBe(false);
+        // `q` é a coluna, e no topo chato ela é o eixo horizontal da tela:
+        // q menor é esquerda, q maior é direita.
+        return Math.sign(l.position.q - r.q);
+      });
+      expect(lados.slice().sort()).toEqual([-1, 1]);
+    }
+  });
+
+  it('a casa da COLUNA fica vazia no meio da cunha, e é vizinha dos dois Lanceiros', () => {
+    const { rei, lanceiros, vazia } = inicial();
+    for (const p of ['p1', 'p2']) {
+      const r = rei(p).position;
+      const [a, b] = lanceiros(p).map((l) => l.position);
+
+      // Os dois Lanceiros estão a 2 um do outro: entre eles cabe uma casa.
+      expect(getHexDistance(a, b)).toBe(2);
+
+      // E ela é a da COLUNA do Rei, do lado do tabuleiro — a única vizinha
+      // dele que é vizinha dos dois ao mesmo tempo.
+      const meio = casas().filter(
+        (h) =>
+          getHexDistance(r, h) === 1 &&
+          getHexDistance(a, h) === 1 &&
+          getHexDistance(b, h) === 1,
+      );
+      expect(meio).toHaveLength(1);
+      expect(ehColuna(r, meio[0])).toBe(true);
+      expect(vazia(meio[0])).toBe(true);
+      // Aponta para DENTRO: está mais perto do centro do que o Rei.
+      expect(getHexDistance(CENTRO, meio[0])).toBeLessThan(getHexDistance(CENTRO, r));
+    }
+  });
+
+  it('a cunha do p1 e a do p2 são a MESMA forma, girada 180°', () => {
+    const { de } = inicial();
+    for (const u of de('p1')) {
+      const espelho = de('p2').find(
+        (o) => o.position.q === -u.position.q && o.position.r === -u.position.r,
+      );
+      expect([u.unitClass, espelho?.unitClass]).toEqual([u.unitClass, u.unitClass]);
+    }
+    // E as direções vistas do Rei são opostas, par a par.
+    const dirs = (p: string) => {
+      const r = de(p).find((u) => u.unitClass === 'Rei')!.position;
+      return de(p)
+        .filter((u) => u.unitClass === 'Lanceiro')
+        .map((l) => direcao({ q: l.position.q - r.q, r: l.position.r - r.r }))
+        .sort();
+    };
+    expect(dirs('p1')).toEqual(['↖', '↗']);
+    expect(dirs('p2')).toEqual(['↘', '↙']);
+  });
+
+  it('todas as seis peças caem dentro do tabuleiro, em casas distintas', () => {
+    const { estado } = inicial();
+    const todas = Object.values(estado.boardUnits);
+    expect(todas).toHaveLength(6);
+    for (const u of todas) expect(isInsideBoard(u.position)).toBe(true);
+    expect(new Set(todas.map((u) => `${u.position.q},${u.position.r}`)).size).toBe(6);
+  });
+
+  it('a casa de invocação do Rei é a da coluna — na ponta, é a única que sobra', () => {
+    const { rei, vazia } = inicial();
+    for (const p of ['p1', 'p2']) {
+      const r = rei(p).position;
+      const livres = casas().filter((h) => getHexDistance(r, h) === 1 && vazia(h));
+      // A ponta tem três vizinhas e os Lanceiros ocupam duas: resta a do meio.
+      // Se um dia a formação sair da ponta isto vira ">= 1" — o que não pode
+      // é chegar a ZERO, porque aí o Rei abre a partida sem poder invocar.
+      expect(livres).toHaveLength(1);
+      expect(ehColuna(r, livres[0])).toBe(true);
+    }
+  });
 });
