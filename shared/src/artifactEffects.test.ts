@@ -127,13 +127,35 @@ describe('os efeitos valem NO MOTOR, não só na tabela', () => {
     expect(() => convert(cenario(['art_corcel']), 'cle', 'cav')).toThrow();
   });
 
-  it('o Corcel dá a terceira casa ao Cavaleiro', () => {
+  // O Cavaleiro ficou DE FORA do Corcel no movimento, e isso é consequência de
+  // o L ser uma FORMA e não uma distância: `maxMoveDist` não tem onde entrar
+  // numa regra que diz "exatamente 2, na diagonal". Antes o Corcel lhe dava a
+  // terceira casa em linha reta; hoje a linha reta é a Investida, que tem
+  // alcance próprio (3) e não lê o artefato. Para o Cavaleiro o Corcel segue
+  // valendo pela outra metade da carta: imunidade a conversão. Está aberto —
+  // se for para o Corcel voltar a mexer nele, o lugar é o alcance da Investida.
+  it('o Corcel NÃO estende o L do Cavaleiro: forma não tem alcance', () => {
     const cenario = (arts: string[]) => makeState([
       makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: hex(0, 0), equippedArtifacts: arts })
     ]);
-
+    // (3,0) é linha reta: nem com Corcel, porque o movimento normal é só o L.
     expect(() => moveTo(cenario([]), 'cav', hex(3, 0))).toThrow();
-    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(3, 0))).not.toThrow();
+    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(3, 0))).toThrow();
+    // E o L continua valendo, com Corcel ou sem.
+    expect(() => moveTo(cenario([]), 'cav', hex(1, 1))).not.toThrow();
+    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(1, 1))).not.toThrow();
+  });
+
+  it('o Corcel dá a segunda casa a quem anda por DISTÂNCIA', () => {
+    // O Arqueiro agora só anda na diagonal, então o Corcel o estende ao longo
+    // dessa mesma diagonal — não abre direção nova.
+    const cenario = (arts: string[]) => makeState([
+      makeUnit({ id: 'arq', playerId: 'p1', unitClass: 'Arqueiro', position: hex(0, 0), equippedArtifacts: arts })
+    ]);
+    expect(() => moveTo(cenario([]), 'arq', hex(2, -2))).toThrow();
+    expect(() => moveTo(cenario(['art_corcel']), 'arq', hex(2, -2))).not.toThrow();
+    // a coluna continua proibida, com Corcel e tudo
+    expect(() => moveTo(cenario(['art_corcel']), 'arq', hex(0, 1))).toThrow();
   });
 
   it('o Tomo limpa veneno na virada do turno', () => {

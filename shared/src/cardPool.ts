@@ -121,7 +121,7 @@ export const CARD_POOL: CardDefinition[] = [
     manaCost: 2,
     set: 'base',
     name: { en: 'War Steed', pt: 'Corcel de Guerra' },
-    description: { en: 'Allows moving 2 hexes. Knights gain immunity to conversion.', pt: 'Permite mover 2 hexágonos. Cavaleiros ganham imunidade a conversão.' },
+    description: { en: 'Allows moving 2 hexes (not the Knight, whose L is a shape, not a range). Knights gain immunity to conversion.', pt: 'Permite mover 2 hexágonos (menos o Cavaleiro, cujo L é forma e não alcance). Cavaleiros ganham imunidade a conversão.' },
   },
   {
     id: 'art_coroa',

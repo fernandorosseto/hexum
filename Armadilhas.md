@@ -740,3 +740,274 @@ que ninguém aperta no meio de um turno. Saiu; o botão de atalhos desceu de
 `bottom-16` para `bottom-4` e a coluna esquerda ficou com uma coisa só. O link
 continua no MENU, onde a pessoa está entre partidas: no alto no desktop e
 debaixo de "Como jogar" no celular. Há varredura de fonte para que não volte.
+
+---
+
+## A carta que ninguém tinha mandado deitar (Fase 7.8-H)
+
+Três relatos, olhando o construtor de baralho:
+
+> "a cor da mana se confunde com o número de cartas, e tô achando as cartas
+> muito largas. É interessante, ou já existe um padrão para as proporções de
+> cartas, tiles, etc?"
+
+A terceira é a que importa, e a resposta medida foi **não existe** — e o
+estrago estava à vista:
+
+| onde | tamanho | razão altura/largura |
+| --- | --- | --- |
+| mão | 92×131 | 1,42 |
+| detalhe | 232×296 | 1,28 |
+| construtor, celular | 175×201 | 1,15 |
+| **construtor, desktop** | **242×201** | **0,83** |
+
+A última é uma carta **deitada**, e ninguém escolheu isso. Veio de uma
+combinação que parece inocente nos dois lados:
+
+- `MEDIDAS` (`ui/Carta.tsx`) declarava só a **largura**, e a altura caía do
+  conteúdo — nome + janela + faixa + três linhas de regra;
+- o construtor mandava a carta `esticar` dentro de `grid-cols-2 sm:3 lg:4`,
+  então a **largura** virava a da coluna (242px num monitor de 1280).
+
+Largura por fora, altura por dentro, e a proporção no meio **sem dono**. Nem
+`Carta.tsx` nem `DeckBuilder.tsx` estavam errados sozinhos: a proporção não
+era de ninguém porque não estava escrita em lugar nenhum.
+
+O detalhe que fecha o diagnóstico: o tamanho `media` foi desenhado com 158px
+de largura e **nunca tinha aparecido na tela**, porque todo uso dele estica.
+Um valor declarado, versionado e nunca visto.
+
+### As outras proporções já tinham dono
+
+É por isso que só a carta derivou. A CASA sai da matemática do hexágono (topo
+chato de raio r mede 2r × √3r, razão 0,866, em `board/HexUtils.ts`); o GLIFO
+sai da `GRADE` de 24; o texto sai de `TIPO`; o espaço sai de `ESPACO`. A carta
+era o único objeto do jogo cuja forma dependia de quem a renderizava.
+
+`PROPORCAO_DA_CARTA = 1,4` é a carta de pôquer (2,5 × 3,5 polegadas) — e não
+foi escolha de gosto: a carta da MÃO já estava em 1,42 **por acaso**, e é a
+que se vê mais. É **piso**, não gaiola: a carta nunca fica mais baixa que
+largura × 1,4 e pode passar disso quando a regra é longa.
+
+Depois: **1,399 a 1,418** em todo lugar, em todas as telas.
+
+### O piso não empurra sozinho
+
+Pôr `minHeight` no nó raiz não bastou. A carta é três camadas — raiz, borda,
+face — e a sobra do piso ficava **por baixo** da face, como uma tira de borda
+exposta embaixo. As duas camadas internas precisaram de `flex: 1` para
+crescer; aí a sobra vai para o rodapé de stats, que já tinha `margin-top:
+auto`. A carta respira embaixo em vez de esticar a janela. Há teste.
+
+### Alargar não conserta texto longo
+
+Com a carta de volta aos 158px, quase toda regra passou a cortar. Medi antes
+de reagir:
+
+| largura | altura | regra cortada |
+| --- | --- | --- |
+| 158 | 221 | **30/33** |
+| 176 | 246 | 25/33 |
+| 190 | 266 | 23/33 |
+| 210 | 294 | 19/33 |
+
+Mesmo a 210px — larga a ponto de reabrir o relato original — 19 das 33 ainda
+cortam. **O texto é longo, não a caixa é estreita.** Alargar a carta para
+caber regra é pagar o preço errado: a §6 fixa três linhas justamente para a
+grade ter uma altura só.
+
+O que faltava não era espaço, era **dizer que cortou**. A última linha se
+apaga por máscara — e por máscara, não por degradê de cor: numa máscara só o
+alfa conta, então `currentColor` serve e nenhum arquivo de `ui/` nomeia tinta
+(que é o que `ui/superficie.test.ts` varre).
+
+E a máscara é **condicional**, medida com `scrollHeight` contra
+`clientHeight`. A primeira versão era incondicional e ficou bonita — mas
+mentia nas 3 cartas que cabem, apagando uma frase que tinha terminado. Isso é
+a §4 outra vez: realce não mente. Sonda de navegador: 33/33 acertos, 30
+mascaradas.
+
+### Forma não separa sozinha a 22px
+
+O primeiro relato, e o mais simples: o custo de mana (hexágono) e a contagem
+de cópias (quadrado cortado) eram **os dois de latão**, nos dois cantos de
+cima da mesma carta. A forma distingue — e a 22px, lidos de relance, viram o
+mesmo par de números dourados.
+
+Latão é **recurso** (§4), e mana é recurso. Quantas cópias eu pus na receita
+não é dado da carta: é chrome do construtor. Então o selo veste `moldura*`, a
+mesma paleta dos rótulos e das bordas da tela, com aresta porque ele encosta
+metade na carta clara e metade na moldura escura.
+
+É a mesma lição do selo do cursor da 7.8-F, por outro caminho: **pergunte em
+que tamanho o sinal existe de verdade** antes de confiar na forma.
+
+### E a correção criou a segunda metade do problema
+
+Tirar o latão resolveu a confusão com a mana e abriu outra, relatada na
+mesma hora: *"escolheu uma cor escura pro fundo de onde mostra a quantidade
+de cartas selecionadas, mas aí o fundo da página também é preto"*.
+
+Estava certo, e a conta diz por quê. O selo ficou em `molduraAlta` = PEDRA[800]
+= `#1B2027`; a página do construtor é `moldura` = PEDRA[900] = `#14181D`.
+Luminância relativa: 27,5 contra 23,5 — **quatro pontos**. E o selo mora em
+`top:-6, right:-6`, ou seja, **quase todo fora da carta**. Quem o lê não é a
+carta clara: é a página. Ele só aparecia no pedaço que encavala o topo branco,
+e nesse pedaço lia como um buraco.
+
+O erro de raciocínio foi escolher a cor pensando na superfície que o selo
+*decora* em vez da superfície sobre a qual ele é *desenhado*. Sinal que
+encavala duas superfícies tem que separar das **duas**.
+
+Cinco variantes renderizadas lado a lado no construtor, no tamanho real:
+
+| variante | fundo | contra a página | contra o topo branco |
+| --- | --- | --- | --- |
+| `molduraAlta` (o de então) | PEDRA[800] | some | lê como buraco |
+| PEDRA[600] | `#2E3742` | fraco | fraco |
+| `molduraAresta` | PEDRA[400] | bom | bom |
+| **`molduraTextoFraco`** | **PEDRA[300]** | **bom** | **bom** |
+| `molduraTexto` | PEDRA[50] | ótimo | vira botão de fechar |
+
+Ficou **`molduraTextoFraco`** com texto `moldura`: PEDRA[300] (`#8E9AA8`) no
+tema claro e PEDRA[200] no escuro — nos dois, o cinza do meio. PEDRA[400]
+servia igual, mas não existe chave de tema que dê PEDRA[400] no tema claro, e
+cravar o valor reprova na varredura de cor. O branco separa mais e por isso
+mesmo não serve: vira a coisa mais clara do canto superior direito, que é
+exatamente onde mora um botão de fechar.
+
+Medido depois: 152,4 contra 23,5 de luminância — **129 pontos**, contra os
+quatro de antes. O teste em `ui/proporcaoDaCarta.test.tsx` cobra a separação
+nos **dois** temas, não só no padrão, e cobra o nome da variável
+(`moldura-texto-fraco`) para que a próxima troca de tinta tenha que passar
+pela conta.
+
+## O eixo que girou junto com o tabuleiro (Fase 7.10)
+
+> *"Outra coisa que mudou na alteração do hexágono e que não pensamos nas
+> consequências foi na movimentação das peças, mas acho que ficou até melhor,
+> só vai precisar de ajuste."*
+
+A 7.8-D trocou a orientação da grade de bico para cima para topo chato, e a
+entrada daquela fase diz, com todas as letras, que o jogo não sabe disso:
+`hexMath` é cúbico, e vizinhança, distância e linha de visão não perguntam
+para que lado o hexágono aponta. Isso continua verdade. O que passou batido é
+que **uma peça não falava em distância nem em vizinhança: falava em LETRA DE
+EIXO.**
+
+O Lanceiro era `unit.position.r === target.r` → proibido, no movimento e no
+ataque. Com a grade de bico para cima, `r` travado era a **fileira
+horizontal**, e a regra lia como "nunca anda de lado, só avança ou recua" —
+peão, limpo. Ao virar topo chato, o mesmo `r` travado virou uma **diagonal
+rasa de 30°**, e a regra passou a dizer "este Lanceiro não anda para
+cima-esquerda nem para baixo-direita", que não quer dizer nada para ninguém.
+
+Nenhum teste pegou, e não havia como pegar: todos os 239 testes do motor
+falavam em coordenada cúbica, que é exatamente o nível em que **nada mudou**.
+A regra continuou fazendo o que sempre fez. O que mudou foi o que ela
+SIGNIFICA, e significado mora na tela.
+
+### A conta que explica
+
+Com `hexToPixel` de topo chato (`x = 1,5q`, `y = √3(r + q/2)`):
+
+| eixo travado | antes (bico p/ cima) | depois (topo chato) |
+| --- | --- | --- |
+| **q** | diagonal | **↑↓ a coluna vertical** |
+| **r** | **↔ a fileira horizontal** | **↖↘ diagonal rasa** |
+| **s** | diagonal | **↗↙ diagonal rasa** |
+
+Tudo girou 90°. Como só o Lanceiro nomeava eixo, só ele girou.
+
+Há um detalhe que quase virou o segundo erro: os exércitos **avançam na
+diagonal ↗↙** (o p1 nasce embaixo à esquerda, o p2 em cima à direita), então
+"frente e trás" tinha duas leituras defensáveis — o eixo do avanço ou a
+coluna da tela. Perguntar custou uma pergunta; adivinhar custaria a peça
+inteira, porque é motor, helper de realce, IA, teste e documento.
+
+### O que ficou
+
+- **Lanceiro**: anda na coluna (↑↓, 1 casa), bate nas 4 diagonais (até 2).
+  Andar e bater em eixos **disjuntos** — ele nunca bate para onde anda.
+- **Arqueiro**: o espelho. Anda **só** nas diagonais; juntos, os dois cobrem
+  as seis direções sem sobrar nem repetir. O ataque não mudou.
+- **Cavaleiro**: o L. São as **seis casas a distância 2 na diagonal do
+  hexágono** — as MESMAS que o Salto do Assassino alcança. A diferença entre
+  as duas peças deixou de ser o destino e passou a ser o **caminho**.
+
+A regra passou a viver em `ehColuna` e `ehDiagonalRasa`, que são o único
+lugar do motor onde a regra encosta na orientação — e
+`movimentoDasPecas.test.ts` trava a forma pela **direção na tela**, não pela
+letra do eixo, convertendo a casa em ângulo com a mesma conta de
+`hexToPixel`. Se alguém girar a grade de novo, a suíte falha em vez de
+deixar uma peça mudar de caráter sozinha.
+
+### O L que anda, e os dois desvios
+
+Num hexágono, "um passo e outro virando 60°" chega ao destino por **dois
+caminhos**, não um — as duas casas vizinhas tanto da origem quanto do
+destino. Como o Cavaleiro **anda** o L (não pula; quem pula é o Assassino, e
+o Salto dele é habilidade, que passa por cima), bastou decidir o que fazer
+com os dois: exigir **um** livre, e ele contorna; exigir **os dois**, e ele
+fica travado no meio do tabuleiro, que é justamente onde deveria ser mais
+perigoso. Ficou um.
+
+E o Corcel de Guerra caiu fora do Cavaleiro sem que ninguém tenha decidido
+isso: `maxMoveDist` não tem onde entrar numa regra que diz "exatamente 2, na
+diagonal". **Forma não tem alcance.** Para o Cavaleiro sobrou a outra metade
+da carta (imunidade a conversão); está anotado no teste e na descrição, e o
+lugar de reverter, se for o caso, é o alcance da Investida.
+
+## A partida que acabava em silêncio, e em inglês (Fase 7.10)
+
+> *"o rei morre o log tá só em inglês e não tem o motivo da derrota no log
+> após o rei morrer, precisa colocar"*
+
+Dois defeitos relatados numa frase só, e eles têm causas diferentes.
+
+**O inglês.** `addCombatLog` (motor) sempre traduziu: ele lê `state.language`
+e escolhe. Mas `addLog` (store) recebe **texto pronto**, então quem chama é
+quem tem que escolher o idioma — e a linha de fim de turno estava cravada:
+
+```ts
+get().addLog(`${pId === 'p1' ? 'Blue' : 'Red'}'s turn ended.`, pId);
+```
+
+É **a linha mais repetida do log**, uma por turno. Sozinha ela bastava para a
+narração inteira parecer não traduzida, mesmo com todo o resto em português —
+e o relato veio exatamente quando o rei morreu, porque é aí que a pessoa para
+e lê o log. A rendição tinha o mesmo defeito. A reprodução foi direta: o
+mesmo ataque com `language: 'pt'` e com `'en'`, lendo `logs` pelos dois
+caminhos.
+
+(De quebra, o `'Blue' : 'Red'` cravado era o mesmo bug da §4 que já tinha
+aposentado o verde/roxo do texto do log: cor de jogador saindo de dois
+lugares. Virou `ladoDoJogador`.)
+
+**O silêncio.** A partida terminava sem dizer nada. `winner` e `winReason`
+entravam no estado, a tela de resultado subia, e o log — que é a narração do
+que aconteceu — parava no meio de um ataque qualquer. Quem fechasse a tela
+para reler o tabuleiro ficava sem saber por que acabou.
+
+Terminar partida acontece em **quatro** lugares (morte do rei no ataque,
+morte do rei por feitiço, relógio zerado, rendição), espalhados entre o motor
+e dois arquivos de store. Escrever a linha nos quatro é a forma exata do bug
+da §3.2 — a mesma regra em lugares que saem de sincronia. O anúncio foi para
+uma **inscrição única na transição de fase**, que é para isso que
+`subscribeWithSelector` já estava no store.
+
+E aí apareceu o terceiro defeito, que só existe por causa da separação
+simulação/apresentação: o anúncio saía **antes** do golpe.
+
+```
+🏁 Fim de partida — O Rei caiu. Azul venceu.
+O impacto do Cavaleiro atingiu o Rei com força: 1 de dano. 💀 O Rei sucumbiu.
+```
+
+O estado de jogo já é final quando o wrapper volta (§4), então a fase vira
+`GAME_OVER` no instante do clique — enquanto o log do ataque é escrito lá
+dentro do agendador, junto do baque. O log contava a partida de trás para
+frente. A espera virou `RITMO.anuncioDeFim` (600ms: cobre o golpe de 120 e a
+queda do corpo de 320, e ainda sobra antes dos 2000 da tela de resultado), e
+não existe com a animação desligada, onde não há agendador nenhum para
+esperar.

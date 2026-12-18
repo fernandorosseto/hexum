@@ -454,6 +454,54 @@ pegou", e o clique seguinte no inimigo acende a carta DELE.
 
 Dez testes novos; `npm run cliques` verde nas quatro telas.
 
+### 7.8-H A proporção da carta, e o selo que se confundia com a mana — **FEITO**
+
+Três relatos no construtor de baralho, e o terceiro era uma pergunta:
+"já existe um padrão para as proporções?". Medido: **não existia**, e a mesma
+carta tinha quatro proporções na mesma build — 1,42 na mão, 1,28 no detalhe,
+1,15 no construtor do celular e **0,83 no do desktop**, que é uma carta
+deitada que ninguém escolheu.
+
+- `PROPORCAO_DA_CARTA = 1,4` (pôquer) em `art/tokens.ts`, como PISO de altura.
+  Depois: 1,399–1,418 em todo lugar e em toda tela.
+- `ui/cartaMedidas.ts`: as medidas saem do componente para dado puro, porque
+  a grade de cartas precisa da largura de desenho. A coluna se mede pela
+  carta (`auto-fill` + `minmax`), e não a carta pela coluna.
+- A última linha da regra se apaga quando há mais texto — por máscara
+  condicional (33/33 na sonda), porque alargar não resolve: 30/33 cortam a
+  158px e 19/33 ainda cortam a 210px.
+- O selo de cópias sai do latão e veste `moldura*`: latão é recurso, e mana é
+  recurso; contagem de cópias é chrome do construtor. E veste o cinza do MEIO
+  (`molduraTextoFraco`), não o escuro: o selo mora em `top:-6, right:-6`, quase
+  todo FORA da carta, então quem o lê é a página — e `molduraAlta` sobre
+  `moldura` dava quatro pontos de luminância. Agora dá 129, nos dois temas.
+
+Nove testes novos.
+
+### 7.10 O movimento das peças, e o fim de partida que não se anunciava — **FEITO**
+
+O giro da grade da 7.8-D (bico para cima → topo chato) não mudou regra
+nenhuma no motor, mas mudou o que uma regra SIGNIFICA na tela — e só o
+Lanceiro nomeava um eixo pela letra, então só ele girou junto. Aproveitou-se
+para redesenhar as três peças de movimento.
+
+- **Lanceiro**: peão. Anda na coluna (↑↓, 1 casa), bate nas 4 diagonais (até
+  2). Andar e bater em eixos disjuntos.
+- **Arqueiro**: o espelho — anda só nas diagonais. Os dois cobrem as seis
+  direções sem repetir. Ataque inalterado.
+- **Cavaleiro**: o L. As seis casas a distância 2 na diagonal, as MESMAS do
+  Salto do Assassino: o que separa as peças é o caminho, não o destino. Num
+  hexágono o L tem dois desvios, e basta um livre.
+- **Investida exclusiva**: ou anda e ataca, ou investe. Dado na behavior
+  (`especialConsomeOTurno`), não `if` de classe no redutor.
+- O **Corcel** deixou de estender o Cavaleiro: forma não tem alcance. Aberto.
+- **Log**: a linha de fim de turno estava cravada em inglês — a mais repetida
+  do log, e sozinha bastava para a narração parecer não traduzida. E a
+  partida acabava em silêncio: o anúncio do motivo virou inscrição única na
+  transição de fase, com `RITMO.anuncioDeFim` para entrar DEPOIS do golpe.
+
+Trinta testes novos (22 de movimento, 8 de fim de partida).
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

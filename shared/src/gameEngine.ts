@@ -548,7 +548,13 @@ export function moveTo(state: GameState, unitId: string, targetPosition: HexCoor
   if (useSpecial) {
     if (unit.abilityCooldown > 0) throw new RuleError('ability_on_cooldown');
     if (unit.buffs.some(b => b.type === 'rooted')) throw new RuleError('rooted_no_impact');
-    
+    // Habilidade que anda E bate custa o turno inteiro da peça: ela não se
+    // soma ao movimento nem ao ataque normais. Quem já gastou um dos dois
+    // nesta rodada não investe mais.
+    if (UNIT_BEHAVIORS[unit.unitClass].especialConsomeOTurno && (!unit.canMove || !unit.canAttack)) {
+      throw new RuleError('special_needs_full_turn');
+    }
+
     const cost = unit.unitClass === 'Cavaleiro' ? 3 : (unit.unitClass === 'Assassino' ? 3 : 0);
     const player = newState.players[unit.playerId];
     if (player.mana < cost) throw new RuleError('not_enough_mana_ability');
@@ -579,6 +585,7 @@ export function moveTo(state: GameState, unitId: string, targetPosition: HexCoor
 
   unit.position = targetPosition;
   unit.canMove = false;
+  if (useSpecial && UNIT_BEHAVIORS[unit.unitClass].especialConsomeOTurno) unit.canAttack = false;
   return newState;
 }
 
@@ -668,6 +675,12 @@ export function attack(state: GameState, attackerId: string, targetId: string, u
   if (useSpecial) {
     if (attacker.abilityCooldown > 0) throw new RuleError('ability_on_cooldown');
     if (attacker.buffs.some(b => b.type === 'rooted')) throw new RuleError('rooted_no_impact');
+    // Mesma regra do lado do ataque: a Investida é o turno inteiro da peça.
+    // Sem isto o Cavaleiro andava as duas casas do L e AINDA investia três,
+    // que é alcance 5 numa rodada.
+    if (UNIT_BEHAVIORS[attacker.unitClass].especialConsomeOTurno && (!attacker.canMove || !attacker.canAttack)) {
+      throw new RuleError('special_needs_full_turn');
+    }
 
     const cost = attacker.unitClass === 'Cavaleiro' ? 3 : (attacker.unitClass === 'Assassino' ? 3 : 0);
     const player = newState.players[attacker.playerId];
@@ -716,6 +729,9 @@ export function attack(state: GameState, attackerId: string, targetId: string, u
 
   if (newState.boardUnits[attackerId]) {
     newState.boardUnits[attackerId].canAttack = false;
+    // A Investida JÁ é o deslocamento da peça (ela pousa ao lado do alvo), e
+    // por isso leva o movimento junto.
+    if (useSpecial && behavior.especialConsomeOTurno) newState.boardUnits[attackerId].canMove = false;
   }
   return cleanupDeaths(newState);
 }

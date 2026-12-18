@@ -171,6 +171,72 @@ export function handleUnitDeath(state: GameState, unit: Unit): void {
  * Usado pelos helpers `isValidMovePosition` para que os realces da UI batam
  * exatamente com o que `moveTo` aceita.
  */
+/**
+ * O L DO CAVALEIRO ESTÁ BLOQUEADO?
+ *
+ * O L é "um passo, e outro virando 60°", e num hexágono isso dá SEMPRE dois
+ * caminhos até a mesma casa — as duas casas vizinhas tanto da origem quanto do
+ * destino. Como o Cavaleiro ANDA o L (não pula; quem pula é o Assassino, e o
+ * Salto dele é habilidade), basta que UM dos dois esteja livre: com um corpo
+ * de um lado ele contorna pelo outro, e só fica preso quando os dois estão
+ * ocupados. Exigir os dois livres faria dele uma peça travada no meio do
+ * tabuleiro, que é onde ele deveria ser mais perigoso.
+ *
+ * Casa fora do tabuleiro não é caminho: para quem está na borda, um dos dois
+ * desvios não existe, e o L fica dependendo só do que sobrou.
+ */
+export function caminhoDoLBloqueado(
+  state: GameState,
+  unit: Unit,
+  destino: HexCoordinates,
+): boolean {
+  if (artifactHas(unit, 'ignoresBlockedPath')) return false;
+  const desvios = getHexNeighbors(unit.position).filter(
+    (meio) =>
+      isInsideBoard(meio) && getHexDistance(meio, destino) === 1,
+  );
+  if (desvios.length === 0) return true;
+  return desvios.every((meio) =>
+    Object.values(state.boardUnits).some(
+      (u) => u.position.q === meio.q && u.position.r === meio.r,
+    ),
+  );
+}
+
+/**
+ * OS TRÊS EIXOS DO HEXÁGONO, E COMO ELES CAEM NA TELA.
+ *
+ * `hexMath` é cúbico e não sabe para que lado o hexágono aponta — mas o
+ * tabuleiro é de TOPO CHATO em toda tela (`GIRO_DO_TABULEIRO`, §4), e com essa
+ * projeção os três eixos caem assim:
+ *
+ *   q travado  →  ↑↓  a COLUNA vertical
+ *   r travado  →  ↖↘  diagonal rasa (30°)
+ *   s travado  →  ↗↙  diagonal rasa (30°)
+ *
+ * O Lanceiro é a única peça cuja regra nomeia um eixo, e por isso é a única
+ * que GIRA junto com o tabuleiro. Quando a grade era de bico para cima, `r`
+ * travado era a fileira HORIZONTAL e a regra de então ("r tem que mudar") lia
+ * como "nunca anda de lado". Ao virar topo chato a mesma regra passou a
+ * proibir duas diagonais, que não quer dizer nada. Se a orientação mudar de
+ * novo, é aqui que se corrige — e em nenhum outro lugar, porque todas as
+ * outras peças falam em distância, vizinhança ou `isLine`, que não têm lado.
+ */
+export function ehColuna(a: HexCoordinates, b: HexCoordinates): boolean {
+  return a.q === b.q;
+}
+
+/**
+ * As duas diagonais rasas: `isLine` em qualquer eixo MENOS a coluna.
+ *
+ * Travar `q` é a coluna; travar `r` ou `s` são as duas diagonais. Como dois
+ * hexágonos distintos não podem ter dois eixos travados ao mesmo tempo,
+ * "está em linha E a coluna mudou" é exatamente "está numa das diagonais".
+ */
+export function ehDiagonalRasa(a: HexCoordinates, b: HexCoordinates): boolean {
+  return isLine(a, b) && a.q !== b.q;
+}
+
 export function maxMoveDistFor(unit: Unit, baseMove: number): number {
   return baseMove + artifactMods(unit).moveRange;
 }
@@ -198,6 +264,18 @@ export function bloqueiaCaminho(
 // ══════════════════════════════════════════════
 
 export interface UnitBehavior {
+  /**
+   * A habilidade especial desta classe consome o TURNO INTEIRO da peça?
+   *
+   * A Investida do Cavaleiro anda E bate numa tacada só, então ela não pode
+   * ser somada ao andar e bater normais: ou ele anda e ataca, ou ele investe.
+   * Fica como DADO na behavior — e não como `if (unitClass === 'Cavaleiro')`
+   * dentro do redutor — porque é a mesma razão da §4 sobre `passives`: quem
+   * crava a classe no redutor obriga a próxima peça com habilidade assim a
+   * descobrir este `if` por acidente. `moveTo` e `attack` leem a flag.
+   */
+  especialConsomeOTurno?: boolean;
+
   validateMove(unit: Unit, target: HexCoordinates, dist: number, maxMoveDist: number, state: GameState, useSpecial?: boolean): void;
   isValidMovePosition(unit: Unit, targetPos: HexCoordinates, dist: number, state: GameState, useSpecial?: boolean): boolean;
   validateAttack(attacker: Unit, target: Unit, dist: number, rangeBonus: number, useSpecial: boolean, state: GameState): void;
@@ -238,30 +316,40 @@ const ReiBehavior: UnitBehavior = {
 // ══════════════════════════════════════════════
 
 const CavaleiroBehavior: UnitBehavior = {
+  // A Investida é EXCLUSIVA: ou o Cavaleiro anda e ataca, ou ele investe.
+  especialConsomeOTurno: true,
+
   validateMove(unit, target, dist, maxMoveDist, state, useSpecial) {
     if (useSpecial) {
       if (dist > 3 || !isLine(unit.position, target)) {
         throw new RuleError('charge_straight_line');
       }
-    } else {
-      if (dist > maxMoveDist) throw new RuleError('knight_move_max', { n: maxMoveDist });
-      if (!isLine(unit.position, target)) throw new RuleError('knight_straight_line');
+      // O CAVALO NÃO PULA. A linha reta diz a DIREÇÃO, não licença para
+      // atravessar corpo. Quem ignora o bloqueio é só quem carrega o Amuleto
+      // da Ilusão, pela flag da carta.
+      if (bloqueiaCaminho(state, unit, target, dist)) throw new RuleError('path_blocked');
+      return;
     }
-    // O CAVALO NÃO PULA. A linha reta diz a DIREÇÃO, não licença para
-    // atravessar corpo: até aqui o Cavaleiro era a única peça que passava por
-    // dentro de outra, no movimento de 2 e na Investida, enquanto o Lanceiro
-    // (mesma linha reta, mesmo alcance com Corcel) era barrado. Quem ignora o
-    // bloqueio é só quem carrega o Amuleto da Ilusão, pela flag da carta.
-    if (bloqueiaCaminho(state, unit, target, dist)) throw new RuleError('path_blocked');
+    // O L DO CAVALO. O movimento normal não é mais "até 2 em linha reta": são
+    // as SEIS casas a distância 2 na diagonal do hexágono — as mesmas seis que
+    // o Salto do Assassino alcança. A diferença entre as duas peças não é o
+    // destino, é o CAMINHO: o Assassino transpõe (o Salto é habilidade, e
+    // habilidade passa por cima), o Cavaleiro ANDA até lá, e por isso pode ser
+    // barrado. Daí ele não ter mais o passo de 1: o L é a forma inteira do
+    // movimento dele, como no xadrez, e a linha reta ficou sendo a Investida.
+    if (!isDiagonal(unit.position, target)) throw new RuleError('knight_l_shape');
+    if (caminhoDoLBloqueado(state, unit, target)) throw new RuleError('path_blocked');
   },
   isValidMovePosition(unit, targetPos, dist, state, useSpecial) {
-    const noAlcance = useSpecial ? dist <= 3 : dist <= maxMoveDistFor(unit, 2);
-    // Movimento normal: até dist 2 (ou 3 com corcel) mas SEMPRE em linha reta
-    if (!noAlcance || !isLine(unit.position, targetPos)) return false;
+    if (useSpecial) {
+      if (dist > 3 || !isLine(unit.position, targetPos)) return false;
+      return !bloqueiaCaminho(state, unit, targetPos, dist);
+    }
     // Mesma checagem de `validateMove`, pela §3.2: realce que acende casa que o
     // motor recusa é clique que não faz nada para o humano e jogada ilegal
     // ocupando vaga no corte da busca da IA.
-    return !bloqueiaCaminho(state, unit, targetPos, dist);
+    if (!isDiagonal(unit.position, targetPos)) return false;
+    return !caminhoDoLBloqueado(state, unit, targetPos);
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (useSpecial) {
@@ -331,7 +419,7 @@ const CavaleiroBehavior: UnitBehavior = {
 
 const LanceiroBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist, state) {
-    if (dist > maxMoveDist || unit.position.r === target.r) {
+    if (dist > maxMoveDist || !ehColuna(unit.position, target)) {
       throw new RuleError('lancer_forward_back');
     }
     if (dist > 1 && !artifactHas(unit, 'ignoresBlockedPath') && isPathBlocked(state, unit.position, target)) {
@@ -339,7 +427,7 @@ const LanceiroBehavior: UnitBehavior = {
     }
   },
   isValidMovePosition(unit, targetPos, dist, state) {
-    if (dist > maxMoveDistFor(unit, 1) || unit.position.r === targetPos.r) return false;
+    if (dist > maxMoveDistFor(unit, 1) || !ehColuna(unit.position, targetPos)) return false;
     // O bloqueio de caminho estava SÓ em `validateMove`: com o Corcel (move 2)
     // e um inimigo no meio, a UI acendia a casa e o motor recusava o clique
     // depois. Regra de ouro §3.2, a mesma forma do realce fora do tabuleiro —
@@ -350,7 +438,7 @@ const LanceiroBehavior: UnitBehavior = {
     return true;
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
-    if (!isLine(attacker.position, target.position) || attacker.position.r === target.position.r) {
+    if (!ehDiagonalRasa(attacker.position, target.position)) {
       throw new RuleError('lancer_vertical_line');
     }
     if (dist > 2 + rangeBonus) throw new RuleError('lancer_range');
@@ -384,11 +472,20 @@ const LanceiroBehavior: UnitBehavior = {
 // ══════════════════════════════════════════════
 
 const ArqueiroBehavior: UnitBehavior = {
-  validateMove(unit, target, dist, maxMoveDist) {
+  // O Arqueiro é o ESPELHO do Lanceiro no andar: o Lanceiro só anda na coluna
+  // (↑↓) e o Arqueiro só anda nas diagonais (↗↘↖↙) — juntos cobrem as seis
+  // direções, cada um com a metade que o outro não tem. O ataque não mudou.
+  validateMove(unit, target, dist, maxMoveDist, state) {
     if (dist > maxMoveDist) throw new RuleError('archer_move_max', { n: maxMoveDist });
+    if (!ehDiagonalRasa(unit.position, target)) throw new RuleError('archer_diagonal_only');
+    if (bloqueiaCaminho(state, unit, target, dist)) throw new RuleError('path_blocked');
   },
-  isValidMovePosition(unit, targetPos, dist) {
-    return dist <= maxMoveDistFor(unit, 1);
+  isValidMovePosition(unit, targetPos, dist, state) {
+    if (dist > maxMoveDistFor(unit, 1)) return false;
+    if (!ehDiagonalRasa(unit.position, targetPos)) return false;
+    // §3.2: o realce obedece à regra INTEIRA. Com o Corcel o Arqueiro anda 2,
+    // e aí o caminho passa a existir e pode estar ocupado.
+    return !bloqueiaCaminho(state, unit, targetPos, dist);
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (dist > 3 + rangeBonus) throw new RuleError('archer_range');

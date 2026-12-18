@@ -90,12 +90,12 @@ export const RULE_MESSAGES = {
 
   // ── Movimento por classe ──
   king_move_max: { en: 'King only moves up to {n} hex(es).', pt: 'O Rei move até {n} hexágono(s).' },
-  knight_move_max: { en: 'Knight only moves up to {n} hex(es).', pt: 'O Cavaleiro move até {n} hexágono(s).' },
   archer_move_max: { en: 'Archer moves up to {n} hex(es).', pt: 'O Arqueiro move até {n} hexágono(s).' },
   cleric_move_max: { en: 'Cleric moves up to {n} hex(es).', pt: 'O Clérigo move até {n} hexágono(s).' },
   alchemist_move_max: { en: 'Alchemist moves up to {n} hex(es).', pt: 'O Alquimista move até {n} hexágono(s).' },
-  knight_straight_line: { en: 'Knight only moves in a straight line.', pt: 'O Cavaleiro só se move em linha reta.' },
-  lancer_forward_back: { en: 'Lancer: Moves only forward/backward.', pt: 'Lanceiro: move-se apenas para frente ou para trás.' },
+  knight_l_shape: { en: 'Knight moves in an L: 2 hexes, diagonally.', pt: 'O Cavaleiro move-se em L: 2 hexágonos, na diagonal.' },
+  lancer_forward_back: { en: 'Lancer: Moves only forward/backward (1 hex).', pt: 'Lanceiro: move-se apenas para frente ou para trás (1 hexágono).' },
+  archer_diagonal_only: { en: 'Archer moves only diagonally.', pt: 'O Arqueiro só se move na diagonal.' },
   assassin_move_one: { en: 'Assassin (Normal): Moves only 1 hex.', pt: 'Assassino (normal): move apenas 1 hexágono.' },
 
   // ── Ataque por classe ──
@@ -103,7 +103,7 @@ export const RULE_MESSAGES = {
   knight_attack_adjacent: { en: 'Knight only attacks adjacent hexes.', pt: 'O Cavaleiro só ataca hexágonos vizinhos.' },
   assassin_attack_adjacent: { en: 'Assassin (Normal): Attacks only adjacent hexes.', pt: 'Assassino (normal): só ataca hexágonos vizinhos.' },
   lancer_range: { en: 'Lancer: Maximum range 2.', pt: 'Lanceiro: alcance máximo de 2.' },
-  lancer_vertical_line: { en: 'Lancer: Attacks only in a vertical line.', pt: 'Lanceiro: só ataca em linha reta.' },
+  lancer_vertical_line: { en: 'Lancer: Attacks only along the 4 diagonals.', pt: 'Lanceiro: só ataca nas 4 diagonais.' },
   archer_range: { en: 'Archer: Range 3.', pt: 'Arqueiro: alcance 3.' },
   alchemist_range: { en: 'Alchemist: Range 3.', pt: 'Alquimista: alcance 3.' },
   cleric_range: { en: 'Cleric: Range 1.', pt: 'Clérigo: alcance 1.' },
@@ -113,6 +113,7 @@ export const RULE_MESSAGES = {
   // ── Habilidades especiais ──
   charge_straight_line: { en: 'Iron Charge must be in a straight line up to 3 hexes away.', pt: 'Investida de Ferro: em linha reta, até 3 hexágonos.' },
   charge_landing_occupied: { en: 'Charge landing spot is occupied!', pt: 'A casa de chegada da investida está ocupada!' },
+  special_needs_full_turn: { en: 'Iron Charge takes the whole turn: either move and attack, or charge.', pt: 'A Investida custa o turno inteiro: ou anda e ataca, ou investe.' },
   leap_diagonal: { en: 'Ethereal Shift: Requires destination 2 diagonal hexes away.', pt: 'Deslocamento Etéreo: requer destino a 2 hexágonos na diagonal.' },
 
   // ── Cura e conversão ──

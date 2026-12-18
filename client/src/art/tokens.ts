@@ -73,6 +73,41 @@ export const CORTE_TAN = Math.tan(Math.PI / 6);
 export const GRADE = { lado: 24, margem: 2, traco: 2 } as const;
 
 /**
+ * A PROPORÇÃO DA CARTA: altura dividida por largura.
+ *
+ * 1,4 é a carta de baralho de pôquer (2,5 × 3,5 polegadas) — a proporção que
+ * a mão da pessoa já conhece de qualquer jogo de cartas, e a que faz um
+ * retângulo ler como CARTA e não como caixa.
+ *
+ * Isto existe porque não existia, e a conta mostrou o estrago. `MEDIDAS`
+ * (`ui/Carta.tsx`) declarava só a LARGURA e deixava a altura cair do
+ * conteúdo, então a mesma carta tinha quatro proporções na mesma build:
+ *
+ *   mão                92×131  →  1,42   (que é pôquer, por acaso)
+ *   detalhe           232×296  →  1,28
+ *   construtor, celular 175×201 →  1,15
+ *   construtor, desktop 242×201 →  0,83  ← mais LARGA que alta
+ *
+ * A última é uma carta DEITADA, e ninguém tinha escolhido isso: o construtor
+ * mandava `esticar`, a largura virava a da coluna da grade (242px num monitor
+ * de 1280) e a altura continuava sendo nome + janela + faixa + três linhas de
+ * regra. Largura por fora, altura por dentro, e a proporção no meio sem
+ * dono. O tamanho `media` foi desenhado com 158px de largura e NUNCA apareceu
+ * na tela, porque todo uso dele estica.
+ *
+ * É PISO, não gaiola: a carta nunca fica mais baixa que `largura × 1,4`, e
+ * pode passar disso quando a regra é longa (o tamanho `grande` não corta a
+ * regra, de propósito). O piso não se aplica à carta esticada, porque ali
+ * quem manda na largura é o contêiner.
+ *
+ * As outras proporções do jogo já tinham dono, e é por isso que elas não
+ * derivaram: a CASA sai da matemática do hexágono (topo chato de raio r mede
+ * 2r × √3r, razão 0,866, em `board/HexUtils.ts`), o GLIFO sai da `GRADE` de
+ * 24 acima, o texto sai de `TIPO` e o espaço de `ESPACO`.
+ */
+export const PROPORCAO_DA_CARTA = 1.4;
+
+/**
  * Escala tipográfica modular. Nada de tamanho intermediário inventado.
  *
  * DUAS famílias, e a divisão de trabalho entre elas é regra, não gosto:

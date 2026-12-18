@@ -103,6 +103,8 @@ client/src/
   art/Icone.tsx            os ícones do CHROME (menu, tutorial, botões).
                            NÃO é arte de jogo — ver §4
   ui/cartaDados.ts         id de carta → o que a carta mostra. UMA vez
+  ui/cartaMedidas.ts       os três tamanhos da carta, em dado puro —
+                           a grade de cartas lê a largura daqui
   ui/Carta.tsx             a carta: um componente, três tamanhos, três telas
   ui/Painel.tsx            a superfície cortada a 30°. Duas camadas: a aresta
                            é desenho, porque clip-path come o `border`
@@ -198,9 +200,31 @@ metade destes defeitos de volta uma segunda vez.
 - **Cada classe à distância tem a SUA trajetória, de propósito.** Lanceiro
   `blockers: 'tudo'`, Arqueiro `'estruturas'`, Alquimista não chama
   `checkTrajectory`. Não uniformize.
-- **O CAVALO NÃO PULA.** `isLine` diz direção, não licença para atravessar
-  corpo. Redutor, helper de realce e investida chamam `bloqueiaCaminho`. Na
-  Investida, casa de chegada livre **não** autoriza o caminho.
+- **O CAVALO NÃO PULA — e desde a 7.10 ele anda em L.** O movimento normal do
+  Cavaleiro são as SEIS casas a distância 2 na diagonal do hexágono: as
+  mesmas seis do Salto do Assassino. A diferença entre as duas peças não é o
+  destino, é o CAMINHO — o Assassino transpõe (habilidade passa por cima), o
+  Cavaleiro ANDA, e num hexágono o L sempre tem DOIS desvios possíveis, então
+  basta um deles livre (`caminhoDoLBloqueado`). A linha reta virou a
+  Investida, que segue chamando `bloqueiaCaminho`: casa de chegada livre
+  **não** autoriza o caminho. **A Investida é EXCLUSIVA** — ou anda e ataca,
+  ou investe —, e isso é dado na behavior (`especialConsomeOTurno`), não um
+  `if` de classe no redutor.
+- **O CORCEL NÃO ESTENDE FORMA.** `maxMoveDist` não tem onde entrar numa regra
+  que diz "exatamente 2, na diagonal", então o Cavaleiro ficou de fora do
+  Corcel no movimento (sobra-lhe a imunidade a conversão). Quem anda por
+  DISTÂNCIA continua recebendo a casa extra — e, no Lanceiro e no Arqueiro,
+  ela estende o eixo permitido em vez de abrir direção nova.
+- **SÓ O LANCEIRO NOMEIA UM EIXO, E POR ISSO SÓ ELE GIRA COM O TABULEIRO.**
+  Com o topo chato, `q` travado é a COLUNA (↑↓) e `r`/`s` travados são as duas
+  diagonais rasas. O Lanceiro anda na coluna (1 casa) e bate nas 4 diagonais
+  (até 2); o Arqueiro é o espelho — anda só nas diagonais, e juntos os dois
+  cobrem as seis direções sem repetir. Os helpers são `ehColuna` e
+  `ehDiagonalRasa`, e são o ÚNICO lugar onde a regra encosta na orientação:
+  quando a grade era de bico para cima, a mesma letra queria dizer outra coisa
+  na tela, e a peça mudou de caráter sem ninguém ter mexido nela.
+  `movimentoDasPecas.test.ts` trava a forma pela DIREÇÃO NA TELA, não pela
+  letra, para que o próximo giro falhe em vez de passar batido.
 - **`Mago` é apelido de `Alquimista`.** Não existe unidade `Mago` invocável.
 
 ### A regra mora em um lugar só
@@ -219,6 +243,14 @@ metade destes defeitos de volta uma segunda vez.
   (`ui/cartaDados.ts`). `dadosDaUnidade` existe à parte porque a Muralha em
   campo tem `cardId: 'spl_muralha'`. Tipo de carta se diz pelo CORTE e pela
   FAIXA, nunca por cor de fundo.
+- **A CARTA TEM UMA PROPORÇÃO, E É UMA SÓ**: `PROPORCAO_DA_CARTA` = 1,4
+  (pôquer), piso de altura em `ui/Carta.tsx` e largura de desenho em
+  `ui/cartaMedidas.ts`. Quem monta grade de cartas mede a COLUNA pela carta
+  (`repeat(auto-fill, minmax(larguraDaCarta(...), 1fr))`), nunca a carta pela
+  coluna: `esticar` dentro de colunas fixas dá largura por fora e altura por
+  dentro, e a proporção fica sem dono — foi assim que o construtor chegou a
+  242×201, uma carta DEITADA. `esticar` é só para contêiner que MANDA na
+  largura (a barra de detalhe do celular).
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
 - **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** — `GIRO_DO_TABULEIRO` em
@@ -253,6 +285,17 @@ metade destes defeitos de volta uma segunda vez.
 - **O TEMPO SAI DE `art/motion.ts`.** `DURACAO` é animação e tem teto cobrado
   por `ORCAMENTO`; `RITMO` é espera que não é animação e fica fora do orçamento.
   **`setTimeout` com número cravado reprova** — há varredura.
+- **O LOG TRADUZ, MAS SÓ `addCombatLog` SABE DISSO.** O motor lê
+  `state.language`; `addLog` (store) recebe TEXTO PRONTO, então quem chama é
+  quem escolhe o idioma. Bastava a linha de fim de turno cravada em inglês —
+  uma por turno, a mais repetida do log — para a narração inteira parecer não
+  traduzida. Frase nova no store nasce com os dois idiomas.
+- **A PARTIDA DIZ POR QUE ACABOU, e diz UMA vez, DEPOIS do golpe.** O anúncio
+  mora numa inscrição única em `currentPhase` (`gameStore.ts`), e não nos
+  quatro lugares que terminam partida. E espera `RITMO.anuncioDeFim`: o estado
+  já é final quando o wrapper volta, então a fase vira GAME_OVER no instante
+  do clique — anunciar ali punha o fim da partida ACIMA do golpe que matou o
+  rei, e o log contava a partida de trás para frente.
 - **Efeito novo responde à pergunta do orçamento** (`Design_Visual.md` §9): o
   que eu informo que o estado final não informa?
 - **`prefers-reduced-motion` tem DUAS metades**: a regra do `index.css` (só
@@ -269,6 +312,18 @@ metade destes defeitos de volta uma segunda vez.
   ação principal e urgência = latão; moldura e texto = chaves `moldura*`. O par
   verde/roxo está APOSENTADO, inclusive no texto dos logs — há varredura
   (`ui/corDeJogador.test.ts`).
+- **FORMA NÃO SEPARA SOZINHA A 22px.** O custo de mana (hexágono) e a
+  contagem de cópias (quadrado cortado) eram os dois de LATÃO, nos dois
+  cantos de cima da carta, e liam como o mesmo par de números dourados.
+  Latão é RECURSO; quantas cópias estão na receita é CHROME do construtor, e
+  veste `moldura*`. Antes de confiar só na forma, pergunte em que tamanho o
+  sinal existe de verdade — é a mesma lição do selo do cursor a 28px.
+  **E o selo é CLARO** (`molduraTextoFraco`), não escuro: ele mora em
+  `top:-6, right:-6`, quase todo FORA da carta, então quem o lê é a PÁGINA.
+  De `molduraAlta` (PEDRA[800]) sobre a página `moldura` (PEDRA[900]) sobram
+  sete pontos de luminância e o selo some. Sinal que encavala duas superfícies
+  tem que separar das DUAS — e o cinza do meio faz isso sem virar a coisa mais
+  clara do canto, que é o que o branco faz (lê como botão de fechar).
 - **SINAL É FORMA, NÃO COR**, e sobrevive a `grayscale(1)`. Realce novo precisa
   de forma própria e de `data-realce` no nó. **Estado é da PEÇA, não da casa**:
   desenha no anel, com glifo em `art/BuffGlyph.tsx`.

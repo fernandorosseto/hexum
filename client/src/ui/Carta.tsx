@@ -18,13 +18,14 @@ import { CardGlyph } from '../art/CardGlyph';
 import { UnitGlyph } from '../art/UnitGlyph';
 import {
   corteCss, esmalteDe, pontosHexagono, LATAO, PEDRA, TIPO, ESPACO, ELEVACAO,
-  type CantosCortados,
+  PROPORCAO_DA_CARTA, type CantosCortados,
 } from '../art/tokens';
 import { MarcaAtaque, MarcaVida } from '../art/Marca';
 import { varTema } from '../art/tema';
 import { rotuloDoTipo, type DadosDaCarta, type TipoDeCarta } from './cartaDados';
+import { MEDIDAS, type TamanhoDeCarta } from './cartaMedidas';
 
-export type TamanhoDeCarta = 'pequena' | 'media' | 'grande';
+export type { TamanhoDeCarta };
 
 /**
  * O CORTE por tipo, e ele sobrevive a `grayscale(1)`:
@@ -38,17 +39,45 @@ const CANTOS_POR_TIPO: Record<TipoDeCarta, CantosCortados> = {
   feitico: 'alto',
 };
 
-/** Os três tamanhos. Tudo em múltiplos do passo de `ESPACO`, nada no olho. */
-const MEDIDAS: Record<TamanhoDeCarta, {
-  largura: number; janela: number; glifo: number; perna: number;
-  nome: number; rotulo: number; regra: number | null; linhas: number | null; stats: number;
-}> = {
-  pequena: { largura: 92,  janela: 56,  glifo: 38, perna: 8,  nome: 11,          rotulo: 8,  regra: null,       linhas: null, stats: 11 },
-  // Três linhas é a §6 do `Design_Visual.md`, e é o que mantém a GRADE: numa
-  // grade de cartas, regra longa estica uma e as vizinhas ficam flutuando.
-  media:   { largura: 158, janela: 92,  glifo: 62, perna: 11, nome: TIPO.corpo,  rotulo: 10, regra: TIPO.micro, linhas: 3,    stats: TIPO.micro },
-  grande:  { largura: 232, janela: 132, glifo: 92, perna: 14, nome: TIPO.titulo, rotulo: 11, regra: TIPO.corpo, linhas: null, stats: TIPO.base },
-};
+/**
+ * A ÚLTIMA LINHA SE APAGA quando há mais regra embaixo.
+ *
+ * Medido: com a carta na largura de desenho, 30 das 33 regras não cabem em
+ * três linhas — e alargar quase não ajuda (25/33 a 176px, 19/33 a 210px),
+ * porque o texto é longo, não a caixa é estreita. O corte seco lia como
+ * frase que simplesmente para. A regra inteira continua no `title` e na carta
+ * `grande`, que não corta.
+ */
+const MASCARA_DO_CORTE = 'linear-gradient(to bottom, currentColor calc(100% - 9px), transparent)';
+
+/**
+ * A caixa da regra está CORTANDO texto?
+ *
+ * Existe porque a resposta decide se a última linha se apaga, e apagar sem
+ * ter o que esconder é o realce mentindo (§4): das 33 cartas, 30 cortam e 3
+ * cabem, e nessas três a máscara apagaria uma frase inteira que terminou. CSS
+ * não sabe responder isto — `scrollHeight` contra `clientHeight` sabe, e o
+ * `ResizeObserver` refaz a conta quando a coluna muda de largura.
+ */
+function useCortada(regra: string | undefined) {
+  const alvo = React.useRef<HTMLDivElement>(null);
+  const [cortada, setCortada] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const n = alvo.current;
+    if (!n) { setCortada(false); return; }
+    const medir = () => setCortada(n.scrollHeight > n.clientHeight + 1);
+    medir();
+    // jsdom não faz layout e não tem `ResizeObserver`: lá `scrollHeight` e
+    // `clientHeight` são ambos 0, `cortada` fica falso, e isso é a resposta
+    // certa para um ambiente sem layout. Quem mede a máscara de verdade é o
+    // navegador (33/33 acertos na sonda).
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(medir);
+    ro.observe(n);
+    return () => ro.disconnect();
+  }, [regra]);
+  return [alvo, cortada] as const;
+}
 
 /** O custo: hexágono de latão, o único metal do jogo (`tokens.LATAO`). */
 const Custo: React.FC<{ valor: number; lado: number }> = ({ valor, lado }) => (
@@ -90,6 +119,7 @@ export const Carta: React.FC<CartaProps> = ({
   ataque, vida, onClick, title, children,
 }) => {
   const m = MEDIDAS[tamanho];
+  const [caixaDaRegra, regraCortada] = useCortada(dados.regra);
   const esmalte = esmalteDe(dono);
   const corte = corteCss(m.perna, CANTOS_POR_TIPO[dados.tipo]);
   const atk = ataque ?? dados.ataque;
@@ -114,6 +144,12 @@ export const Carta: React.FC<CartaProps> = ({
       style={{
         position: 'relative',
         width: esticar ? '100%' : m.largura,
+        // O PISO da proporção (`PROPORCAO_DA_CARTA`): a carta nunca fica mais
+        // baixa que largura × 1,4, e pode passar disso quando a regra é longa.
+        // Esticada não tem piso — ali quem manda na largura é o contêiner, e
+        // uma altura mínima calculada sobre a largura NOMINAL mentiria.
+        minHeight: esticar ? undefined : Math.round(m.largura * PROPORCAO_DA_CARTA),
+        display: 'flex', flexDirection: 'column',
         flexShrink: 0,
         cursor: onClick ? 'pointer' : undefined,
         // A SELEÇÃO é latão e elevação, não um segundo fundo: a carta
@@ -132,6 +168,11 @@ export const Carta: React.FC<CartaProps> = ({
           background: selecionada ? LATAO.base : varTema('aresta'),
           padding: selecionada ? 2 : 1,
           boxShadow: selecionada ? ELEVACAO.alta : ELEVACAO.baixa,
+          // As duas camadas CRESCEM, senão o piso de altura do pai não empurra
+          // nada: a sobra ficaria por baixo da face, como uma tira de borda.
+          // Quem recebe a sobra é o rodapé de stats, que já tem `margin-top:
+          // auto` — então a carta respira embaixo em vez de esticar a janela.
+          flex: 1, display: 'flex', flexDirection: 'column',
         }}
       >
         <div
@@ -139,6 +180,7 @@ export const Carta: React.FC<CartaProps> = ({
             clipPath: corte,
             background: varTema('faceAlta'),
             color: varTema('texto'),
+            flex: 1,
             display: 'flex',
             flexDirection: 'column',
           }}
@@ -199,7 +241,9 @@ export const Carta: React.FC<CartaProps> = ({
           {/* ── regra ───────────────────────────────────────── */}
           {m.regra !== null && dados.regra && (
             <div
+              ref={caixaDaRegra}
               title={m.linhas === null ? undefined : dados.regra}
+              data-cortada={regraCortada ? '' : undefined}
               style={{
                 padding: `0 ${ESPACO.sm}px ${ESPACO.sm}px`,
                 fontSize: m.regra, lineHeight: 1.45,
@@ -211,6 +255,24 @@ export const Carta: React.FC<CartaProps> = ({
                 ...(m.linhas === null ? {} : {
                   height: Math.round(m.regra! * 1.45 * m.linhas),
                   overflow: 'hidden',
+                  // A ÚLTIMA LINHA SE APAGA quando há mais texto embaixo.
+                  // Medido: com a carta na largura de desenho, 30 das 33
+                  // regras não cabem em três linhas — e alargar quase não
+                  // ajuda (25/33 a 176px, 19/33 a 210px), porque o texto é
+                  // longo, não a caixa é estreita. O corte seco lia como
+                  // frase que simplesmente para. Isto é MÁSCARA, não cor:
+                  // não nomeia tinta nenhuma, sobrevive à troca de tema e ao
+                  // `grayscale(1)`, e quando a regra acaba antes a máscara
+                  // cai sobre espaço vazio e não aparece. A regra inteira
+                  // continua no `title` e na carta `grande`, que não corta.
+                  // `currentColor`, e não um preto escrito à mão: numa
+                  // máscara só o ALFA conta, então qualquer cor opaca serve —
+                  // e nomear uma seria cravar tinta num arquivo de `ui/`, que
+                  // é exatamente o que `ui/superficie.test.ts` varre.
+                  ...(regraCortada ? {
+                    maskImage: MASCARA_DO_CORTE,
+                    WebkitMaskImage: MASCARA_DO_CORTE,
+                  } : {}),
                 }),
               }}
             >
@@ -258,7 +320,29 @@ export const Carta: React.FC<CartaProps> = ({
           position: 'absolute', top: -6, right: -6,
           minWidth: 22, height: 22, padding: `0 ${ESPACO.xs}px`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: LATAO.base, color: PEDRA[900],
+          // MOLDURA, não latão. Os dois selos eram da MESMA tinta — hexágono
+          // de latão à esquerda, quadrado de latão à direita — e a 22px a
+          // forma não dá conta sozinha: lidos de relance, o custo de mana e a
+          // contagem de cópias viravam o mesmo par de números dourados no
+          // alto da carta. Latão é RECURSO (§4), e mana é recurso; quantas
+          // cópias eu pus na receita não é dado da carta, é CHROME do
+          // construtor — então ele veste a paleta do chrome, que é a mesma
+          // dos rótulos e das bordas desta tela. A aresta existe porque o
+          // selo encosta metade na carta clara e metade na moldura escura.
+          //
+          // E o selo é CLARO, não escuro. Tirar o latão resolveu a confusão
+          // com a mana e criou a seguinte: `molduraAlta` é PEDRA[800] e a
+          // página do construtor é `moldura`, PEDRA[900] — sete pontos de
+          // luminância entre os dois, e o selo mora em `top:-6, right:-6`,
+          // ou seja, quase todo FORA da carta, lido contra a página. Ele
+          // sumia, e só aparecia no pedaço que encavala o topo branco. O
+          // selo tem que separar das DUAS superfícies que toca, então ele é
+          // o cinza do meio (`molduraTextoFraco`: PEDRA[300] no claro,
+          // PEDRA[200] no escuro) com texto `moldura`. Branco (`molduraTexto`)
+          // também separa, mas vira a coisa mais clara do canto e passa a ler
+          // como botão de fechar.
+          background: varTema('molduraTextoFraco'), color: varTema('moldura'),
+          outline: `1px solid ${varTema('molduraAresta')}`, outlineOffset: -1,
           fontSize: TIPO.micro, fontWeight: TIPO.peso.display,
           clipPath: corteCss(5),
           boxShadow: ELEVACAO.baixa,

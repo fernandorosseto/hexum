@@ -129,11 +129,13 @@ describe('separação simulação / apresentação', () => {
       expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
 
       useGameStore.setState({ isResolving: false });   // a UI só trava o clique humano
-      useGameStore.getState().attemptMove('outro', hex(0, 1));
+      // (0,2) -> (-2,3) é o L: duas casas, na diagonal do hexágono. O
+      // Cavaleiro deixou de andar em linha reta na 7.10.
+      useGameStore.getState().attemptMove('outro', hex(-2, 3));
       vi.runAllTimers();
 
       expect(useGameStore.getState().boardUnits['alvo']).toBeUndefined();
-      expect(useGameStore.getState().boardUnits['outro'].position).toEqual(hex(0, 1));
+      expect(useGameStore.getState().boardUnits['outro'].position).toEqual(hex(-2, 3));
     });
 
     it('a vitória por morte do Rei também é imediata', () => {

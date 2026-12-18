@@ -86,6 +86,20 @@ export const RITMO = {
   autoPass: 1500,
   /** Entre o turno virar e a IA começar a pensar. */
   turnoDaIa: 500,
+  /**
+   * Entre o golpe e a linha de log que anuncia o fim da partida.
+   *
+   * O estado de jogo já é final quando o wrapper volta (§4), então a fase vira
+   * GAME_OVER no INSTANTE do clique — antes de o golpe ter sido desenhado e
+   * antes de o log do ataque ser escrito, que acontece junto do baque. Sem
+   * esta espera o "fim de partida" aparecia ACIMA do golpe que matou o rei, e
+   * o log contava a partida de trás para frente.
+   *
+   * 600ms cobre o golpe (120) e a queda do corpo (+320), e ainda sobra antes
+   * de `telaDeFim` (2000) cobrir o tabuleiro: o jogador vê bater, vê cair, lê
+   * por que acabou, e só então a tela de resultado sobe.
+   */
+  anuncioDeFim: 600,
   /** Antes de a tela de resultado cobrir o tabuleiro. */
   telaDeFim: 2000,
   /** Entre o descarte forçado e a IA retomar. */
