@@ -67,7 +67,50 @@ export const DURACAO = {
   feitico: 520,
   /** A cura, que é feitiço curto na peça. */
   cura: 300,
+  /**
+   * UM PASSO da marcha: o tempo de a peça atravessar UMA casa.
+   *
+   * Não é o tempo do movimento, é o tempo de uma casa — o movimento custa
+   * tantos `passo` quantas casas ele tem. É o que faz andar duas casas levar o
+   * dobro de andar uma, e é por isso que ele mora aqui em vez de sair de uma
+   * duração fixa por lance: com duração fixa, a peça que anda mais longe anda
+   * mais DEPRESSA, e o olho lê isso como salto.
+   */
+  passo: 110,
 } as const;
+
+/**
+ * PULSO: as animações que NÃO terminam.
+ *
+ * `DURACAO` é efeito — começa, acontece, acaba, e o `ORCAMENTO` da §9 cobra
+ * um teto porque o jogador está esperando ele passar. Um pulso é o contrário:
+ * fica no ar enquanto o sinal existe, ninguém espera por ele, e o teto não se
+ * aplica — um sinal que "cabe no orçamento" piscaria rápido demais para ser
+ * respiração e viraria alarme.
+ *
+ * Mora aqui pelo mesmo motivo que tudo o mais: o tempo sai de um lugar só.
+ * Antes o `dur="3s"` do ponto de movimento era um número cravado dentro do
+ * JSX do `HexGrid`, e a lente da câmera lenta não o alcançava.
+ */
+export const PULSO = {
+  /** O ponto do alcance de movimento: ambiente, lento. */
+  movimento: 3000,
+  /**
+   * A MIRA do alvo. Mais rápida que o ponto porque não é ambiente: é a casa
+   * em que o jogador vai clicar agora. E a opacidade NUNCA chega a zero
+   * (`OPACIDADE_DA_MIRA`) — pisca-pisca que apaga deixa o sinal ausente
+   * metade do tempo, e são 3 a 6 casas ao mesmo tempo.
+   */
+  mira: 1400,
+} as const;
+
+/** O fundo e o topo da respiração da mira: ela esmaece, nunca some. */
+export const OPACIDADE_DA_MIRA = { fundo: 0.55, topo: 1 } as const;
+
+/** Milissegundos para o `dur` do SMIL, já pela lente da câmera lenta. */
+export function segundos(ms: number): string {
+  return `${dur(ms) / 1000}s`;
+}
 
 /** O orçamento declarado da §9, que o teste cobra contra `DURACAO`. */
 export const ORCAMENTO = { ataque: 250, morte: 400, feitico: 600 } as const;
@@ -223,6 +266,45 @@ export const entradaDePeca = ANIMACOES_LIGADAS
       animate: { scale: 1, opacity: 1 },
       exit: { opacity: 1, transition: { duration: 0 } },
     };
+
+/**
+ * A MARCHA: a peça atravessando o caminho CASA POR CASA.
+ *
+ * Recebe os centros em pixel das casas do percurso (a de partida inclusive) e
+ * devolve os quadros-chave para o `motion.g`. Com duas casas ou menos de
+ * percurso não há nada a contar e devolve `null`: quem anda uma casa só segue
+ * na mola de sempre.
+ *
+ * POR QUE ISTO EXISTE. Interpolar direto de A a C passa pelo centro de B — a
+ * geometria é a mesma —, mas passa EM VELOCIDADE: a peça atravessa a casa do
+ * meio no auge da mola, sem nunca estar nela, e o olho lê salto. A marcha
+ * desacelera em cada casa do caminho (`times` reparte o percurso em trechos
+ * iguais e a suavização é por trecho), então a peça POUSA em cada uma. É a
+ * diferença entre "foi de A para C" e "andou de A até C".
+ *
+ * É desenho puro: o estado de jogo já é final quando isto roda (§4), e cortar
+ * a marcha no meio não perde nada.
+ */
+export function marchaDePeca(
+  percurso: { x: number; y: number }[],
+): { x: number[]; y: number[]; transition: Record<string, unknown> } | null {
+  if (percurso.length < 3) return null;
+  const passos = percurso.length - 1;
+  // `times` reparte o percurso em trechos IGUAIS: um `passo` por casa, e por
+  // isso andar três casas leva uma vez e meia o que leva andar duas.
+  const times = percurso.map((_, i) => i / passos);
+  return {
+    x: percurso.map((p) => p.x),
+    y: percurso.map((p) => p.y),
+    transition: {
+      duration: tempo(DURACAO.passo * passos),
+      times,
+      // Uma suavização POR TRECHO (o framer repete a última quando faltam):
+      // é ela que faz a peça assentar em cada casa em vez de deslizar por cima.
+      ease: SUAVIZACAO.sopro,
+    },
+  };
+}
 
 /**
  * O CORPO CAINDO. Tomba para o lado e afunda — não "some": sumir não informa

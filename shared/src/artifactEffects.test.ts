@@ -134,19 +134,22 @@ describe('os efeitos valem NO MOTOR, não só na tabela', () => {
   // alcance próprio (3) e não lê o artefato. Para o Cavaleiro o Corcel segue
   // valendo pela outra metade da carta: imunidade a conversão. Está aberto —
   // se for para o Corcel voltar a mexer nele, o lugar é o alcance da Investida.
-  it('o Corcel NÃO estende o L do Cavaleiro: forma não tem alcance', () => {
+  it('o Corcel estende a MARCHA do Cavaleiro: ele voltou a andar por distância', () => {
     const cenario = (arts: string[]) => makeState([
       makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: hex(0, 0), equippedArtifacts: arts })
     ]);
-    // (3,0) é linha reta: nem com Corcel, porque o movimento normal é só o L.
+    // Desde a 7.13 o Cavaleiro marcha em linha reta, e isso É andar por
+    // distância — então o Corcel tem onde entrar, ao contrário do L, que
+    // dizia "exatamente 3, fora de linha" e não deixava a casa extra caber.
+    // (3,0) é a terceira casa da reta: só com Corcel.
     expect(() => moveTo(cenario([]), 'cav', hex(3, 0))).toThrow();
-    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(3, 0))).toThrow();
-    // (1,1) é o L CURTO da 7.10 — distância 2. Deixou de ser movimento dele.
-    expect(() => moveTo(cenario([]), 'cav', hex(1, 1))).toThrow();
+    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(3, 0))).not.toThrow();
+    // Mas ele estende o EIXO, não abre forma nova: o L segue proibido nas
+    // duas distâncias, com Corcel e tudo.
     expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(1, 1))).toThrow();
-    // E o L longo continua valendo, com Corcel ou sem.
-    expect(() => moveTo(cenario([]), 'cav', hex(2, 1))).not.toThrow();
-    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(2, 1))).not.toThrow();
+    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(2, 1))).toThrow();
+    // E a marcha de duas casas vale sem Corcel nenhum.
+    expect(() => moveTo(cenario([]), 'cav', hex(2, 0))).not.toThrow();
   });
 
   it('o Corcel dá a segunda casa a quem anda por DISTÂNCIA', () => {

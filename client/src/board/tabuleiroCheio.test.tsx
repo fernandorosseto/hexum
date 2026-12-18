@@ -3,6 +3,7 @@ import { render, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { HexGrid } from './HexGrid';
 import { UnitLayer } from './UnitLayer';
+import { CamadaDeMira } from './CamadaDeMira';
 import { SvgDefs } from '../animations/SvgDefs';
 import { useGameStore } from '../store/gameStore';
 import { makeState, makeUnit } from 'shared/src/testUtils';
@@ -10,6 +11,7 @@ import { BOARD_RADIUS } from 'shared';
 import { generateHexMap } from './HexUtils';
 import { ESMALTE } from '../art/tokens';
 import { HEX_SIZE } from './HexUtils';
+import { OPACIDADE_DA_MIRA } from '../art/motion';
 
 /**
  * O TESTE DE TABULEIRO CHEIO (Fase 7.2).
@@ -60,6 +62,8 @@ describe('tabuleiro cheio', () => {
         handleHexClick={() => {}}
       />
       <UnitLayer />
+      {/* A ORDEM IMPORTA, e é a mesma do `HexMap`: a mira depois das peças. */}
+      <CamadaDeMira validAttacks={alvos} validSpawns={[casas[25]]} />
     </svg>,
   );
 
@@ -140,19 +144,44 @@ describe('tabuleiro cheio', () => {
     mira.forEach(l => expect(l.getAttribute('stroke')).toBe(ESMALTE.p2.base));
   });
 
-  it('o realce da mira CABE na casa: não invade a vizinha', () => {
-    // É esta a regra que a camada de sinal sozinha não garante — um traço que
-    // passa do tile some atrás da peça ou do tile seguinte dependendo da
-    // ordem de desenho, e o jogador vê dois traços em vez de quatro.
+  it('a mira fica na BORDA da casa, não no miolo', () => {
+    // O miolo é onde está a MEDALHA, e alvo é sempre casa ocupada: foi ali
+    // que os quatro traços sumiram debaixo da peça. A borda é o que a medalha,
+    // redonda, não ocupa. Longe demais também não serve — invadiria a vizinha.
     const { container } = desenha();
     [...container.querySelectorAll('line')].forEach(l => {
-      ['x1', 'y1', 'x2', 'y2'].forEach(() => {});
       const r = Math.max(
         Math.hypot(Number(l.getAttribute('x1')), Number(l.getAttribute('y1'))),
         Math.hypot(Number(l.getAttribute('x2')), Number(l.getAttribute('y2'))),
       );
-      expect(r).toBeLessThanOrEqual(HEX_SIZE);
+      expect(r).toBeGreaterThan(HEX_SIZE * 0.85);
+      expect(r).toBeLessThan(HEX_SIZE * 1.1);
     });
+  });
+
+  it('a mira é desenhada DEPOIS das peças, senão a medalha a cobre', () => {
+    // A regra inteira da 7.14 numa linha. Em SVG quem desenha por último fica
+    // por cima, e este teste é a única coisa que impede alguém de "arrumar" a
+    // mira de volta para dentro do `HexGrid` e repetir o defeito.
+    const { container } = desenha();
+    const todos = [...container.querySelectorAll('*')];
+    const ultimaPeca = todos.map((n, i) => [n, i] as const)
+      .filter(([n]) => n.hasAttribute('data-unit-id'))
+      .map(([, i]) => i).pop()!;
+    const primeiraMira = todos.indexOf(container.querySelector('line')!);
+    expect(primeiraMira).toBeGreaterThan(ultimaPeca);
+  });
+
+  it('a mira respira, e a respiração NÃO chega a zero', () => {
+    // Pisca-pisca que apaga deixa o sinal ausente metade do tempo, e são
+    // várias casas ao mesmo tempo. Ver `OPACIDADE_DA_MIRA` em `art/motion.ts`.
+    const { container } = desenha();
+    const pulso = container.querySelector('line > animate');
+    expect(pulso?.getAttribute('attributeName')).toBe('opacity');
+    const valores = (pulso?.getAttribute('values') ?? '').split(';').map(Number);
+    expect(Math.min(...valores)).toBe(OPACIDADE_DA_MIRA.fundo);
+    expect(Math.min(...valores)).toBeGreaterThan(0);
+    expect(Math.max(...valores)).toBe(OPACIDADE_DA_MIRA.topo);
   });
 
   it('badges de atributo e buffs aparecem com o tabuleiro cheio', () => {

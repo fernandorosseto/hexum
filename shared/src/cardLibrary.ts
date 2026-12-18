@@ -7,8 +7,8 @@ export const UNIT_DESCRIPTIONS: Record<string, { en: string, pt: string }> = {
     pt: 'Aura de Medo — Inimigos adjacentes têm chance de errar seus ataques. A chance aumenta em +1% por turno no campo.'
   },
   'Cavaleiro': {
-    en: 'Moves in an L: 3 hexes, off the straight lines. Does not jump — it walks around.\nIron Charge (3 Mana) — Charges in a straight line and attacks with +2 Damage. Chance to Stun. Takes the whole turn: either move and attack, or charge. (Cooldown: 2 Cycles)',
-    pt: 'Move-se em L: 3 hexágonos, fora das linhas retas. Não pula — contorna.\nInvestida de Ferro (3 Mana) — Avança em linha reta e ataca com +2 de Dano. Chance de Atordoar. Custa o turno inteiro: ou anda e ataca, ou investe. (Recarga: 2 Ciclos)'
+    en: 'Marches in a straight line, up to 2 hexes. Does not jump — it walks, hex by hex.\nIron Charge (3 Mana) — Charges in a straight line and attacks with +2 Damage. Chance to Stun. Takes the whole turn: either move and attack, or charge. (Cooldown: 2 Cycles)',
+    pt: 'Marcha em linha reta, até 2 hexágonos. Não pula — anda, casa por casa.\nInvestida de Ferro (3 Mana) — Avança em linha reta e ataca com +2 de Dano. Chance de Atordoar. Custa o turno inteiro: ou anda e ataca, ou investe. (Recarga: 2 Ciclos)'
   },
   'Lanceiro': {
     en: 'Moves 1 hex up or down the column, or 1 hex forward on a diagonal; attacks along the 4 diagonals, up to 2 hexes.\nPhalanx Impact — On hit, has a chance to push the target 1 hex back in the same direction.',

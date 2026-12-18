@@ -478,6 +478,25 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.14 A mira que não chegava ao olho — **FEITO**
+
+A mira do alvo sobe para uma camada própria, acima das peças
+(`board/CamadaDeMira.tsx`), e volta para a borda da casa. Ganha uma
+respiração que esmaece até 0,55 e nunca até zero. O tempo de pulso sai de
+`PULSO`, tabela nova em `art/motion.ts` — pulso não é efeito e não responde
+ao `ORCAMENTO`. Ver `Armadilhas.md`, "A mira que existia no DOM e não chegava
+ao olho".
+
+### 7.13 O cavalo que marcha — **FEITO**
+
+O Cavaleiro passa a andar em linha reta, até 2 casas (3 com o Corcel), e a
+animação o leva CASA POR CASA (`marchaDePeca`). O L saiu: o curto prendia a
+peça numa cor, o longo alcançava tudo mas lia como salto — três caminhos
+mínimos, nenhum visível. A Investida fica com a mesma forma e uma casa a
+mais, e o que a distingue vira o preço (dano, Atordoar, o turno inteiro), não
+o desenho. Ver `Armadilhas.md`, "O cavalo que alcançava tudo e mesmo assim
+lia como salto".
+
 ### 7.12 O movimento que prendia a peça — **FEITO**
 
 Medido depois que o dono do projeto disse que a movimentação nova não tinha

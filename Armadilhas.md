@@ -1149,3 +1149,139 @@ lugar é menos simétrico e joga melhor: o Lanceiro divide duas diagonais com o
 Arqueiro, e as três formas do anel se repartem sem sobrepor — 18 em linha para
 a Investida, 12 fora de linha a distância 3 para o L, 6 a distância 2 para o
 Salto do Assassino.
+
+---
+
+## O cavalo que alcançava tudo e mesmo assim lia como salto (Fase 7.13)
+
+### O sintoma
+
+Uma frase do dono do projeto, depois de jogar a 7.12: *"não gostei desse
+movimento"*. A medição dizia que estava tudo certo — alcance 37/37, cor
+trocada, mobilidade de volta ao patamar de antes do 7.10 —, e mesmo assim a
+peça estava errada na tela.
+
+### A causa
+
+O L longo (distância 3, fora das linhas retas) resolvia o problema que a 7.12
+foi medir, e só esse. O que ele não resolvia é que **ninguém via o Cavaleiro
+andar**. Três coisas conspiravam:
+
+1. **A forma não tinha um caminho, tinha três.** Cada casa do L longo tem
+   exatamente três caminhos mínimos, e a regra era "basta um livre". Isso é
+   correto e é impossível de ler: de fora, a peça some de um lado e aparece
+   três casas adiante, e nada no desenho diz por onde ela passou. O bloqueio
+   também fica arbitrário — tapar uma casa não faz nada, tapar duas faz.
+2. **A animação interpolava de ponta a ponta.** `animate={{x, y}}` com mola:
+   a peça atravessa o percurso no auge da velocidade. Em linha reta isso
+   passa geometricamente pelo centro da casa do meio, mas passa SEM PARAR, e
+   o olho não lê "andou duas", lê "pulou".
+3. **O Corcel de Guerra não tinha onde entrar.** `maxMoveDist` não cabe numa
+   regra que diz "exatamente 3, fora de linha", então o artefato de movimento
+   simplesmente não valia para a peça de movimento. Era um sintoma, não um
+   defeito à parte: forma sem distância não aceita modificador de distância.
+
+### A correção
+
+A marcha: as seis direções retas, até `maxMoveDist` (2 de base, 3 com o
+Corcel). Mesma forma da Investida, uma casa mais curta. E `marchaDePeca` em
+`art/motion.ts`, que reparte o percurso em trechos iguais — um
+`DURACAO.passo` por casa — para a peça POUSAR em cada uma.
+
+Medido no navegador, quadro a quadro, numa marcha de (0,0) a (2,0):
+
+| t (ms) | posição | |
+| --- | --- | --- |
+| 45 | 640,413 | sai de (0,0) |
+| 125 | 720,459 | |
+| 158 | 725,462 | **pára em (1,0)** |
+| 274 | 810,511 | chega em (2,0) |
+
+229ms, que é 2 × 110. Nos trechos a peça anda ~20px por quadro; nos dois
+quadros do meio, 5. É essa hesitação que o olho lê como passo.
+
+### O que separa a Investida agora
+
+Deixou de ser a FORMA e passou a ser o PREÇO: a terceira casa, +2 de dano,
+chance de Atordoar — ao custo do turno inteiro. É uma distinção melhor do que
+"outro desenho", porque o jogador não precisa decorar duas geometrias para
+saber o que a habilidade compra.
+
+### A armadilha que fica
+
+**Alcance não é legibilidade.** A 7.12 mediu de quantas casas a peça alcança
+quantas e deu 37/37 nas duas peças; o que ela não tinha como medir é se
+alguém CONSEGUE VER a peça ir até lá. São dois requisitos, e um teste de BFS
+só cobre o primeiro. A pergunta que faltava: *desta forma, dá para apontar o
+caminho com o dedo?* Se a resposta é "depende, são três", a forma é um salto
+com regra de bloqueio, não um andar.
+
+E o corolário de ferramenta: **o modificador que não cabe é um aviso.** Que o
+Corcel não tivesse onde entrar no L não era um detalhe de balanceamento — era
+a regra dizendo que ela não falava a língua do resto do jogo.
+
+---
+
+## A mira que existia no DOM e não chegava ao olho (Fase 7.14)
+
+### O sintoma
+
+*"A marcação do inimigo que consigo acertar acaba sumindo."* Com uma foto do
+tabuleiro em jogo: três inimigos adjacentes, um deles alvo, e do realce dele
+sobrava **um fiapo dourado no canto superior direito do hexágono**. Os outros
+três traços não estavam em lugar nenhum.
+
+### A causa
+
+A mira (quatro traços nos chanfros, da 7.3) era desenhada na camada de sinal
+do `HexGrid`, e o `HexMap` renderiza `HexGrid` **antes** do `UnitLayer`. Em
+SVG quem desenha por último fica por cima: a medalha da peça cobria a mira.
+
+E cobria inteira por causa de um segundo número. `tracosDaMira` tinha
+`AFASTAR = 0.97`, que puxa os traços para DENTRO da casa. Esse 0,97 tinha a
+sua própria história: a primeira versão usava 1,06, os traços invadiam a casa
+vizinha, e o tile da vizinha — desenhado depois, na mesma camada — pintava por
+cima deles. A correção da época foi encolher.
+
+As duas versões erravam a mesma coisa. **Alvo é SEMPRE casa ocupada** — é o
+inimigo que se pode acertar —, então o miolo da casa é exatamente onde a mira
+não pode morar. E o problema nunca foi a geometria: era a camada.
+
+O detalhe que fez isso durar: o sinal **existia**. Estava no DOM, com
+`data-realce="alvo"` correto, e `tabuleiroCheio.test.tsx` contava os quatro
+traços e conferia a cor do dono. Tudo verde. O que nenhum teste perguntava é
+se aquilo chegava ao olho.
+
+### A correção
+
+`board/CamadaDeMira.tsx`: camada só da mira, entre o `UnitLayer` e a
+`CamadaDeEfeitos` — acima das peças, abaixo dos golpes. E `AFASTAR` volta
+para 1,04, a BORDA da casa, que é justamente o que a medalha (redonda) não
+ocupa; numa camada própria, o tile da vizinha já não tem como pintar por cima.
+
+Junto veio a respiração: opacidade de 1,0 a 0,55 e de volta, em 1,4s. **Não
+chega a zero** de propósito — a mira acende em 3 a 6 casas ao mesmo tempo, e
+um pisca-pisca que apaga deixa o sinal ausente metade do tempo, justo quando
+o jogador está escolhendo o alvo. Chamar o olho e sumir são coisas
+diferentes.
+
+O `dur` saiu para `PULSO`, uma tabela nova em `art/motion.ts`, ao lado de
+`DURACAO` e `RITMO`: pulso não é efeito, fica no ar enquanto o sinal existe,
+e por isso o `ORCAMENTO` da §9 não se aplica — cobrar o teto de um efeito o
+faria piscar rápido demais. De quebra, o `dur="3s"` cravado no JSX do ponto de
+movimento virou `segundos(PULSO.movimento)`, e a lente da câmera lenta passou
+a alcançá-lo.
+
+### A armadilha que fica
+
+**Teste de existência não é teste de visibilidade.** Contar os quatro traços
+no DOM e conferir a cor deles passa com o realce inteiro debaixo de uma peça.
+A pergunta que faltava é de ORDEM: *o que é desenhado depois disto?* Agora há
+teste para ela — `tabuleiroCheio.test.tsx` cobra que a primeira `<line>` da
+mira venha depois do último nó com `data-unit-id`.
+
+E o corolário: **antes de encolher um realce que some, descubra quem o está
+cobrindo.** Se for a casa vizinha, encolher resolve. Se for a peça que está
+em cima dele, encolher empurra o realce para mais perto de quem o cobre — que
+foi exatamente o que a correção de 2026 fez, e por isso o defeito voltou numa
+forma pior.
