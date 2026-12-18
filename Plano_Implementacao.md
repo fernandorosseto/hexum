@@ -478,6 +478,31 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.12 O movimento que prendia a peça — **FEITO**
+
+Medido depois que o dono do projeto disse que a movimentação nova não tinha
+ficado interessante: 60 partidas de auto-jogo na regra antiga (worktree em
+`c51f36b`), 60 na nova, e duas partidas no navegador. As duas regras da 7.10
+conservavam um invariante que ninguém tinha escolhido.
+
+| alcance (BFS sobre destinos legais) | antes | 7.10/7.11 | 7.12 |
+| --- | --- | --- | --- |
+| Lanceiro | 37/37 | **7/37** (a coluna) | 37/37 |
+| Cavaleiro | 37/37 | **13/37** (a cor) | 37/37 |
+
+- **Lanceiro**: coluna (↑↓) **+ as duas diagonais da FRENTE**, 1 casa. Andar e
+  bater voltam a se sobrepor. Opções 1,62 → 3,24; na hora de mexer 1,37 → 2,89.
+- **Cavaleiro**: o L vira as **12 casas a distância 3 fora de linha**, que
+  trocam `(q−r) mod 3`. Opções 3,89 → 5,84. As três formas do anel passam a se
+  repartir sem sobrepor: 18 em linha (Investida), 12 fora de linha a 3 (o L),
+  6 a distância 2 (só o Salto do Assassino).
+- A Investida fica como estava: reta, até 3, exclusiva.
+- Partida: 17,5 → 14,6 turnos; invocações 11,5 → 9,7.
+
+Helpers novos: `ehParaFrente` (o terceiro e último lugar onde a regra encosta
+na orientação da tela) e `caminhoDoLLongoBloqueado` — cada casa do L longo tem
+exatamente três caminhos mínimos, e basta um livre.
+
 ### 7.11 A formação inicial: a cunha — **FEITO**
 
 Consequência direta da 7.10. Com o Lanceiro virando peão — anda na COLUNA —,

@@ -7,12 +7,12 @@ export const UNIT_DESCRIPTIONS: Record<string, { en: string, pt: string }> = {
     pt: 'Aura de Medo — Inimigos adjacentes têm chance de errar seus ataques. A chance aumenta em +1% por turno no campo.'
   },
   'Cavaleiro': {
-    en: 'Moves in an L: 2 hexes, diagonally. Does not jump — it walks around.\nIron Charge (3 Mana) — Charges in a straight line and attacks with +2 Damage. Chance to Stun. Takes the whole turn: either move and attack, or charge. (Cooldown: 2 Cycles)',
-    pt: 'Move-se em L: 2 hexágonos, na diagonal. Não pula — contorna.\nInvestida de Ferro (3 Mana) — Avança em linha reta e ataca com +2 de Dano. Chance de Atordoar. Custa o turno inteiro: ou anda e ataca, ou investe. (Recarga: 2 Ciclos)'
+    en: 'Moves in an L: 3 hexes, off the straight lines. Does not jump — it walks around.\nIron Charge (3 Mana) — Charges in a straight line and attacks with +2 Damage. Chance to Stun. Takes the whole turn: either move and attack, or charge. (Cooldown: 2 Cycles)',
+    pt: 'Move-se em L: 3 hexágonos, fora das linhas retas. Não pula — contorna.\nInvestida de Ferro (3 Mana) — Avança em linha reta e ataca com +2 de Dano. Chance de Atordoar. Custa o turno inteiro: ou anda e ataca, ou investe. (Recarga: 2 Ciclos)'
   },
   'Lanceiro': {
-    en: 'Moves 1 hex forward or back; attacks along the 4 diagonals, up to 2 hexes.\nPhalanx Impact — On hit, has a chance to push the target 1 hex back in the same direction.',
-    pt: 'Anda 1 hexágono para frente ou para trás; ataca nas 4 diagonais, até 2 hexágonos.\nImpacto de Falange — Ao atingir, tem chance de empurrar o alvo 1 hexágono para trás na mesma direção.'
+    en: 'Moves 1 hex up or down the column, or 1 hex forward on a diagonal; attacks along the 4 diagonals, up to 2 hexes.\nPhalanx Impact — On hit, has a chance to push the target 1 hex back in the same direction.',
+    pt: 'Anda 1 hexágono na coluna, ou 1 na diagonal para a frente; ataca nas 4 diagonais, até 2 hexágonos.\nImpacto de Falange — Ao atingir, tem chance de empurrar o alvo 1 hexágono para trás na mesma direção.'
   },
   'Arqueiro': {
     en: 'Moves 1 hex, diagonally only.\nPrecision Shot — Ranged attack (range 3). Chance to Stun the target.',

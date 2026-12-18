@@ -141,9 +141,12 @@ describe('os efeitos valem NO MOTOR, não só na tabela', () => {
     // (3,0) é linha reta: nem com Corcel, porque o movimento normal é só o L.
     expect(() => moveTo(cenario([]), 'cav', hex(3, 0))).toThrow();
     expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(3, 0))).toThrow();
-    // E o L continua valendo, com Corcel ou sem.
-    expect(() => moveTo(cenario([]), 'cav', hex(1, 1))).not.toThrow();
-    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(1, 1))).not.toThrow();
+    // (1,1) é o L CURTO da 7.10 — distância 2. Deixou de ser movimento dele.
+    expect(() => moveTo(cenario([]), 'cav', hex(1, 1))).toThrow();
+    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(1, 1))).toThrow();
+    // E o L longo continua valendo, com Corcel ou sem.
+    expect(() => moveTo(cenario([]), 'cav', hex(2, 1))).not.toThrow();
+    expect(() => moveTo(cenario(['art_corcel']), 'cav', hex(2, 1))).not.toThrow();
   });
 
   it('o Corcel dá a segunda casa a quem anda por DISTÂNCIA', () => {

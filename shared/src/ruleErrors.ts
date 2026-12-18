@@ -93,8 +93,8 @@ export const RULE_MESSAGES = {
   archer_move_max: { en: 'Archer moves up to {n} hex(es).', pt: 'O Arqueiro move até {n} hexágono(s).' },
   cleric_move_max: { en: 'Cleric moves up to {n} hex(es).', pt: 'O Clérigo move até {n} hexágono(s).' },
   alchemist_move_max: { en: 'Alchemist moves up to {n} hex(es).', pt: 'O Alquimista move até {n} hexágono(s).' },
-  knight_l_shape: { en: 'Knight moves in an L: 2 hexes, diagonally.', pt: 'O Cavaleiro move-se em L: 2 hexágonos, na diagonal.' },
-  lancer_forward_back: { en: 'Lancer: Moves only forward/backward (1 hex).', pt: 'Lanceiro: move-se apenas para frente ou para trás (1 hexágono).' },
+  knight_l_shape: { en: 'Knight moves in an L: 3 hexes, off the straight lines.', pt: 'O Cavaleiro move-se em L: 3 hexágonos, fora das linhas retas.' },
+  lancer_forward_back: { en: 'Lancer: 1 hex up or down the column, or 1 hex forward on a diagonal.', pt: 'Lanceiro: 1 hexágono na coluna, ou 1 na diagonal — mas a diagonal só para a frente.' },
   archer_diagonal_only: { en: 'Archer moves only diagonally.', pt: 'O Arqueiro só se move na diagonal.' },
   assassin_move_one: { en: 'Assassin (Normal): Moves only 1 hex.', pt: 'Assassino (normal): move apenas 1 hexágono.' },
 

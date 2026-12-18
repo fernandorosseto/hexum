@@ -172,38 +172,6 @@ export function handleUnitDeath(state: GameState, unit: Unit): void {
  * exatamente com o que `moveTo` aceita.
  */
 /**
- * O L DO CAVALEIRO ESTÁ BLOQUEADO?
- *
- * O L é "um passo, e outro virando 60°", e num hexágono isso dá SEMPRE dois
- * caminhos até a mesma casa — as duas casas vizinhas tanto da origem quanto do
- * destino. Como o Cavaleiro ANDA o L (não pula; quem pula é o Assassino, e o
- * Salto dele é habilidade), basta que UM dos dois esteja livre: com um corpo
- * de um lado ele contorna pelo outro, e só fica preso quando os dois estão
- * ocupados. Exigir os dois livres faria dele uma peça travada no meio do
- * tabuleiro, que é onde ele deveria ser mais perigoso.
- *
- * Casa fora do tabuleiro não é caminho: para quem está na borda, um dos dois
- * desvios não existe, e o L fica dependendo só do que sobrou.
- */
-export function caminhoDoLBloqueado(
-  state: GameState,
-  unit: Unit,
-  destino: HexCoordinates,
-): boolean {
-  if (artifactHas(unit, 'ignoresBlockedPath')) return false;
-  const desvios = getHexNeighbors(unit.position).filter(
-    (meio) =>
-      isInsideBoard(meio) && getHexDistance(meio, destino) === 1,
-  );
-  if (desvios.length === 0) return true;
-  return desvios.every((meio) =>
-    Object.values(state.boardUnits).some(
-      (u) => u.position.q === meio.q && u.position.r === meio.r,
-    ),
-  );
-}
-
-/**
  * OS TRÊS EIXOS DO HEXÁGONO, E COMO ELES CAEM NA TELA.
  *
  * `hexMath` é cúbico e não sabe para que lado o hexágono aponta — mas o
@@ -235,6 +203,69 @@ export function ehColuna(a: HexCoordinates, b: HexCoordinates): boolean {
  */
 export function ehDiagonalRasa(a: HexCoordinates, b: HexCoordinates): boolean {
   return isLine(a, b) && a.q !== b.q;
+}
+
+/**
+ * ESTE DESTINO É PARA A FRENTE, PARA O DONO DESTA PEÇA?
+ *
+ * É o TERCEIRO (e último) lugar onde a regra encosta na orientação da tela,
+ * junto com `ehColuna` e `ehDiagonalRasa` — e pelo mesmo motivo: o Lanceiro é
+ * peão, e peão tem lado. Avançar e ameaçar precisam se sobrepor, senão andar
+ * nunca aproxima do que a peça bate, que foi o que aconteceu na 7.10: ela
+ * andava num eixo e batia noutro, totalmente disjuntos.
+ *
+ * Com o topo chato, a altura na tela de uma casa é `√3·(r + q/2)`, ou seja ela
+ * cresce com `2r + q`. Para a frente é a altura DIMINUINDO para o p1 (que nasce
+ * embaixo e sobe) e CRESCENDO para o p2. Não se compara `r` sozinho: a
+ * diagonal ↖ mantém `r` e mesmo assim sobe na tela.
+ *
+ * O lado sai do `playerId` porque sai da FORMAÇÃO INICIAL — o p1 nasce em
+ * `r = 3` e o p2 em `r = -3` (§4). Se um dia a formação virar, isto vira
+ * junto, e há teste amarrando os dois.
+ */
+export function ehParaFrente(
+  playerId: string,
+  de: HexCoordinates,
+  para: HexCoordinates,
+): boolean {
+  const alturaDe = 2 * de.r + de.q;
+  const alturaPara = 2 * para.r + para.q;
+  return playerId === 'p1' ? alturaPara < alturaDe : alturaPara > alturaDe;
+}
+
+/**
+ * O L LONGO está obstruído?
+ *
+ * O L do Cavaleiro passou a ser as doze casas a DISTÂNCIA 3 fora de linha
+ * (7.12). Lá o caminho tem três passos, não dois, e cada destino tem
+ * exatamente TRÊS caminhos mínimos — contados: nem mais, nem menos, para
+ * qualquer uma das doze casas. Vale a mesma regra de antes: o Cavaleiro não
+ * pula, mas basta UM caminho livre, e só as casas do MEIO contam (a de chegada
+ * é validada pelo redutor, que é quem sabe se ali cabe peça).
+ */
+export function caminhoDoLLongoBloqueado(
+  state: GameState,
+  unit: Unit,
+  destino: HexCoordinates,
+): boolean {
+  if (artifactHas(unit, 'ignoresBlockedPath')) return false;
+  const ocupada = (h: HexCoordinates) =>
+    Object.values(state.boardUnits).some((u) => u.position.q === h.q && u.position.r === h.r);
+
+  for (const meio1 of getHexNeighbors(unit.position)) {
+    if (!isInsideBoard(meio1) || getHexDistance(meio1, destino) !== 2) continue;
+    if (ocupada(meio1)) continue;
+    for (const meio2 of getHexNeighbors(meio1)) {
+      if (!isInsideBoard(meio2) || getHexDistance(meio2, destino) !== 1) continue;
+      if (!ocupada(meio2)) return false;
+    }
+  }
+  return true;
+}
+
+/** O L do Cavaleiro: as doze casas a distância 3 que NÃO estão em linha. */
+export function ehLLongo(a: HexCoordinates, b: HexCoordinates): boolean {
+  return getHexDistance(a, b) === 3 && !isLine(a, b);
 }
 
 export function maxMoveDistFor(unit: Unit, baseMove: number): number {
@@ -330,15 +361,18 @@ const CavaleiroBehavior: UnitBehavior = {
       if (bloqueiaCaminho(state, unit, target, dist)) throw new RuleError('path_blocked');
       return;
     }
-    // O L DO CAVALO. O movimento normal não é mais "até 2 em linha reta": são
-    // as SEIS casas a distância 2 na diagonal do hexágono — as mesmas seis que
-    // o Salto do Assassino alcança. A diferença entre as duas peças não é o
-    // destino, é o CAMINHO: o Assassino transpõe (o Salto é habilidade, e
-    // habilidade passa por cima), o Cavaleiro ANDA até lá, e por isso pode ser
-    // barrado. Daí ele não ter mais o passo de 1: o L é a forma inteira do
-    // movimento dele, como no xadrez, e a linha reta ficou sendo a Investida.
-    if (!isDiagonal(unit.position, target)) throw new RuleError('knight_l_shape');
-    if (caminhoDoLBloqueado(state, unit, target)) throw new RuleError('path_blocked');
+    // O L DO CAVALO, E ELE TROCA DE COR (7.12). São as DOZE casas a distância 3
+    // que não estão em linha. Não são as seis a distância 2: aquelas conservam
+    // `(q−r) mod 3`, a cor do hexágono, e prendiam o Cavaleiro em 13 das 37
+    // casas — um bispo, não um cavalo. O cavalo do xadrez TROCA de casa a cada
+    // lance, e no hexágono quem troca é o L de distância 3 (Δ(q−r) mod 3 ∈
+    // {1,2}): alcance 13/37 → 37/37.
+    //
+    // De quebra, as três formas do anel passam a se repartir sem sobrepor:
+    // as 18 casas em linha são a Investida, as 12 fora de linha a distância 3
+    // são o L, e as 6 a distância 2 ficam sendo só do Salto do Assassino.
+    if (!ehLLongo(unit.position, target)) throw new RuleError('knight_l_shape');
+    if (caminhoDoLLongoBloqueado(state, unit, target)) throw new RuleError('path_blocked');
   },
   isValidMovePosition(unit, targetPos, dist, state, useSpecial) {
     if (useSpecial) {
@@ -348,8 +382,8 @@ const CavaleiroBehavior: UnitBehavior = {
     // Mesma checagem de `validateMove`, pela §3.2: realce que acende casa que o
     // motor recusa é clique que não faz nada para o humano e jogada ilegal
     // ocupando vaga no corte da busca da IA.
-    if (!isDiagonal(unit.position, targetPos)) return false;
-    return !caminhoDoLBloqueado(state, unit, targetPos);
+    if (!ehLLongo(unit.position, targetPos)) return false;
+    return !caminhoDoLLongoBloqueado(state, unit, targetPos);
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (useSpecial) {
@@ -417,9 +451,32 @@ const CavaleiroBehavior: UnitBehavior = {
 //  Lanceiro
 // ══════════════════════════════════════════════
 
+/**
+ * O LANCEIRO É PEÃO, E PEÃO TEM LADO (7.12).
+ *
+ * Anda na coluna (↑↓) OU avança numa das duas diagonais da FRENTE — e só para
+ * a frente. As quatro diagonais do ataque continuam inteiras, nos dois
+ * sentidos: avançar passa a aproximar do que ele ameaça, que é a tensão que
+ * faz o peão do xadrez valer alguma coisa.
+ *
+ * Na 7.10 ele andava SÓ na coluna, e com isso `q` nunca mudava: cada Lanceiro
+ * morria na coluna em que nasceu, 7 das 37 casas (4 nas colunas curtas). A
+ * diagonal da frente é o que devolve o tabuleiro inteiro à peça — medido:
+ * alcance 7/37 → 37/37, opções médias 1,62 → 3,24.
+ */
+function lanceiroPodeAndar(unit: Unit, destino: HexCoordinates, maxMoveDist: number): boolean {
+  const dist = getHexDistance(unit.position, destino);
+  if (ehColuna(unit.position, destino)) return dist <= maxMoveDist;
+  // A diagonal é SEMPRE de uma casa: o alcance extra do Corcel estende o eixo
+  // da coluna, não abre avanço diagonal longo.
+  return dist === 1
+    && ehDiagonalRasa(unit.position, destino)
+    && ehParaFrente(unit.playerId, unit.position, destino);
+}
+
 const LanceiroBehavior: UnitBehavior = {
   validateMove(unit, target, dist, maxMoveDist, state) {
-    if (dist > maxMoveDist || !ehColuna(unit.position, target)) {
+    if (!lanceiroPodeAndar(unit, target, maxMoveDist)) {
       throw new RuleError('lancer_forward_back');
     }
     if (dist > 1 && !artifactHas(unit, 'ignoresBlockedPath') && isPathBlocked(state, unit.position, target)) {
@@ -427,7 +484,7 @@ const LanceiroBehavior: UnitBehavior = {
     }
   },
   isValidMovePosition(unit, targetPos, dist, state) {
-    if (dist > maxMoveDistFor(unit, 1) || !ehColuna(unit.position, targetPos)) return false;
+    if (!lanceiroPodeAndar(unit, targetPos, maxMoveDistFor(unit, 1))) return false;
     // O bloqueio de caminho estava SÓ em `validateMove`: com o Corcel (move 2)
     // e um inimigo no meio, a UI acendia a casa e o motor recusava o clique
     // depois. Regra de ouro §3.2, a mesma forma do realce fora do tabuleiro —
