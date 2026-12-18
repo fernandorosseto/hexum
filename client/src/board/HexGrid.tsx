@@ -3,10 +3,10 @@ import { generateHexMap, hexToPixel, HEX_SIZE, GIRO_DO_TABULEIRO } from './HexUt
 import { BOARD_RADIUS, HexCoordinates } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { unidadeDesenhadaEm } from './dyingLayer';
-import { ANIMACOES_LIGADAS } from '../art/motion';
-import { CHANFRO_TILE, esmalteDe, pontosHexagonoChanfrado } from '../art/tokens';
+import { ANIMACOES_LIGADAS, PULSO, segundos } from '../art/motion';
+import { CHANFRO_TILE, pontosHexagonoChanfrado } from '../art/tokens';
 import { varTema } from '../art/tema';
-import { pontosSelecao, TRACEJADO_INVOCACAO, tracosDaMira } from '../art/sinal';
+import { pontosSelecao, TRACEJADO_INVOCACAO } from '../art/sinal';
 
 interface HexGridProps {
   validMoves: HexCoordinates[];
@@ -29,13 +29,6 @@ interface HexGridProps {
 const PONTOS_TILE = pontosHexagonoChanfrado(HEX_SIZE, CHANFRO_TILE, GIRO_DO_TABULEIRO);
 /** A casa selecionada: o MESMO tile, com o corte aberto. Ver `art/sinal.ts`. */
 const PONTOS_SELECAO = pontosSelecao(HEX_SIZE, CHANFRO_TILE, GIRO_DO_TABULEIRO);
-/**
- * Os quatro traços de mira do alvo. Ficam DENTRO da casa (`tracosDaMira` não
- * os empurra para fora): o realce de uma casa que invade a vizinha é pintado
- * por cima por ela, porque os tiles desenham em ordem de mapa. Foi assim que
- * dois dos quatro traços sumiram na primeira versão.
- */
-const MIRA = tracosDaMira(HEX_SIZE, CHANFRO_TILE, GIRO_DO_TABULEIRO);
 
 export const HexGrid: React.FC<HexGridProps> = ({ 
   validMoves, validAttacks, validSpawns, chargePathHexes, handleHexClick
@@ -201,7 +194,10 @@ export const HexGrid: React.FC<HexGridProps> = ({
                   />
                   <circle r={11} fill={varTema('texto')} fillOpacity={0.5}>
                     {/* SMIL não obedece a regra de CSS que zera animação. */}
-                    {ANIMACOES_LIGADAS && <animate attributeName="r" values="8;12;8" dur="3s" repeatCount="indefinite" />}
+                    {ANIMACOES_LIGADAS && (
+                      <animate attributeName="r" values="8;12;8"
+                        dur={segundos(PULSO.movimento)} repeatCount="indefinite" />
+                    )}
                   </circle>
                 </>
               )}
@@ -217,22 +213,12 @@ export const HexGrid: React.FC<HexGridProps> = ({
                 />
               )}
 
-              {/* ALVO: quatro traços de MIRA nos chanfros, na cor do DONO do
-                  alvo. Hostilidade pela forma; a cor continua sendo "de quem
-                  é", e com isso o vermelho para de significar duas coisas.
-                  Vale também para casa OCUPADA que é alvo de carta (feitiço de
-                  apoio, artefato): essa casa não acende como invocação, e
-                  antes da 7.3 ela não ganhava sinal nenhum no tile — só o anel
-                  colorido no sprite, que é justamente o que saiu. */}
-              {(isAttackTarget || (isSpawnTarget && unit)) && MIRA.map((t, i) => (
-                <line
-                  key={`mira-${i}`}
-                  x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2}
-                  stroke={unit ? esmalteDe(unit.playerId).base : varTema('destaque')}
-                  strokeWidth={11}
-                  strokeLinecap="round"
-                />
-              ))}
+              {/* ALVO: a MIRA subiu de camada na 7.14 e é desenhada por
+                  `board/CamadaDeMira.tsx`, acima das peças. Aqui ficou só o
+                  `data-realce="alvo"` do `<g>` — a leitura de estado continua
+                  morando num lugar só, e o desenho foi para onde se vê. A
+                  medalha da peça cobria os quatro traços, e alvo é sempre
+                  casa ocupada: o sinal existia no DOM e não chegava ao olho. */}
 
               {/* CURSOR DE TECLADO: aro tracejado fino, por cima de tudo. */}
               {sobCursor && (

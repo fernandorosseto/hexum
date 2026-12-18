@@ -79,6 +79,39 @@ export const DURACAO = {
   passo: 110,
 } as const;
 
+/**
+ * PULSO: as animações que NÃO terminam.
+ *
+ * `DURACAO` é efeito — começa, acontece, acaba, e o `ORCAMENTO` da §9 cobra
+ * um teto porque o jogador está esperando ele passar. Um pulso é o contrário:
+ * fica no ar enquanto o sinal existe, ninguém espera por ele, e o teto não se
+ * aplica — um sinal que "cabe no orçamento" piscaria rápido demais para ser
+ * respiração e viraria alarme.
+ *
+ * Mora aqui pelo mesmo motivo que tudo o mais: o tempo sai de um lugar só.
+ * Antes o `dur="3s"` do ponto de movimento era um número cravado dentro do
+ * JSX do `HexGrid`, e a lente da câmera lenta não o alcançava.
+ */
+export const PULSO = {
+  /** O ponto do alcance de movimento: ambiente, lento. */
+  movimento: 3000,
+  /**
+   * A MIRA do alvo. Mais rápida que o ponto porque não é ambiente: é a casa
+   * em que o jogador vai clicar agora. E a opacidade NUNCA chega a zero
+   * (`OPACIDADE_DA_MIRA`) — pisca-pisca que apaga deixa o sinal ausente
+   * metade do tempo, e são 3 a 6 casas ao mesmo tempo.
+   */
+  mira: 1400,
+} as const;
+
+/** O fundo e o topo da respiração da mira: ela esmaece, nunca some. */
+export const OPACIDADE_DA_MIRA = { fundo: 0.55, topo: 1 } as const;
+
+/** Milissegundos para o `dur` do SMIL, já pela lente da câmera lenta. */
+export function segundos(ms: number): string {
+  return `${dur(ms) / 1000}s`;
+}
+
 /** O orçamento declarado da §9, que o teste cobra contra `DURACAO`. */
 export const ORCAMENTO = { ataque: 250, morte: 400, feitico: 600 } as const;
 

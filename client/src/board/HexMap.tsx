@@ -11,6 +11,7 @@ import { useGameStore } from '../store/gameStore';
 import { useZoomPan } from '../hooks/useZoomPan';
 import { HexGrid } from './HexGrid';
 import { UnitLayer } from './UnitLayer';
+import { CamadaDeMira } from './CamadaDeMira';
 import { SvgDefs, CamadaDeEfeitos } from '../animations';
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
 
@@ -236,6 +237,14 @@ export const HexMap: React.FC = () => {
           />
 
           <UnitLayer />
+
+          {/*
+            A MIRA DO ALVO, acima das peças e abaixo dos efeitos. É a única
+            camada de REALCE que não mora no `HexGrid`, e por um motivo só:
+            alvo é sempre casa OCUPADA, então desenhá-la junto do tile punha
+            os quatro traços embaixo da medalha. Ver `board/CamadaDeMira.tsx`.
+          */}
+          <CamadaDeMira validAttacks={validAttacks} validSpawns={validSpawns} />
 
           {/*
             TUDO O QUE ACONTECE POR CIMA DO TABULEIRO mora em

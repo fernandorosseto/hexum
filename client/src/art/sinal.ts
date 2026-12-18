@@ -57,10 +57,14 @@ export function tracosDaMira(raio: number, corte = CHANFRO_TILE, giro = BICO_PAR
   // 2 e 5); de topo chato ficam à esquerda e à direita (índices 0 e 3).
   const CANTOS_LATERAIS = giro === TOPO_CHATO ? [1, 2, 4, 5] : [0, 1, 3, 4];
   const ALONGAR = 3.4;   // o traço passa dos limites do chanfro
-  // E fica DENTRO da casa. Empurrar para fora (1,06, na primeira versão) faz
-  // o tile da casa vizinha, desenhado depois, pintar por cima: dois dos
-  // quatro traços simplesmente sumiam. Visto no navegador.
-  const AFASTAR = 0.97;
+  // E FICA NA BORDA, não no miolo. Este número já valeu 1,06 (os traços
+  // invadiam a vizinha e o tile dela, desenhado depois, pintava por cima) e
+  // depois 0,97 (dentro da casa, onde a MEDALHA DA PEÇA os cobria — e alvo é
+  // sempre casa ocupada, então a mira some justo quando importa). Os dois
+  // eram o mesmo erro: a mira morava na camada do tabuleiro. Desde a 7.14 ela
+  // tem camada própria, acima das peças (`board/CamadaDeMira.tsx`), e aí a
+  // borda é o lugar certo — é onde a medalha, que é redonda, não chega.
+  const AFASTAR = 1.04;
 
   return CANTOS_LATERAIS.map(i => {
     const a = pts[2 * i];

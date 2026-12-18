@@ -135,6 +135,7 @@ client/src/
   store/animationActions.ts cadeias de setTimeout que aplicam o estado final
   store/actionGuard.ts     invalida callbacks de uma ação já superada
   board/HexUtils.ts        a projeção casa->pixel — UMA, de topo chato
+  board/CamadaDeMira.tsx   a mira do alvo, ACIMA das peças — ver §4
   hooks/useBot.ts          gatilho do turno da IA
   hooks/useMultiplayer.ts  sincronização PvP
   hooks/pvpSync.ts         regra pura de aceitação de snapshot remoto
@@ -365,6 +366,27 @@ metade destes defeitos de volta uma segunda vez.
 - **SINAL É FORMA, NÃO COR**, e sobrevive a `grayscale(1)`. Realce novo precisa
   de forma própria e de `data-realce` no nó. **Estado é da PEÇA, não da casa**:
   desenha no anel, com glifo em `art/BuffGlyph.tsx`.
+- **SINAL DE CASA OCUPADA PRECISA DE CAMADA PRÓPRIA.** A mira do alvo é o
+  único realce que não mora no `HexGrid` (`board/CamadaDeMira.tsx`, entre o
+  `UnitLayer` e os efeitos), e o motivo é que **alvo é SEMPRE casa ocupada**:
+  desenhada junto do tile, ela ficava inteira embaixo da medalha e sobrava um
+  fiapo num canto. O sinal existia no DOM, passava nos testes e não chegava ao
+  olho. Daí também o `AFASTAR` > 1 em `tracosDaMira`: na BORDA, que é o que a
+  medalha, redonda, não ocupa. Esse número já valeu 1,06 (invadia a vizinha, e
+  o tile dela pintava por cima) e 0,97 (no miolo, debaixo da peça) — os dois
+  eram o mesmo erro de camada, não de geometria. **Antes de encolher um
+  realce, pergunte quem o está cobrindo**: se for a peça, o lugar dele é outra
+  camada. `tabuleiroCheio.test.tsx` trava a ORDEM de desenho, não só a
+  existência dos traços.
+- **PULSO NÃO É EFEITO, E TEM TABELA PRÓPRIA** (`PULSO`, em `art/motion.ts`).
+  `DURACAO` tem teto cobrado por `ORCAMENTO` porque o jogador espera o efeito
+  passar; um pulso fica no ar enquanto o sinal existe e ninguém espera por
+  ele — cobrar o mesmo teto o faria piscar rápido demais e virar alarme. E
+  **respiração não chega a zero** (`OPACIDADE_DA_MIRA`, piso 0,55): a mira
+  acende em 3 a 6 casas ao mesmo tempo, e sinal que apaga some justo no
+  instante em que se olha para ele. SMIL não obedece à regra de CSS que zera
+  animação, então todo `<animate>` vai guardado por `ANIMACOES_LIGADAS`, e o
+  `dur` sai de `segundos(PULSO.…)` — nunca de um `"3s"` cravado no JSX.
 - **O DONO DA PEÇA TAMBÉM É FORMA**: aro liso no p1, entalhado no p2
   (`art/aro.ts`). Só `aroEhEntalhado` pergunta quem é o dono.
 - **DETALHE INTERNO DO GLIFO É BURACO** (`fillRule="evenodd"`), nunca mancha

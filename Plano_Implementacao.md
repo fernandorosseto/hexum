@@ -478,6 +478,15 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.14 A mira que não chegava ao olho — **FEITO**
+
+A mira do alvo sobe para uma camada própria, acima das peças
+(`board/CamadaDeMira.tsx`), e volta para a borda da casa. Ganha uma
+respiração que esmaece até 0,55 e nunca até zero. O tempo de pulso sai de
+`PULSO`, tabela nova em `art/motion.ts` — pulso não é efeito e não responde
+ao `ORCAMENTO`. Ver `Armadilhas.md`, "A mira que existia no DOM e não chegava
+ao olho".
+
 ### 7.13 O cavalo que marcha — **FEITO**
 
 O Cavaleiro passa a andar em linha reta, até 2 casas (3 com o Corcel), e a

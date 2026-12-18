@@ -1219,3 +1219,69 @@ com regra de bloqueio, não um andar.
 E o corolário de ferramenta: **o modificador que não cabe é um aviso.** Que o
 Corcel não tivesse onde entrar no L não era um detalhe de balanceamento — era
 a regra dizendo que ela não falava a língua do resto do jogo.
+
+---
+
+## A mira que existia no DOM e não chegava ao olho (Fase 7.14)
+
+### O sintoma
+
+*"A marcação do inimigo que consigo acertar acaba sumindo."* Com uma foto do
+tabuleiro em jogo: três inimigos adjacentes, um deles alvo, e do realce dele
+sobrava **um fiapo dourado no canto superior direito do hexágono**. Os outros
+três traços não estavam em lugar nenhum.
+
+### A causa
+
+A mira (quatro traços nos chanfros, da 7.3) era desenhada na camada de sinal
+do `HexGrid`, e o `HexMap` renderiza `HexGrid` **antes** do `UnitLayer`. Em
+SVG quem desenha por último fica por cima: a medalha da peça cobria a mira.
+
+E cobria inteira por causa de um segundo número. `tracosDaMira` tinha
+`AFASTAR = 0.97`, que puxa os traços para DENTRO da casa. Esse 0,97 tinha a
+sua própria história: a primeira versão usava 1,06, os traços invadiam a casa
+vizinha, e o tile da vizinha — desenhado depois, na mesma camada — pintava por
+cima deles. A correção da época foi encolher.
+
+As duas versões erravam a mesma coisa. **Alvo é SEMPRE casa ocupada** — é o
+inimigo que se pode acertar —, então o miolo da casa é exatamente onde a mira
+não pode morar. E o problema nunca foi a geometria: era a camada.
+
+O detalhe que fez isso durar: o sinal **existia**. Estava no DOM, com
+`data-realce="alvo"` correto, e `tabuleiroCheio.test.tsx` contava os quatro
+traços e conferia a cor do dono. Tudo verde. O que nenhum teste perguntava é
+se aquilo chegava ao olho.
+
+### A correção
+
+`board/CamadaDeMira.tsx`: camada só da mira, entre o `UnitLayer` e a
+`CamadaDeEfeitos` — acima das peças, abaixo dos golpes. E `AFASTAR` volta
+para 1,04, a BORDA da casa, que é justamente o que a medalha (redonda) não
+ocupa; numa camada própria, o tile da vizinha já não tem como pintar por cima.
+
+Junto veio a respiração: opacidade de 1,0 a 0,55 e de volta, em 1,4s. **Não
+chega a zero** de propósito — a mira acende em 3 a 6 casas ao mesmo tempo, e
+um pisca-pisca que apaga deixa o sinal ausente metade do tempo, justo quando
+o jogador está escolhendo o alvo. Chamar o olho e sumir são coisas
+diferentes.
+
+O `dur` saiu para `PULSO`, uma tabela nova em `art/motion.ts`, ao lado de
+`DURACAO` e `RITMO`: pulso não é efeito, fica no ar enquanto o sinal existe,
+e por isso o `ORCAMENTO` da §9 não se aplica — cobrar o teto de um efeito o
+faria piscar rápido demais. De quebra, o `dur="3s"` cravado no JSX do ponto de
+movimento virou `segundos(PULSO.movimento)`, e a lente da câmera lenta passou
+a alcançá-lo.
+
+### A armadilha que fica
+
+**Teste de existência não é teste de visibilidade.** Contar os quatro traços
+no DOM e conferir a cor deles passa com o realce inteiro debaixo de uma peça.
+A pergunta que faltava é de ORDEM: *o que é desenhado depois disto?* Agora há
+teste para ela — `tabuleiroCheio.test.tsx` cobra que a primeira `<line>` da
+mira venha depois do último nó com `data-unit-id`.
+
+E o corolário: **antes de encolher um realce que some, descubra quem o está
+cobrindo.** Se for a casa vizinha, encolher resolve. Se for a peça que está
+em cima dele, encolher empurra o realce para mais perto de quem o cobre — que
+foi exatamente o que a correção de 2026 fez, e por isso o defeito voltou numa
+forma pior.
