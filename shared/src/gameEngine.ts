@@ -178,12 +178,24 @@ export function createInitialState(recipes?: { p1?: DeckRecipe; p2?: DeckRecipe 
     boardUnits: {}
   };
 
+  // A CUNHA. O Rei atrás e um Lanceiro em cada diagonal dele — a da esquerda e
+  // a da direita, AS DUAS para o lado do tabuleiro —, com a casa da COLUNA
+  // vazia no meio dos dois. No topo chato cada casa tem três vizinhas acima
+  // (↖ ↑ ↗) e três abaixo: os Lanceiros ficam nas duas de canto, o Rei na
+  // ponta de trás, e a do meio fica livre — é por ela que o Rei invoca, e é
+  // para ela que cada Lanceiro NÃO anda (ele anda na própria coluna).
+  //
+  // Antes da 7.11 um Lanceiro nascia na coluna do Rei, bem em cima dele. Isso
+  // ficou torto quando a peça virou peão na 7.10: ele tapava a casa de
+  // invocação, e o Rei abria a partida na ponta da formação em vez de atrás
+  // dela.
   addInitialUnit(state, p1Id, 'hero_balduino', { q: -2, r: 3, s: -1 });
-  addInitialUnit(state, p1Id, 'hero_elcid', { q: -2, r: 2, s: 0 });
+  addInitialUnit(state, p1Id, 'hero_elcid', { q: -3, r: 3, s: 0 });
   addInitialUnit(state, p1Id, 'hero_elcid', { q: -1, r: 2, s: -1 });
 
+  // O p2 é o giro de 180° do p1 (coordenadas negadas): a mesma cunha, virada.
   addInitialUnit(state, p2Id, 'hero_leonidas', { q: 2, r: -3, s: 1 });
-  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 2, r: -2, s: 0 });
+  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 3, r: -3, s: 0 });
   addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 1, r: -2, s: 1 });
 
   drawInitialHand(state, p1Id);

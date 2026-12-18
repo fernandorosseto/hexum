@@ -478,6 +478,25 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.11 A formação inicial: a cunha — **FEITO**
+
+Consequência direta da 7.10. Com o Lanceiro virando peão — anda na COLUNA —,
+o que nascia logo acima do Rei tapava a casa de invocação, e o Rei abria a
+partida na ponta da formação em vez de atrás dela.
+
+- **Rei atrás**, onde já estava: `(-2,3)` no p1, `(2,-3)` no p2.
+- **Um Lanceiro em cada diagonal do Rei**, as duas para o lado do tabuleiro:
+  `(-3,3)` e `(-1,2)` no p1. No topo chato cada casa tem três vizinhas de um
+  lado (↖ ↑ ↗); os Lanceiros ficam nas de canto.
+- **A casa da coluna fica VAZIA** no meio da cunha — é por ela que o Rei
+  invoca, e não é para onde Lanceiro nenhum anda.
+- O p2 é o giro de 180° do p1 (coordenada negada): a mesma cunha, virada, que
+  na tela lê ↙ e ↘.
+
+Seis testes novos, no mesmo lugar e no mesmo espírito da 7.10. Eles não
+procuram `↖`/`↗` literais na regra — procuram a FORMA: uma diagonal de cada
+lado do Rei, a coluna livre entre elas, apontando para dentro do tabuleiro.
+
 ### 7.10 O movimento das peças, e o fim de partida que não se anunciava — **FEITO**
 
 O giro da grade da 7.8-D (bico para cima → topo chato) não mudou regra
