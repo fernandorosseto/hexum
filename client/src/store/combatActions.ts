@@ -2,7 +2,7 @@ import type { HexCoordinates, Unit } from 'shared';
 import { 
   moveTo, attack, heal, playCard, offerCard, getHexDistance, getHexNeighbors, 
   hasAnyValidAction, tryGetUnitCard, getClassDisplayName, ARTIFACT_NAMES, SPELL_NAMES, translateRuleError} from 'shared';
-import { agendarAtaque, agendarEfeitoDeCarta, AnimationType } from './animationActions';
+import { agendarAtaque, agendarEfeitoDeCarta, AnimationType, type ImpactoVisual } from './animationActions';
 import { efeitoDeCarta } from '../art/efeitoMap';
 import { beginAction } from './actionGuard';
 import { ANIMACOES_LIGADAS, DURACAO, RITMO, dur } from '../art/motion';
@@ -216,7 +216,16 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
       // `attacker.position` como origem: o Cavaleiro já avançou quando
       // chegamos aqui (a posição final está no estado), então o corte precisa
       // partir de onde ele estava — por isso a origem é parâmetro.
-      agendarAtaque(action.set, get, attacker, target, animations, attackMsg, attacker.position);
+      agendarAtaque(
+        action.set,
+        get,
+        attacker,
+        target,
+        animations,
+        attackMsg,
+        attacker.position,
+        { dano: damageDealt, hpAntes: hpBefore },
+      );
       checkAutoPass();
     } catch (err) {
       const motivo = translateRuleError(err, idiomaAtual(get));
@@ -406,11 +415,16 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         u => u.unitClass === 'Rei' && u.playerId === currentGameState.currentTurnPlayerId
       );
 
-      // Corpos que o feitiço derrubou. O motor já os tirou do tabuleiro; a
-      // camada de desenho os segura enquanto a animação toca.
+      // Corpos que o feitiço derrubou e danos visuais para exibir `-N`.
       const mortos: Record<string, Unit> = {};
+      const impactosDaCarta: Record<string, ImpactoVisual> = {};
       for (const [id, u] of Object.entries(currentGameState.boardUnits)) {
-        if (!newState.boardUnits[id]) mortos[id] = { ...u, hp: 0 };
+        const depois = newState.boardUnits[id];
+        if (!depois) mortos[id] = { ...u, hp: 0 };
+        const dano = u.hp - (depois ? depois.hp : 0);
+        if (dano > 0) {
+          impactosDaCarta[id] = { dano, hpAntes: u.hp, atingido: true };
+        }
       }
 
       // SIMULAÇÃO: o efeito do feitiço entra no estado AGORA. Antes o
@@ -443,7 +457,12 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         // e os quinze campos existiam: esquecer um ao acrescentar feitiço
         // deixava o efeito preso na tela para sempre, sem erro de tipo e sem
         // erro de execução. Com um campo só, limpar é `efeitoAtivo: null`.
-        if (Object.keys(marcadas).length > 0) action.set({ animatingUnits: marcadas });
+        if (Object.keys(marcadas).length > 0 || Object.keys(impactosDaCarta).length > 0) {
+          action.set({
+            ...(Object.keys(marcadas).length > 0 ? { animatingUnits: marcadas } : {}),
+            ...(Object.keys(impactosDaCarta).length > 0 ? { impactosVisuais: impactosDaCarta } : {}),
+          });
+        }
         if (desenhoDaCarta) {
           agendarEfeitoDeCarta(action.set, desenhoDaCarta, alvos, {
             de: origem,
@@ -452,7 +471,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         }
 
         setTimeout(() => {
-          action.set({ isResolving: false, animatingUnits: {}, dyingUnits: {} });
+          action.set({ isResolving: false, animatingUnits: {}, dyingUnits: {}, impactosVisuais: {} });
           checkAutoPass();
         }, dur(SPELL_WINDOW_MS));
       } else {

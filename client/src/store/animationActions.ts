@@ -60,6 +60,19 @@ export interface EfeitoAtivo {
 }
 
 /**
+ * Estado de VISTA de uma peça recebendo dano (como `dyingUnits`, nunca entra em
+ * `GameState` nem no `persist`): carrega o valor do dano flutuante (`-N`), o HP
+ * anterior para o badge trocar no instante do impacto em vez de antes do corte,
+ * e a casa de origem para o recuo empurrar na direção contrária ao golpe.
+ */
+export interface ImpactoVisual {
+  dano: number;
+  hpAntes: number;
+  de?: HexCoordinates;
+  atingido: boolean;
+}
+
+/**
  * SEPARAÇÃO SIMULAÇÃO / APRESENTAÇÃO
  *
  * Estes agendadores são APRESENTAÇÃO PURA: não escrevem nada do estado de
@@ -84,7 +97,7 @@ export interface EfeitoAtivo {
 /** Desfecho imediato: diz o que aconteceu e solta o corpo. */
 const semCoreografia = (set: AnimationSet, get: AnimationGet, quem: AnimationActor, msg: string) => {
   if (msg) get().addLog(msg, quem.playerId);
-  set({ animatingUnits: {}, dyingUnits: {}, efeitoAtivo: null });
+  set({ animatingUnits: {}, dyingUnits: {}, impactosVisuais: {}, efeitoAtivo: null });
 };
 
 /**
@@ -113,8 +126,13 @@ export const agendarAtaque = (
    *  tem que sair do lugar de ONDE ele partiu — a posição final já está no
    *  estado quando chegamos aqui, porque a animação não move ninguém. */
   de: HexCoordinates = attacker.position,
+  impacto?: { dano: number; hpAntes: number },
 ) => {
   if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
+
+  const impactoInicial: Record<string, ImpactoVisual> = impacto
+    ? { [target.id]: { dano: impacto.dano, hpAntes: impacto.hpAntes, de, atingido: false } }
+    : { [target.id]: { dano: 0, hpAntes: 0, de, atingido: false } };
 
   set({
     efeitoAtivo: {
@@ -124,25 +142,24 @@ export const agendarAtaque = (
       playerId: attacker.playerId,
       autorId: attacker.id,
     },
+    impactosVisuais: impactoInicial,
   });
 
+  // Sobreposição curta (~20% antes de o corte apagar por completo) para eliminar
+  // o quadro vazio entre a lâmina e o impacto (Lampejo + Baque + recuo + -N).
   setTimeout(() => {
-    set({ efeitoAtivo: null });
-    // O BAQUE: a peça recua e o anel abre na casa. O log entra aqui, junto do
-    // impacto — é o momento em que o jogador vê o que aconteceu.
-    set({ animatingUnits: animations });
+    set({
+      animatingUnits: animations,
+      impactosVisuais: {
+        [target.id]: { ...impactoInicial[target.id], atingido: true },
+      },
+    });
     if (attackMsg) get().addLog(attackMsg, attacker.playerId);
     setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.impacto));
-    // O corpo cai DEPOIS, e por fora da janela de clique: morte é desenho, e
-    // o motor já tirou o morto do tabuleiro no instante do golpe.
-    //
-    // O prazo é `morte`, não `impacto + morte`: a queda começa aqui, junto do
-    // baque, e dura `morte`. Somando os dois o corpo já tinha terminado de
-    // tombar e o nó ficava mais 130ms na tela, invisível — medido em quadro
-    // congelado, com o corpo em `opacity: 0` e a casa ainda ocupada no
-    // desenho (o realce dela fica apagado enquanto houver corpo).
-    setTimeout(() => set({ dyingUnits: {} }), dur(DURACAO.morte));
-  }, dur(DURACAO.golpe));
+    setTimeout(() => set({ dyingUnits: {}, impactosVisuais: {} }), dur(DURACAO.morte));
+  }, dur(DURACAO.golpe * 0.8));
+
+  setTimeout(() => set({ efeitoAtivo: null }), dur(DURACAO.golpe));
 };
 
 /**
@@ -160,12 +177,12 @@ export const agendarEfeitoDeCarta = (
   extras: { de?: HexCoordinates; playerId?: string } = {},
 ) => {
   if (!ANIMACOES_LIGADAS) {
-    set({ efeitoAtivo: null, dyingUnits: {} });
+    set({ efeitoAtivo: null, dyingUnits: {}, impactosVisuais: {} });
     return;
   }
   set({ efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId } });
   setTimeout(
-    () => set({ efeitoAtivo: null, animatingUnits: {}, dyingUnits: {} }),
+    () => set({ efeitoAtivo: null, animatingUnits: {}, dyingUnits: {}, impactosVisuais: {} }),
     dur(DURACAO.feitico),
   );
 };

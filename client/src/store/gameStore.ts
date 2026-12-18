@@ -11,7 +11,7 @@ import { createCombatActions } from './combatActions';
 import { createSandboxActions } from './sandboxActions';
 import { jaViuTutorial } from './firstRun';
 import { carregarDeck, salvarDeck } from './deckStorage';
-import type { AnimationActor, AnimationType, EfeitoAtivo } from './animationActions';
+import type { AnimationActor, AnimationType, EfeitoAtivo, ImpactoVisual } from './animationActions';
 import { agendarAtaque, agendarEfeitoDeCarta } from './animationActions';
 import { efeitoDeCarta } from '../art/efeitoMap';
 
@@ -187,6 +187,8 @@ export interface GameStore extends GameState {
    * `GameState`, não é persistido e nada de regra pode lê-lo.
    */
   dyingUnits: Record<string, Unit>;
+  /** Estado de VISTA de impacto (recuo direcional, dano flutuante `-N` e HP visual). */
+  impactosVisuais: Record<string, ImpactoVisual>;
   isHandVisible: boolean;
   toggleHand: () => void;
   isCardDetailsVisible: boolean;
@@ -362,6 +364,7 @@ export const useGameStore = create<GameStore>()(
       actionSeq: 0,
       isResolving: false,
       dyingUnits: {},
+      impactosVisuais: {},
       isAutoPlay: false,
       // `normal` (profundidade 3) e o padrao: `dificil` so se o jogador escolher.
       // Enquanto nao havia seletor na UI, todo mundo pegava profundidade 4 na

@@ -17,6 +17,8 @@ export interface SequencedStore {
    * fecha esse buraco num lugar só.
    */
   dyingUnits: Record<string, unknown>;
+  /** Estado de vista do impacto em curso (recuo direcional, dano flutuante e HP visual). */
+  impactosVisuais?: Record<string, unknown>;
 }
 
 export type GuardedSet<S> = (partial: Partial<S> | ((state: S) => Partial<S>)) => void;
@@ -37,7 +39,7 @@ export function beginAction<S extends SequencedStore>(
   get: () => S,
 ): GuardedAction<S> {
   const seq = get().actionSeq + 1;
-  set({ actionSeq: seq, dyingUnits: {} } as Partial<S>);
+  set({ actionSeq: seq, dyingUnits: {}, impactosVisuais: {} } as Partial<S>);
 
   const isCurrent = () => get().actionSeq === seq;
   return {

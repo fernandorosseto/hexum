@@ -9,14 +9,18 @@ import { MarcaVida } from '../art/Marca';
 import { temaAtual } from '../art/tema';
 import { AroEntalhado } from '../art/AroEntalhado';
 import { aroEhEntalhado } from '../art/aro';
+import { Lampejo } from '../animations/Lampejo';
 
 interface Props {
   unit: Unit;
   isSelected?: boolean;
   animClass?: string;
+  danificado?: boolean;
+  hpExibido?: number;
+  recuoStyle?: React.CSSProperties;
 }
 
-export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }) => {
+export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass, danificado, hpExibido, recuoStyle }) => {
   
   // Tamanho proporcional baseado no HEX_SIZE do mapa
   const size = HEX_SIZE * 2.2;
@@ -44,7 +48,7 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }
     <motion.g 
       {...entradaDePeca}
       data-unit-id={unit.id}
-      className={`pointer-events-none ${animClass || ''}`}
+      className="pointer-events-none"
       style={{ filter: filterGlow }}
     >
       {/* Sombra de projeção suave no chão do tabuleiro */}
@@ -74,8 +78,13 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }
         A Muralha era um PNG de 6,4 MB — sozinho, um terço do `dist/`. Virou
         glifo vetorial, recolorido pelo esmalte do dono. Ver `Design_Visual.md`.
       */}
-      <g transform={`translate(${x}, ${y})`} color={esmalte.claro}>
-        <EstruturaGlyph size={size} />
+      <g className={animClass || ''} style={recuoStyle}>
+        <g transform={`translate(${x}, ${y})`} color={esmalte.claro}>
+          <EstruturaGlyph size={size} />
+        </g>
+
+        {/* Lampejo branco no instante do dano (acima do glifo, abaixo do HP). */}
+        {danificado && <Lampejo forma="estrutura" x={x} y={y} size={size} />}
       </g>
 
       {/* HP da Muralha, no rodapé. A marca é desenho (`art/Marca.tsx`), não o
@@ -91,7 +100,7 @@ export const StructureSprite: React.FC<Props> = ({ unit, isSelected, animClass }
         textAnchor="middle"
         fill={PEDRA[50]}
       >
-        {unit.hp}
+        {hpExibido ?? unit.hp}
       </text>
     </motion.g>
   );
