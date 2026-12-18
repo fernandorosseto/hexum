@@ -281,6 +281,19 @@ describe('a formação inicial: a cunha, com o Rei atrás e a coluna livre', () 
     return { estado, de, rei, lanceiros, vazia };
   };
 
+  it('o Rei nasce na PONTA: o fim da coluna do meio, a casa que se sobressai', () => {
+    const { rei } = inicial();
+    for (const p of ['p1', 'p2']) {
+      const r = rei(p).position;
+      // Coluna do meio (`q = 0`), no extremo do tabuleiro: é a única casa a
+      // essa distância do centro com `q` zerado — uma em cada ponta.
+      expect(r.q).toBe(0);
+      expect(getHexDistance(CENTRO, r)).toBe(3);
+      // E ela tem só três vizinhas dentro do tabuleiro: o tamanho da cunha.
+      expect(casas().filter((h) => getHexDistance(r, h) === 1)).toHaveLength(3);
+    }
+  });
+
   it('cada lado abre com exatamente um Rei e dois Lanceiros', () => {
     const { de, rei, lanceiros } = inicial();
     for (const p of ['p1', 'p2']) {
@@ -361,11 +374,16 @@ describe('a formação inicial: a cunha, com o Rei atrás e a coluna livre', () 
     expect(new Set(todas.map((u) => `${u.position.q},${u.position.r}`)).size).toBe(6);
   });
 
-  it('o Rei continua com casa vazia ao lado para invocar', () => {
+  it('a casa de invocação do Rei é a da coluna — na ponta, é a única que sobra', () => {
     const { rei, vazia } = inicial();
     for (const p of ['p1', 'p2']) {
-      const livres = casas().filter((h) => getHexDistance(rei(p).position, h) === 1 && vazia(h));
-      expect(livres.length).toBeGreaterThanOrEqual(2);
+      const r = rei(p).position;
+      const livres = casas().filter((h) => getHexDistance(r, h) === 1 && vazia(h));
+      // A ponta tem três vizinhas e os Lanceiros ocupam duas: resta a do meio.
+      // Se um dia a formação sair da ponta isto vira ">= 1" — o que não pode
+      // é chegar a ZERO, porque aí o Rei abre a partida sem poder invocar.
+      expect(livres).toHaveLength(1);
+      expect(ehColuna(r, livres[0])).toBe(true);
     }
   });
 });

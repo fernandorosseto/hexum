@@ -189,14 +189,19 @@ export function createInitialState(recipes?: { p1?: DeckRecipe; p2?: DeckRecipe 
   // ficou torto quando a peça virou peão na 7.10: ele tapava a casa de
   // invocação, e o Rei abria a partida na ponta da formação em vez de atrás
   // dela.
-  addInitialUnit(state, p1Id, 'hero_balduino', { q: -2, r: 3, s: -1 });
-  addInitialUnit(state, p1Id, 'hero_elcid', { q: -3, r: 3, s: 0 });
-  addInitialUnit(state, p1Id, 'hero_elcid', { q: -1, r: 2, s: -1 });
+  // O Rei nasce na PONTA: a casa que se sobressai na base do tabuleiro, embaixo
+  // de todas as outras. Com o topo chato ela é o fim da coluna do meio
+  // (`q = 0`), e o tabuleiro tem uma em cada extremidade — uma para cada lado.
+  // Ela tem só TRÊS vizinhas dentro do tabuleiro (↖ ↑ ↗), que é exatamente o
+  // tamanho da cunha: os Lanceiros nas duas de canto e a coluna livre no meio.
+  addInitialUnit(state, p1Id, 'hero_balduino', { q: 0, r: 3, s: -3 });
+  addInitialUnit(state, p1Id, 'hero_elcid', { q: -1, r: 3, s: -2 });
+  addInitialUnit(state, p1Id, 'hero_elcid', { q: 1, r: 2, s: -3 });
 
   // O p2 é o giro de 180° do p1 (coordenadas negadas): a mesma cunha, virada.
-  addInitialUnit(state, p2Id, 'hero_leonidas', { q: 2, r: -3, s: 1 });
-  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 3, r: -3, s: 0 });
-  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 1, r: -2, s: 1 });
+  addInitialUnit(state, p2Id, 'hero_leonidas', { q: 0, r: -3, s: 3 });
+  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: 1, r: -3, s: 2 });
+  addInitialUnit(state, p2Id, 'hero_landsknecht', { q: -1, r: -2, s: 3 });
 
   drawInitialHand(state, p1Id);
   drawInitialHand(state, p2Id);

@@ -1038,15 +1038,22 @@ que ligasse uma coisa à outra — nem teste, nem documento.
 
 ### A correção
 
-A cunha: Rei atrás, um Lanceiro em cada diagonal dele, coluna livre no meio.
+A cunha, na PONTA do tabuleiro: Rei na casa que se sobressai na base — o fim
+da coluna do meio —, um Lanceiro em cada diagonal dele, coluna livre no meio.
 
 ```
-       ·            ← a casa da COLUNA, vazia: é por ela que o Rei invoca
-  LANC     LANC     ← as duas diagonais do Rei
-       REI
+       0,2          ← a casa da COLUNA, vazia: é por ela que o Rei invoca
+ -1,3       1,2     ← as duas diagonais do Rei
+       0,3
 ```
 
-No p1 isso lê ↖ e ↗; no p2, que é a coordenada negada, lê ↙ e ↘.
+No p1 isso lê ↖ e ↗; no p2, que é a coordenada negada (`0,-3` com `1,-3` e
+`-1,-2`), lê ↙ e ↘.
+
+A ponta encaixa porque ela tem **só três vizinhas dentro do tabuleiro**, que é
+exatamente o tamanho da cunha: as duas de canto para os Lanceiros e a do meio
+livre. O preço é real e está medido no teste: ali o Rei tem UMA casa de
+invocação, não duas.
 
 ### A armadilha que fica
 
