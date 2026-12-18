@@ -285,6 +285,12 @@ metade destes defeitos de volta uma segunda vez.
   Latão é RECURSO; quantas cópias estão na receita é CHROME do construtor, e
   veste `moldura*`. Antes de confiar só na forma, pergunte em que tamanho o
   sinal existe de verdade — é a mesma lição do selo do cursor a 28px.
+  **E o selo é CLARO** (`molduraTextoFraco`), não escuro: ele mora em
+  `top:-6, right:-6`, quase todo FORA da carta, então quem o lê é a PÁGINA.
+  De `molduraAlta` (PEDRA[800]) sobre a página `moldura` (PEDRA[900]) sobram
+  sete pontos de luminância e o selo some. Sinal que encavala duas superfícies
+  tem que separar das DUAS — e o cinza do meio faz isso sem virar a coisa mais
+  clara do canto, que é o que o branco faz (lê como botão de fechar).
 - **SINAL É FORMA, NÃO COR**, e sobrevive a `grayscale(1)`. Realce novo precisa
   de forma própria e de `data-realce` no nó. **Estado é da PEÇA, não da casa**:
   desenha no anel, com glifo em `art/BuffGlyph.tsx`.

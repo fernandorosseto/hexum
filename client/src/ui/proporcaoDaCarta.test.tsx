@@ -5,7 +5,7 @@ import { Carta } from './Carta';
 import { MEDIDAS, larguraDaCarta, type TamanhoDeCarta } from './cartaMedidas';
 import { dadosDaCarta } from './cartaDados';
 import { translations } from './translations';
-import { PROPORCAO_DA_CARTA, LATAO } from '../art/tokens';
+import { PROPORCAO_DA_CARTA, LATAO, TEMAS } from '../art/tokens';
 
 /**
  * A CARTA TEM UMA PROPORÇÃO, E É UMA SÓ.
@@ -78,9 +78,31 @@ describe('o selo de cópias não é latão — latão é recurso, e cópia não 
     expect(selo.style.background).not.toContain(LATAO.base);
   });
 
+  it('e é CLARO: o selo mora fora da carta, então separa da PÁGINA', () => {
+    const { container } = render(
+      <Carta dados={dados} rotulos={t} tamanho="media" copias={2} />,
+    );
+    const selo = [...container.querySelectorAll('span')].find(n => n.textContent === '×2')!;
+    // `top:-6, right:-6` põe quase todo o selo FORA da carta, sobre a página
+    // — que é `moldura`. Escuro sobre escuro ele some, e foi o que aconteceu
+    // com `molduraAlta`: PEDRA[800] sobre PEDRA[900], sete pontos de luz.
+    expect(selo.style.background).toContain('moldura-texto-fraco');
+    for (const nome of ['claro', 'escuro'] as const) {
+      const tema = TEMAS[nome];
+      expect(luz(tema.molduraTextoFraco) - luz(tema.moldura)).toBeGreaterThan(40);
+    }
+  });
+
   it('o custo CONTINUA latão: mana é recurso, e recurso é latão (§4)', () => {
     const { container } = render(<Carta dados={dados} rotulos={t} tamanho="media" />);
     const hexagono = container.querySelector('svg polygon') as SVGElement;
     expect(hexagono.getAttribute('fill')).toBe(LATAO.base);
   });
 });
+
+/** Luminância relativa de um `#RRGGBB`, em 0–255. Só para medir separação. */
+function luz(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}

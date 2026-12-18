@@ -471,9 +471,12 @@ deitada que ninguém escolheu.
   condicional (33/33 na sonda), porque alargar não resolve: 30/33 cortam a
   158px e 19/33 ainda cortam a 210px.
 - O selo de cópias sai do latão e veste `moldura*`: latão é recurso, e mana é
-  recurso; contagem de cópias é chrome do construtor.
+  recurso; contagem de cópias é chrome do construtor. E veste o cinza do MEIO
+  (`molduraTextoFraco`), não o escuro: o selo mora em `top:-6, right:-6`, quase
+  todo FORA da carta, então quem o lê é a página — e `molduraAlta` sobre
+  `moldura` dava quatro pontos de luminância. Agora dá 129, nos dois temas.
 
-Oito testes novos.
+Nove testes novos.
 
 ### 7.9 Som
 

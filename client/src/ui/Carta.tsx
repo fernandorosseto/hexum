@@ -329,7 +329,19 @@ export const Carta: React.FC<CartaProps> = ({
           // construtor — então ele veste a paleta do chrome, que é a mesma
           // dos rótulos e das bordas desta tela. A aresta existe porque o
           // selo encosta metade na carta clara e metade na moldura escura.
-          background: varTema('molduraAlta'), color: varTema('molduraTexto'),
+          //
+          // E o selo é CLARO, não escuro. Tirar o latão resolveu a confusão
+          // com a mana e criou a seguinte: `molduraAlta` é PEDRA[800] e a
+          // página do construtor é `moldura`, PEDRA[900] — sete pontos de
+          // luminância entre os dois, e o selo mora em `top:-6, right:-6`,
+          // ou seja, quase todo FORA da carta, lido contra a página. Ele
+          // sumia, e só aparecia no pedaço que encavala o topo branco. O
+          // selo tem que separar das DUAS superfícies que toca, então ele é
+          // o cinza do meio (`molduraTextoFraco`: PEDRA[300] no claro,
+          // PEDRA[200] no escuro) com texto `moldura`. Branco (`molduraTexto`)
+          // também separa, mas vira a coisa mais clara do canto e passa a ler
+          // como botão de fechar.
+          background: varTema('molduraTextoFraco'), color: varTema('moldura'),
           outline: `1px solid ${varTema('molduraAresta')}`, outlineOffset: -1,
           fontSize: TIPO.micro, fontWeight: TIPO.peso.display,
           clipPath: corteCss(5),

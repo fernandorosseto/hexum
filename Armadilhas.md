@@ -841,3 +841,43 @@ metade na carta clara e metade na moldura escura.
 
 É a mesma lição do selo do cursor da 7.8-F, por outro caminho: **pergunte em
 que tamanho o sinal existe de verdade** antes de confiar na forma.
+
+### E a correção criou a segunda metade do problema
+
+Tirar o latão resolveu a confusão com a mana e abriu outra, relatada na
+mesma hora: *"escolheu uma cor escura pro fundo de onde mostra a quantidade
+de cartas selecionadas, mas aí o fundo da página também é preto"*.
+
+Estava certo, e a conta diz por quê. O selo ficou em `molduraAlta` = PEDRA[800]
+= `#1B2027`; a página do construtor é `moldura` = PEDRA[900] = `#14181D`.
+Luminância relativa: 27,5 contra 23,5 — **quatro pontos**. E o selo mora em
+`top:-6, right:-6`, ou seja, **quase todo fora da carta**. Quem o lê não é a
+carta clara: é a página. Ele só aparecia no pedaço que encavala o topo branco,
+e nesse pedaço lia como um buraco.
+
+O erro de raciocínio foi escolher a cor pensando na superfície que o selo
+*decora* em vez da superfície sobre a qual ele é *desenhado*. Sinal que
+encavala duas superfícies tem que separar das **duas**.
+
+Cinco variantes renderizadas lado a lado no construtor, no tamanho real:
+
+| variante | fundo | contra a página | contra o topo branco |
+| --- | --- | --- | --- |
+| `molduraAlta` (o de então) | PEDRA[800] | some | lê como buraco |
+| PEDRA[600] | `#2E3742` | fraco | fraco |
+| `molduraAresta` | PEDRA[400] | bom | bom |
+| **`molduraTextoFraco`** | **PEDRA[300]** | **bom** | **bom** |
+| `molduraTexto` | PEDRA[50] | ótimo | vira botão de fechar |
+
+Ficou **`molduraTextoFraco`** com texto `moldura`: PEDRA[300] (`#8E9AA8`) no
+tema claro e PEDRA[200] no escuro — nos dois, o cinza do meio. PEDRA[400]
+servia igual, mas não existe chave de tema que dê PEDRA[400] no tema claro, e
+cravar o valor reprova na varredura de cor. O branco separa mais e por isso
+mesmo não serve: vira a coisa mais clara do canto superior direito, que é
+exatamente onde mora um botão de fechar.
+
+Medido depois: 152,4 contra 23,5 de luminância — **129 pontos**, contra os
+quatro de antes. O teste em `ui/proporcaoDaCarta.test.tsx` cobra a separação
+nos **dois** temas, não só no padrão, e cobra o nome da variável
+(`moldura-texto-fraco`) para que a próxima troca de tinta tenha que passar
+pela conta.
