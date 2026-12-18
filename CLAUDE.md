@@ -221,14 +221,20 @@ metade destes defeitos de volta uma segunda vez.
   FAIXA, nunca por cor de fundo.
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
-- **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** (`GIRO_DO_TABULEIRO` e a
-  única `hexToPixel`, em `board/HexUtils.ts`). Houve uma versão que escolhia
+- **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** — `GIRO_DO_TABULEIRO` em
+  `art/tokens.ts` (a aparência sai dos tokens, e `art/` não importa de
+  `board/`), com a única `hexToPixel` em `board/HexUtils.ts`. Houve uma versão que escolhia
   a orientação pela forma da caixa e rendia 9% a mais de casa no desktop —
   mas o tabuleiro é a cara do jogo, e girava ao vivo quando a janela mudava
   de forma. O que o desktop perde se recupera no `viewBox` e na reserva de
   baixo, não virando a grade (medido: 526×582, contra 609×550 de antes).
   **O hexágono da MARCA não acompanha**: o padrão de `pontosHexagono*` é
-  bico para cima, e girar o padrão gira o favicon.
+  bico para cima, e girar o padrão gira o favicon. Quem desenha hexágono que
+  tem que combinar com a CASA lê `GIRO_DO_TABULEIRO` — e hoje são dois: o
+  tile (e o realce, a mira e os efeitos) e o selo do cursor BLOQUEADO, que
+  diz "nesta casa não". O corte do selo anda junto, porque ele corre de
+  VÉRTICE a vértice; das três direções do topo chato só a horizontal lê como
+  proibição a 28px, que é o tamanho em que o cursor existe.
 - **DE TOPO CHATO NÃO EXISTE VIZINHO À DIREITA.** As setas horizontais têm
   sempre dois candidatos empatados, então `hexNaDirecao` desempata pelo eixo
   PERPENDICULAR à seta, com âncora guardada, e por coordenada quando o empate

@@ -586,3 +586,50 @@ que caiba em toda altura de celular.
 O vão teve que sair do `style` inline para a classe por um motivo já
 conhecido da §4: **estilo inline ganha de classe**, e em `style` não dá para
 variar por tamanho de tela.
+
+---
+
+## O cursor que apontava para o outro lado (Fase 7.8-F)
+
+A 7.8-E virou o tabuleiro para topo chato. Na mesma semana entrou o PR #19,
+os cursores vetoriais — e um deles, o **bloqueado**, é um selo hexagonal. Ele
+nasceu de `pontosHexagono(9)`, que usa o padrão `BICO_PARA_CIMA` da marca.
+Resultado: um selo apontando para cima pairando sobre uma casa apontando para
+os lados. Nada quebra; só fica torto, e torto do jeito mais difícil de
+enxergar — as duas orientações são o MESMO hexágono girado 30°.
+
+O pedido foi direto: *"deixa o cursor acompanhando o tabuleiro"*.
+
+### Onde a escolha podia morar
+
+A primeira ideia era `art/cursores.ts` importar `GIRO_DO_TABULEIRO` de
+`board/HexUtils.ts`, onde ele estava. Conferido antes de escrever:
+`art/` **não importa de `board/` em lugar nenhum** — é uma fronteira de
+camada de verdade, e quem a atravessa é `animations/`, que fica no meio.
+Furá-la por uma constante de 20 caracteres seria pagar caro.
+
+A constante foi para `art/tokens.ts`, ao lado de `BICO_PARA_CIMA` e
+`TOPO_CHATO`, que já moravam lá. É onde ela deveria estar desde o começo: o
+giro é APARÊNCIA, e a §4 já diz que a aparência sai dos tokens. `board/` e
+`art/` leem do mesmo lugar sem se conhecerem.
+
+### O corte não é simetria, é vértice a vértice
+
+Girar o hexágono não basta: o corte do selo tinha que ir junto, e não por
+capricho de simetria. Ele corre de **vértice a vértice** — é isso que o faz
+atravessar o selo de ponta a ponta em vez de cruzar uma aresta no meio.
+
+- Deitado, os vértices caem a ±30° e ±90°, e o corte ia a 30°.
+- Em pé, caem a 0°, 60° e 120°.
+
+Transpor o corte (o mesmo giro de 30° do hexágono) dava 60°. Montado e olhado
+**a 28px, que é o tamanho em que o cursor existe**, o selo virou letra: lia
+como "Ø" ou "N", não como proibição. A 120° é o espelho, com o mesmo problema.
+
+Sobrou a horizontal — e ela é a melhor das três por um motivo que não é de
+geometria: é a barra da placa de "entrada proibida", sem o vermelho (que aqui
+é esmalte do p2). Das quatro variantes montadas lado a lado, é a única que se
+lê sem pensar.
+
+A lição que já estava na §4 e se repetiu: **desenho de 28px não se julga
+ampliado**. Ampliado, as quatro variantes pareciam equivalentes.
