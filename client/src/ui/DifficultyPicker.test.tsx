@@ -76,3 +76,50 @@ describe('seletor de dificuldade', () => {
     expect(AI_DIFFICULTY.normal.maxDepth).toBeLessThan(AI_DIFFICULTY.dificil.maxDepth);
   });
 });
+
+/**
+ * O MENU TEM QUE CABER, OU ROLAR — e por muito tempo não fazia nem um nem
+ * outro.
+ *
+ * O invólucro era `overflow-hidden` com `h-full flex flex-col justify-center`
+ * e 565px de conteúdo mais 64 de folga no alto. Medido numa tela de 360×640,
+ * a coluna terminava 62px depois do fim da tela: o "Como jogar" ficava
+ * CORTADO e o botão de feedback, fora de alcance — sem barra de rolagem,
+ * porque `overflow-hidden` não dá uma. E o copyright, `absolute bottom-4`,
+ * ficava a 2px do "Como jogar" numa tela de 390×760.
+ *
+ * São duas correções, e as duas são de posição: quem rola rola, e o
+ * copyright entra no FLUXO no celular — no fluxo não existe encostar.
+ */
+describe('o menu cabe na tela, e quando não cabe ele rola', () => {
+  it('a coluna rola no celular, em vez de cortar o que não coube', () => {
+    const { container } = abreMenu();
+    const rolante = container.querySelector('.overflow-y-auto');
+    expect(rolante).not.toBeNull();
+    // E no desktop ela não rola: lá o conteúdo cabe, e uma barra de rolagem
+    // numa tela que cabe é ruído.
+    expect(rolante!.className).toContain('md:overflow-visible');
+  });
+
+  it('quem rola NÃO centra: `justify-center` esconde o topo do que transborda', () => {
+    // Com `flex-col justify-center` num contêiner que rola, o que não cabe
+    // transborda para CIMA e fica inalcançável — não há como rolar para trás
+    // do início. O padrão é `min-h-full` no filho.
+    const { container } = abreMenu();
+    const rolante = container.querySelector('.overflow-y-auto')!;
+    expect(rolante.className).not.toContain('justify-center');
+    expect((rolante.firstElementChild as HTMLElement).className).toContain('min-h-full');
+  });
+
+  it('o copyright é irmão do menu no celular, e fixo só no desktop', () => {
+    const { container } = abreMenu();
+    const copy = [...container.querySelectorAll('span,div')]
+      .find(e => e.children.length === 0 && /©/.test(e.textContent || ''))!;
+    const caixa = copy.closest('div.flex')!;
+    expect(caixa.className).toContain('md:fixed');
+    // No celular ele não é `absolute` nem `fixed`: é mais um item do fluxo,
+    // depois do último botão.
+    expect(caixa.className.split(/\s+/)).not.toContain('absolute');
+    expect(caixa.className.split(/\s+/)).not.toContain('fixed');
+  });
+});

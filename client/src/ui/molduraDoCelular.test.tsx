@@ -108,7 +108,7 @@ describe('o painel de detalhe não escreve position duas vezes', () => {
     useGameStore.setState({
       selectedCard: 'spl_bencao',
       selectedHex: null,
-      isCardDetailsVisible: true,
+      isCardDetailsExpanded: false,
       currentTurnPlayerId: 'p1',
     });
   });
@@ -130,5 +130,64 @@ describe('o painel de detalhe não escreve position duas vezes', () => {
     const classes = invólucro(container).split(/\s+/);
     expect(classes).toContain('relative');
     expect(classes).not.toContain('fixed');
+  });
+});
+
+/**
+ * O painel NÃO MORA MAIS NO MEIO DA TELA no celular.
+ *
+ * Ele ficava `fixed left-0 top-1/2`, 240px numa tela de 390 — e é onde o
+ * tabuleiro está. Medido no navegador, ao escolher o Rei as TRÊS casas de
+ * destino ficavam cobertas e `elementFromPoint` devolvia o painel nas três:
+ * não era tapar, era comer o clique.
+ *
+ * O que o tira dali é um FATO do layout: o `App` esconde a mão sempre que há
+ * casa ou carta escolhida, que é exatamente quando este painel tem o que
+ * mostrar. Então os 156px reservados embaixo estão livres toda vez que ele
+ * aparece. jsdom não faz layout — o que dá para cobrar aqui é a ÂNCORA; a
+ * geometria quem mede é o navegador.
+ */
+describe('no celular o detalhe nasce na faixa da mão, recolhido', () => {
+  beforeEach(() => {
+    useGameStore.setState({
+      selectedCard: 'spl_bencao',
+      selectedHex: null,
+      isCardDetailsExpanded: false,
+      currentTurnPlayerId: 'p1',
+    });
+  });
+
+  it('ancora embaixo, nunca no meio da tela', () => {
+    janela(390);
+    const { container } = render(<CardDetailsUI />);
+    const classes = container.querySelector('.z-40')!.className.split(/\s+/);
+    expect(classes).toContain('bottom-0');
+    // `top-1/2` + `-translate-y-1/2` era a âncora antiga, no meio do
+    // tabuleiro. Voltar a ela é o defeito voltando.
+    expect(classes).not.toContain('top-1/2');
+    expect(classes).not.toContain('-translate-y-1/2');
+  });
+
+  it('começa RECOLHIDO: a carta inteira é escolha, não o padrão', () => {
+    janela(390);
+    const { container } = render(<CardDetailsUI />);
+    expect(container.querySelector('[data-detalhe]')!.getAttribute('data-detalhe')).toBe('barra');
+  });
+
+  it('abrir e fechar é o mesmo interruptor da lupa', () => {
+    janela(390);
+    const { container, rerender } = render(<CardDetailsUI />);
+    useGameStore.getState().toggleCardDetails();
+    rerender(<CardDetailsUI />);
+    expect(container.querySelector('[data-detalhe]')!.getAttribute('data-detalhe')).toBe('aberto');
+    useGameStore.getState().toggleCardDetails();
+    rerender(<CardDetailsUI />);
+    expect(container.querySelector('[data-detalhe]')!.getAttribute('data-detalhe')).toBe('barra');
+  });
+
+  it('no desktop não há barra nenhuma: lá a coluna da esquerda é vazia', () => {
+    janela(1280);
+    const { container } = render(<CardDetailsUI />);
+    expect(container.querySelector('[data-detalhe]')).toBeNull();
   });
 });

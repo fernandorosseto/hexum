@@ -203,7 +203,7 @@ export const HexMap: React.FC = () => {
           óptico entre o HUD e a mão — medido, 143px de vão em cima contra 98
           embaixo. Daí a impressão de espaço desperdiçado no alto. */}
       <motion.div 
-        className="absolute inset-0 flex items-center justify-center p-2 md:p-20 pt-14 md:pt-20 pb-[156px] md:pb-44 cursor-grab active:cursor-grabbing touch-none select-none"
+        className="absolute inset-0 flex items-center justify-center p-2 md:p-20 pt-14 md:pt-20 pb-[156px] md:pb-40 cursor-grab active:cursor-grabbing touch-none select-none"
         {...handlers}
         style={{ scale: springScale }}
         drag
@@ -217,7 +217,14 @@ export const HexMap: React.FC = () => {
         // consigo desselecionar o cavalo e selecionar outra peça".
         onClick={() => { setSelectedHex(null); setTargetHex(null); setSelectedCard(null); }}
       >
-        <svg viewBox={typeof window !== 'undefined' && window.innerWidth < 768 ? "-750 -700 1500 1400" : "-700 -650 1400 1300"} className="w-full h-full overflow-visible pointer-events-none">
+        {/* O viewBox tem a FORMA da grade (em pé: 1320 por 1455 unidades), e
+            é um pouco MENOR do que ela nos dois eixos. Não é descuido: com
+            `overflow-visible` o que passa continua desenhado, e cada unidade
+            de folga aqui vira `preserveAspectRatio` ajustando pelo lado que
+            não limita — ou seja, casa menor. A folga que existe é para o
+            realce e a mira, que passam um pouco da casa. Medido: afrouxar a
+            altura de 1400 para 1500 custava 37px de tabuleiro no desktop. */}
+        <svg viewBox="-670 -700 1340 1400" className="w-full h-full overflow-visible pointer-events-none">
           <SvgDefs />
 
           <HexGrid 

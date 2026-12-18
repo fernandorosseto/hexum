@@ -52,10 +52,18 @@ function App() {
   const currentView = useGameStore(s => s.currentView);
   const isHandVisible = useGameStore(s => s.isHandVisible);
   const toggleHand = useGameStore(s => s.toggleHand);
-  const isCardDetailsVisible = useGameStore(s => s.isCardDetailsVisible);
+  const isCardDetailsExpanded = useGameStore(s => s.isCardDetailsExpanded);
   const toggleCardDetails = useGameStore(s => s.toggleCardDetails);
   const selectedHex = useGameStore(s => s.selectedHex);
   const selectedCard = useGameStore(s => s.selectedCard);
+  /**
+   * A carta aberta no celular SOBE do rodapé até a metade da tela, e os três
+   * botões flutuantes moram justamente ali — em `z-50`, contra o `z-40` do
+   * detalhe. Ficavam por cima do nome e da janela da carta. Enquanto ela está
+   * aberta eles saem: a carta se fecha tocando nela mesma, e o ✕ larga a
+   * seleção inteira.
+   */
+  const detalheAberto = isCardDetailsExpanded && !!(selectedHex || selectedCard);
   const triggerEndTurn = useGameStore(s => s.triggerEndTurn);
   const sandboxMode = useGameStore(s => s.sandboxMode);
   const isAiThinking = useGameStore(s => s.isAiThinking);
@@ -198,7 +206,7 @@ function App() {
           Eram AZUL (passar turno, e azul é a cor do p1) e ROXO (inspeção, o
           roxo antigo do p2): cor de jogador usada para falar de BOTÃO. Hoje
           ligado é latão e desligado é pedra, como o resto do chrome. */}
-      {currentView === 'PLAY' && (
+      {currentView === 'PLAY' && !detalheAberto && (
         <div className="sm:hidden fixed right-3 z-50 pointer-events-auto flex flex-col gap-3" style={{ bottom: ALTURA_DA_MAO }}>
           {!sandboxMode && isMyTurn && !isAiThinking && phase === 'MAIN_PHASE' && (
             <BotaoFlutuante
@@ -234,7 +242,7 @@ function App() {
             </svg>
           </BotaoFlutuante>
           <BotaoFlutuante
-            aceso={isCardDetailsVisible}
+            aceso={isCardDetailsExpanded}
             onClick={toggleCardDetails}
             title={translations[language].toggleInspect}
           >

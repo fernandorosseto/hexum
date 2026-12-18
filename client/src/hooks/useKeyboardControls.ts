@@ -27,11 +27,18 @@ const SETAS: Record<string, Direcao> = {
  * via wrappers. Um atalho que soubesse o que é movimento legal seria a mesma
  * armadilha do helper de UI que diverge do motor (§3.2).
  *
- * O cursor guarda a COLUNA de onde uma subida começou, como um editor de
- * texto: sem isso, subir e descer escorrega na diagonal e nunca volta.
+ * O cursor guarda a ÂNCORA de onde o movimento começou, como um editor de
+ * texto: a coluna para quem sobe e desce, a fileira para quem anda de lado.
+ * Sem isso o cursor escorrega na diagonal e a seta de volta nunca devolve a
+ * casa de origem.
  */
 export function useKeyboardControls(onAtivar: (hex: HexCoordinates) => void) {
+  // Uma âncora por eixo: x para o movimento vertical, y para o horizontal.
+  // Qual das duas é a que importa depende da orientação da grade (de topo
+  // chato, são as setas laterais que têm dois candidatos), e manter as duas
+  // deixa a navegação certa nas duas orientações.
   const colunaPreferida = useRef<number | null>(null);
+  const fileiraPreferida = useRef<number | null>(null);
   const aoAtivar = useRef(onAtivar);
   // Em efeito, não durante o render: o listener é registrado uma vez só e
   // precisa sempre chamar a versão mais nova do callback.
@@ -53,11 +60,18 @@ export function useKeyboardControls(onAtivar: (hex: HexCoordinates) => void) {
 
       if (direcao) {
         e.preventDefault();
-        if (direcao === 'esquerda' || direcao === 'direita') colunaPreferida.current = null;
-        const coluna = colunaPreferida.current ?? hexToPixel(cursor).x;
-        const destino = hexNaDirecao(cursor, direcao, TABULEIRO, hexToPixel, coluna);
+        // Uma âncora por EIXO, e cada movimento zera a do outro: a coluna
+        // segura quem sobe e desce, a fileira segura quem anda de lado. De
+        // topo chato são as setas laterais que têm dois candidatos, então
+        // sem a fileira o cursor escorregava na diagonal para a direita e a
+        // seta de volta não devolvia a casa de origem.
+        const vertical = direcao === 'cima' || direcao === 'baixo';
+        const ancoras = vertical ? colunaPreferida : fileiraPreferida;
+        (vertical ? fileiraPreferida : colunaPreferida).current = null;
+        const ancora = ancoras.current ?? (vertical ? hexToPixel(cursor).x : hexToPixel(cursor).y);
+        const destino = hexNaDirecao(cursor, direcao, TABULEIRO, hexToPixel, ancora);
         if (destino) {
-          if (direcao === 'cima' || direcao === 'baixo') colunaPreferida.current = coluna;
+          ancoras.current = ancora;
           store.setCursorHex(destino);
         }
         return;
@@ -82,6 +96,7 @@ export function useKeyboardControls(onAtivar: (hex: HexCoordinates) => void) {
           const proxima = proximaUnidadeAtiva(store.boardUnits, meu, atual, ordemDeLeitura, e.shiftKey ? -1 : 1);
           if (proxima) {
             colunaPreferida.current = null;
+            fileiraPreferida.current = null;
             store.setCursorHex(proxima.position);
             store.setSelectedHex(proxima.position);
           }

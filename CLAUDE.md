@@ -132,6 +132,7 @@ client/src/
   store/sandboxActions.ts  ferramentas do modo Sandbox
   store/animationActions.ts cadeias de setTimeout que aplicam o estado final
   store/actionGuard.ts     invalida callbacks de uma ação já superada
+  board/HexUtils.ts        a projeção casa->pixel — UMA, de topo chato
   hooks/useBot.ts          gatilho do turno da IA
   hooks/useMultiplayer.ts  sincronização PvP
   hooks/pvpSync.ts         regra pura de aceitação de snapshot remoto
@@ -220,6 +221,18 @@ metade destes defeitos de volta uma segunda vez.
   FAIXA, nunca por cor de fundo.
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
+- **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** (`GIRO_DO_TABULEIRO` e a
+  única `hexToPixel`, em `board/HexUtils.ts`). Houve uma versão que escolhia
+  a orientação pela forma da caixa e rendia 9% a mais de casa no desktop —
+  mas o tabuleiro é a cara do jogo, e girava ao vivo quando a janela mudava
+  de forma. O que o desktop perde se recupera no `viewBox` e na reserva de
+  baixo, não virando a grade (medido: 526×582, contra 609×550 de antes).
+  **O hexágono da MARCA não acompanha**: o padrão de `pontosHexagono*` é
+  bico para cima, e girar o padrão gira o favicon.
+- **DE TOPO CHATO NÃO EXISTE VIZINHO À DIREITA.** As setas horizontais têm
+  sempre dois candidatos empatados, então `hexNaDirecao` desempata pelo eixo
+  PERPENDICULAR à seta, com âncora guardada, e por coordenada quando o empate
+  é exato — nunca pela ordem do mapa.
 
 ### Simulação e apresentação
 
@@ -290,6 +303,26 @@ metade destes defeitos de volta uma segunda vez.
 - **Toda seleção precisa de saída.** Carta escolhida esconde a mão no celular,
   então o toque fora das casas larga a seleção, e carta sem nenhuma casa válida
   é largada depois da recusa — a recusa continua sendo dita (§3.5).
+- **O MEIO DO HUD É UMA COLUNA DE GRADE**, não o que sobra de uma fila:
+  `minmax(0,1fr) auto minmax(0,1fr)`. E coluna estreita só centra se o
+  conteúdo couber — o que não cabe transborda e pinta por cima do vizinho,
+  sem erro nenhum. No celular o painel do jogador encolhe (a medalha some, a
+  mana vira número) justamente para caber.
+- **A MÃO É UM LEQUE quando não cabe.** A CAIXA da carta encolhe (`min-w`
+  libera o piso de `min-width:auto`) e a carta, de largura fixa, passa por
+  cima da vizinha; a ÚLTIMA não encolhe. Rolar escondia: carta que não se vê
+  não se considera. `npm run cliques` cobra 44 px de alvo exposto por carta.
+- **NO CELULAR NADA DE JOGO MORA NO MEIO DA TELA**, porque lá está o
+  tabuleiro. O detalhe da carta nasce RECOLHIDO numa barra na faixa que a mão
+  desocupa — e ela está livre, garantido, porque o `App` esconde a mão
+  sempre que há casa ou carta escolhida, que é exatamente quando o detalhe
+  tem o que mostrar. Painel no meio não só tapa: `elementFromPoint` devolvia
+  ele nas três casas de destino do Rei, ou seja, comia o clique.
+- **QUEM ROLA NÃO CENTRA.** `overflow-y-auto` com `flex-col justify-center`
+  manda para CIMA o que não cabe, e o topo fica inalcançável — não há como
+  rolar para antes do início. O padrão é `min-h-full` no filho de quem rola.
+  E quem rola não pode ter irmão `absolute bottom-*` por cima: o copyright do
+  menu entra no FLUXO no celular, e só no desktop é fixo.
 
 ---
 

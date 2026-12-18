@@ -189,7 +189,13 @@ export interface GameStore extends GameState {
   dyingUnits: Record<string, Unit>;
   isHandVisible: boolean;
   toggleHand: () => void;
-  isCardDetailsVisible: boolean;
+  /**
+   * No CELULAR, se o detalhe da carta está ABERTO na carta inteira ou
+   * recolhido na barra do rodapé. Fechado é o padrão, e é o que tira o painel
+   * de cima das casas realçadas — ver a §4 do `CLAUDE.md`. No desktop não
+   * muda nada: lá o detalhe mora na coluna da esquerda, que é vazia.
+   */
+  isCardDetailsExpanded: boolean;
   toggleCardDetails: () => void;
   /**
    * Instante (Date.now) em que o relógio do jogador da vez passou a correr.
@@ -402,8 +408,8 @@ export const useGameStore = create<GameStore>()(
       isHandVisible: true,
       toggleHand: () => set(state => ({ isHandVisible: !state.isHandVisible })),
 
-      isCardDetailsVisible: true,
-      toggleCardDetails: () => set(state => ({ isCardDetailsVisible: !state.isCardDetailsVisible })),
+      isCardDetailsExpanded: false,
+      toggleCardDetails: () => set(state => ({ isCardDetailsExpanded: !state.isCardDetailsExpanded })),
 
       setSandboxMode: (enabled) => set({ sandboxMode: enabled }),
 
