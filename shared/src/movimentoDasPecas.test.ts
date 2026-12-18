@@ -24,7 +24,7 @@
 import { describe, it, expect } from 'vitest';
 import { makeState, makeUnit, hex } from './testUtils';
 import { moveTo, attack, getValidMoveCoordinates, createInitialState } from './gameEngine';
-import { getHexDistance, isInsideBoard, isDiagonal } from './hexMath';
+import { getHexDistance, isInsideBoard, isDiagonal, isLine } from './hexMath';
 import { UNIT_BEHAVIORS, ehColuna, ehDiagonalRasa } from './unitBehaviors';
 
 const CENTRO = hex(0, 0);
@@ -90,20 +90,63 @@ function direcoesDeAtaque(unitClass: string): string[] {
 //  Lanceiro: o peão
 // ══════════════════════════════════════════════
 
-describe('Lanceiro: anda na coluna, bate nas diagonais', () => {
-  it('anda SÓ para cima e para baixo, uma casa', () => {
-    expect(direcoesDeMovimento('Lanceiro')).toEqual(['↑', '↓']);
+describe('Lanceiro: peão — coluna nos dois sentidos, diagonal só para a frente', () => {
+  it('anda na coluna (↑↓) e nas duas diagonais da FRENTE', () => {
+    // O p1 nasce embaixo e sobe: a frente dele é ↖ e ↗.
+    expect(direcoesDeMovimento('Lanceiro')).toEqual(['↑', '↓', '↖', '↗'].sort());
     const s = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Lanceiro', position: CENTRO })]);
-    expect(getValidMoveCoordinates(s, 'u')).toHaveLength(2);
+    expect(getValidMoveCoordinates(s, 'u')).toHaveLength(4);
+  });
+
+  it('o p2 avança para o OUTRO lado: a frente dele é ↙ e ↘', () => {
+    expect(direcoesDeMovimento('Lanceiro', { playerId: 'p2' })).toEqual(['↑', '↓', '↘', '↙'].sort());
+  });
+
+  it('a diagonal de TRÁS é recusada — é o que faz dele um peão', () => {
+    const u = makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Lanceiro', position: CENTRO });
+    const s = makeState([u]);
+    // ↘ e ↙ são as diagonais de trás para o p1.
+    expect(() => moveTo(s, 'u', hex(1, 0))).toThrow();
+    expect(() => moveTo(s, 'u', hex(-1, 1))).toThrow();
+    // ↖ e ↗ passam.
+    expect(() => moveTo(s, 'u', hex(-1, 0))).not.toThrow();
+    expect(() => moveTo(s, 'u', hex(1, -1))).not.toThrow();
+  });
+
+  it('a diagonal é SEMPRE de uma casa, mesmo com o Corcel', () => {
+    const u = makeUnit({
+      id: 'u', playerId: 'p1', unitClass: 'Lanceiro', position: CENTRO,
+      equippedArtifacts: ['art_corcel'],
+    });
+    const s = makeState([u]);
+    expect(() => moveTo(s, 'u', hex(0, -2))).not.toThrow();  // coluna: o Corcel estende
+    expect(() => moveTo(s, 'u', hex(-2, 0))).toThrow();      // diagonal ↖ a 2: não
+  });
+
+  it('ANDAR E BATER SE SOBREPÕEM: avançar aproxima do que ele ameaça', () => {
+    // Era isto que faltava na 7.10 — os dois eixos eram disjuntos, então
+    // avançar nunca chegava mais perto de nada que a peça pudesse bater.
+    const anda = new Set(direcoesDeMovimento('Lanceiro'));
+    const bate = direcoesDeAtaque('Lanceiro');
+    expect(bate.filter((d) => anda.has(d)).sort()).toEqual(['↖', '↗']);
   });
 
   it('bate nas QUATRO diagonais, e a até duas casas', () => {
     expect(direcoesDeAtaque('Lanceiro')).toEqual(['↖', '↗', '↘', '↙']);
   });
 
-  it('andar e bater são eixos DISJUNTOS: ele nunca bate para onde anda', () => {
-    const anda = new Set(direcoesDeMovimento('Lanceiro'));
-    for (const d of direcoesDeAtaque('Lanceiro')) expect(anda.has(d)).toBe(false);
+  it('e assim ele ALCANÇA o tabuleiro inteiro, não só a coluna em que nasceu', () => {
+    const vistas = new Set([`${CENTRO.q},${CENTRO.r}`]);
+    const fila = [CENTRO];
+    while (fila.length) {
+      const atual = fila.pop()!;
+      const u = makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Lanceiro', position: atual });
+      for (const d of getValidMoveCoordinates(makeState([u]), 'u')) {
+        const k = `${d.q},${d.r}`;
+        if (!vistas.has(k)) { vistas.add(k); fila.push(d); }
+      }
+    }
+    expect(vistas.size).toBe(casas().length + 1); // +1: `casas()` exclui o centro
   });
 
   it('a trajetória do alcance 2 é bloqueada por corpo no meio', () => {
@@ -124,11 +167,17 @@ describe('Arqueiro: anda só nas diagonais', () => {
     expect(direcoesDeMovimento('Arqueiro')).toEqual(['↖', '↗', '↘', '↙']);
   });
 
-  it('junto com o Lanceiro, cobre as seis direções sem sobrar nem repetir', () => {
+  it('junto com o Lanceiro, as seis direções ficam cobertas', () => {
+    // Já NÃO é mais uma partição. Na 7.10 os dois eram disjuntos — elegante no
+    // papel, e foi o que prendeu o Lanceiro na coluna. Desde a 7.12 o Lanceiro
+    // divide com o Arqueiro as duas diagonais da frente, e o que o teste cobra
+    // é a COBERTURA: nenhuma das seis direções fica órfã.
     const lanceiro = direcoesDeMovimento('Lanceiro');
     const arqueiro = direcoesDeMovimento('Arqueiro');
-    expect([...lanceiro, ...arqueiro].sort()).toEqual(['↑', '↓', '↖', '↗', '↘', '↙'].sort());
-    expect(new Set([...lanceiro, ...arqueiro]).size).toBe(6);
+    expect([...new Set([...lanceiro, ...arqueiro])].sort())
+      .toEqual(['↑', '↓', '↖', '↗', '↘', '↙'].sort());
+    // E só o Arqueiro anda para as diagonais de TRÁS.
+    expect(arqueiro.filter((d) => !lanceiro.includes(d)).sort()).toEqual(['↘', '↙']);
   });
 
   it('o ataque NÃO mudou: alcance 3 em qualquer direção', () => {
@@ -140,35 +189,87 @@ describe('Arqueiro: anda só nas diagonais', () => {
 //  Cavaleiro: o L
 // ══════════════════════════════════════════════
 
-describe('Cavaleiro: o L', () => {
-  it('são as SEIS casas a distância 2 na diagonal do hexágono', () => {
+describe('Cavaleiro: o L longo, que TROCA de cor', () => {
+  const cor = (h: { q: number; r: number }) => (((h.q - h.r) % 3) + 3) % 3;
+
+  it('são as DOZE casas a distância 3 fora das linhas retas', () => {
     const s = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
     const casasL = getValidMoveCoordinates(s, 'u');
-    expect(casasL).toHaveLength(6);
+    expect(casasL).toHaveLength(12);
     for (const c of casasL) {
-      expect(getHexDistance(CENTRO, c)).toBe(2);
-      expect(isDiagonal(CENTRO, c)).toBe(true);
+      expect(getHexDistance(CENTRO, c)).toBe(3);
+      expect(isLine(CENTRO, c)).toBe(false);
     }
   });
 
-  it('é o MESMO destino do Salto do Assassino — o que muda é o caminho', () => {
-    const cav = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
-    const ass = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Assassino', position: CENTRO })]);
-    const chave = (cs: { q: number; r: number }[]) => cs.map(c => `${c.q},${c.r}`).sort().join(' ');
-    expect(chave(getValidMoveCoordinates(cav, 'u')))
-      .toBe(chave(getValidMoveCoordinates(ass, 'u', true)));
+  it('TROCA a cor do hexágono — é isto que o solta do terço do tabuleiro', () => {
+    // As seis casas a distância 2 (o L da 7.10, e o Salto do Assassino)
+    // conservam `(q−r) mod 3`: o Cavaleiro ficava preso a 13 das 37 casas.
+    const s = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
+    for (const c of getValidMoveCoordinates(s, 'u')) expect(cor(c)).not.toBe(cor(CENTRO));
   });
 
-  it('o Assassino TRANSPÕE os dois desvios; o Cavaleiro não', () => {
-    const bloqueio = [
+  it('e por isso alcança o tabuleiro INTEIRO', () => {
+    const vistas = new Set([`${CENTRO.q},${CENTRO.r}`]);
+    const fila = [CENTRO];
+    while (fila.length) {
+      const atual = fila.pop()!;
+      const u = makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: atual });
+      for (const d of getValidMoveCoordinates(makeState([u]), 'u')) {
+        const k = `${d.q},${d.r}`;
+        if (!vistas.has(k)) { vistas.add(k); fila.push(d); }
+      }
+    }
+    expect(vistas.size).toBe(casas().length + 1);
+  });
+
+  it('NÃO divide mais destino com o Salto do Assassino', () => {
+    const cav = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
+    const ass = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Assassino', position: CENTRO })]);
+    const chave = (cs: { q: number; r: number }[]) => new Set(cs.map(c => `${c.q},${c.r}`));
+    const doCav = chave(getValidMoveCoordinates(cav, 'u'));
+    const doAss = chave(getValidMoveCoordinates(ass, 'u', true));
+    expect([...doCav].filter((k) => doAss.has(k))).toEqual([]);
+  });
+
+  // Destino (2,1): distância 3, fora de linha. Os TRÊS caminhos mínimos são
+  //   (1,0)→(2,0)   (1,0)→(1,1)   (0,1)→(1,1)
+  // então (1,0) e (1,1) juntos matam os três, e (1,0) sozinho deixa o terceiro.
+  it('o Cavaleiro ANDA o L: com os três caminhos tapados, ele não passa', () => {
+    const cav = makeState([
+      makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO }),
       makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 0) }),
-      makeUnit({ id: 'b', playerId: 'p2', position: hex(0, 1) }),
+      makeUnit({ id: 'b', playerId: 'p2', position: hex(1, 1) }),
+    ]);
+    expect(() => moveTo(cav, 'u', hex(2, 1))).toThrow(/Path blocked/);
+  });
+
+  it('mas CONTORNA enquanto sobrar um caminho', () => {
+    const cav = makeState([
+      makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO }),
+      makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 0) }),
+    ]);
+    expect(() => moveTo(cav, 'u', hex(2, 1))).not.toThrow();
+  });
+
+  it('o desvio ALIADO barra igual ao inimigo, e o Amuleto da Ilusão passa', () => {
+    const bloqueio = [
+      makeUnit({ id: 'a', playerId: 'p1', position: hex(1, 0) }),
+      makeUnit({ id: 'b', playerId: 'p1', position: hex(1, 1) }),
     ];
-    const destino = hex(1, 1);
-    const cav = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO }), ...bloqueio]);
-    const ass = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Assassino', position: CENTRO }), ...bloqueio]);
-    expect(() => moveTo(cav, 'u', destino)).toThrow(/Path blocked/);
-    expect(() => moveTo(ass, 'u', destino, true)).not.toThrow();
+    const comum = makeState([
+      makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO }), ...bloqueio,
+    ]);
+    expect(() => moveTo(comum, 'u', hex(2, 1))).toThrow(/Path blocked/);
+
+    const comAmuleto = makeState([
+      makeUnit({
+        id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO,
+        equippedArtifacts: ['art_amuleto'],
+      }),
+      ...bloqueio,
+    ]);
+    expect(() => moveTo(comAmuleto, 'u', hex(2, 1))).not.toThrow();
   });
 });
 
@@ -191,13 +292,13 @@ describe('Investida: ou anda e ataca, ou investe', () => {
       makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO, attack: 3 }),
       makeUnit({ id: 'd', playerId: 'p2', position: hex(1, -2), hp: 9, maxHp: 9 }),
     ]));
-    const depois = moveTo(s, 'cav', hex(1, 1));
+    const depois = moveTo(s, 'cav', hex(2, 1));
     expect(depois.boardUnits['cav'].canAttack).toBe(true);
     expect(() => attack(depois, 'cav', 'd', true)).toThrow(/whole turn|turno inteiro/);
     // e o ataque NORMAL continua valendo: o que acabou foi a Investida
     const vizinho = comMana(makeState([
-      makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: hex(1, 1), attack: 3, canMove: false }),
-      makeUnit({ id: 'd', playerId: 'p2', position: hex(1, 0), hp: 9, maxHp: 9 }),
+      makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: hex(2, 1), attack: 3, canMove: false }),
+      makeUnit({ id: 'd', playerId: 'p2', position: hex(1, 1), hp: 9, maxHp: 9 }),
     ]));
     expect(() => attack(vizinho, 'cav', 'd')).not.toThrow();
   });
@@ -208,7 +309,7 @@ describe('Investida: ou anda e ataca, ou investe', () => {
     ]));
     expect(() => moveTo(s, 'cav', hex(0, 3), true)).toThrow(/whole turn|turno inteiro/);
     // sem a Investida, andar o L continua liberado
-    expect(() => moveTo(s, 'cav', hex(1, 1))).not.toThrow();
+    expect(() => moveTo(s, 'cav', hex(2, 1))).not.toThrow();
   });
 
   it('a Investida consome o movimento E o ataque', () => {

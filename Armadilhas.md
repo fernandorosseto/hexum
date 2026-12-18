@@ -1075,3 +1075,77 @@ O que o teste cobra é o que a forma SIGNIFICA:
 É a mesma lição da entrada ["O eixo que girou junto com o
 tabuleiro"](#o-eixo-que-girou-junto-com-o-tabuleiro-fase-710): o que se trava é
 a direção na tela e o papel da casa, não a letra nem a seta.
+
+## A peça que não saía da própria coluna (Fase 7.12)
+
+### O sintoma
+
+"Não achei tão interessante a movimentação nova." Nenhum erro, nenhum teste
+vermelho, nenhum log. Só uma partida que não dava vontade de jogar.
+
+### O que a medição mostrou
+
+Sessenta partidas de auto-jogo na regra antiga (num worktree em `c51f36b`),
+sessenta na nova, e duas partidas no navegador clicando peça por peça.
+
+| | antes da 7.10 | depois |
+| --- | --- | --- |
+| opções de movimento do Lanceiro | 3,24 | **1,62** |
+| opções do Cavaleiro | 8,59 | **3,89** |
+| opções do Lanceiro na hora de mexer | 3,01 | **1,37** |
+| ataques do Lanceiro por turno | 1,40 | **1,01** |
+| duração da partida | 12,6 turnos | **17,5** |
+| invocações por partida | 8,2 | **11,5** |
+
+1,37 opções quer dizer que, na maioria das vezes em que o Lanceiro andava, ele
+tinha uma escolha só — e metade delas era para trás. A partida ficou 39% mais
+longa fazendo menos: menos combate por turno, mais invocação.
+
+### A causa: um invariante que ninguém escolheu
+
+As duas regras novas CONSERVAVAM alguma coisa, e ninguém tinha olhado para
+isso:
+
+- O Lanceiro andava só na coluna, então **`q` nunca mudava**. Cada Lanceiro
+  morria na coluna em que nasceu: **7 das 37 casas**, 4 nas colunas curtas.
+- As seis casas do L (distância 2, fora de linha) conservam **`(q−r) mod 3`**,
+  que é a cor do hexágono. O Cavaleiro virou bispo: **13 das 37**.
+
+Antes da 7.10 todas as peças alcançavam as 37. Medido por BFS sobre os
+destinos legais num tabuleiro vazio, não deduzido.
+
+E no navegador, a partida real:
+
+```
+turno 1   Rei mover:1   Lanceiro mover:1   Lanceiro mover:1
+```
+
+Três peças, um lance forçado cada. **O turno 1 não tinha nenhuma decisão.**
+
+### A correção
+
+- **Lanceiro**: coluna (↑↓) **mais as duas diagonais da FRENTE**. Alcance
+  volta a 37/37, opções a 3,24. E andar passa a se sobrepor com bater — que é
+  a tensão que faz o peão do xadrez valer alguma coisa, e que a 7.10 tinha
+  removido ao deixar os dois eixos disjuntos.
+- **Cavaleiro**: o L vira as **doze casas a distância 3 fora de linha**, que
+  trocam a cor (`Δ(q−r) mod 3 ∈ {1,2}`). Alcance 37/37, opções 5,84.
+
+Depois: Lanceiro 2,89 opções na hora de mexer, partida em 14,6 turnos, 9,7
+invocações. O Cavaleiro **não** ficou forte demais — a busca passou a usá-lo
+um pouco menos, porque a distância 3 passa do alvo.
+
+### A armadilha que fica
+
+**Toda regra de movimento conserva alguma coisa — pergunte o quê, antes de
+achar bonita.** O teste a fazer é de uma linha: BFS sobre os destinos legais,
+a partir de cada casa. Se a peça não alcança as 37, existe um invariante, e
+ele vai aparecer no jogo como tédio muito antes de aparecer como defeito.
+
+E **elegância de regra não é qualidade de jogo**. "Andar num eixo e bater em
+outro, disjuntos" e "as mesmas seis casas do Salto, só que andando" eram as
+duas frases mais bonitas da 7.10. Eram também as duas causas. O que ficou no
+lugar é menos simétrico e joga melhor: o Lanceiro divide duas diagonais com o
+Arqueiro, e as três formas do anel se repartem sem sobrepor — 18 em linha para
+a Investida, 12 fora de linha a distância 3 para o L, 6 a distância 2 para o
+Salto do Assassino.

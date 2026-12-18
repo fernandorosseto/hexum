@@ -42,35 +42,38 @@ const cavaleiro = (over = {}) => makeUnit({
 // ══════════════════════════════════════════════
 
 describe('Cavaleiro: o L que ANDA, e por isso pode ser barrado', () => {
-  // O Cavaleiro está em (0,2). O L leva a (1,0), e os DOIS desvios possíveis
-  // são (1,1) e (0,1) — as duas casas vizinhas tanto da origem quanto do
-  // destino. Num hexágono o L sempre tem dois caminhos; é isso que separa o
-  // Cavaleiro do Assassino, que alcança as MESMAS seis casas mas transpõe.
-  it('não chega ao L com os DOIS desvios ocupados', () => {
-    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
-    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(0, 1) });
+  // O Cavaleiro está em (0,2). O L longo leva a (-1,0) — distância 3, fora de
+  // linha —, e os TRÊS caminhos mínimos passam por
+  //   (0,1)→(0,0)    (0,1)→(-1,1)    (-1,2)→(-1,1)
+  // então (0,1) e (-1,1) juntos matam os três, e (0,1) sozinho deixa o
+  // terceiro. Num hexágono o L longo sempre tem três caminhos; é isso que
+  // separa o Cavaleiro do Assassino, que transpõe — e desde a 7.12 os dois
+  // nem alcançam mais as mesmas casas.
+  it('não chega ao L com os TRÊS caminhos ocupados', () => {
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(0, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(-1, 1) });
     const s = makeState([cavaleiro(), a, b]);
-    expect(() => moveTo(s, 'cav', hex(1, 0))).toThrow(/Path blocked/);
+    expect(() => moveTo(s, 'cav', hex(-1, 0))).toThrow(/Path blocked/);
   });
 
-  it('CONTORNA quando só um dos dois desvios está ocupado', () => {
-    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
+  it('CONTORNA enquanto sobrar um caminho', () => {
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(0, 1) });
     const s = makeState([cavaleiro(), a]);
-    const depois = moveTo(s, 'cav', hex(1, 0));
-    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 1, r: 0 });
+    const depois = moveTo(s, 'cav', hex(-1, 0));
+    expect(depois.boardUnits['cav'].position).toMatchObject({ q: -1, r: 0 });
   });
 
   it('o desvio aliado barra igual ao inimigo', () => {
-    const a = makeUnit({ id: 'a', playerId: 'p1', position: hex(1, 1) });
-    const b = makeUnit({ id: 'b', playerId: 'p1', position: hex(0, 1) });
+    const a = makeUnit({ id: 'a', playerId: 'p1', position: hex(0, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p1', position: hex(-1, 1) });
     const s = makeState([cavaleiro(), a, b]);
-    expect(() => moveTo(s, 'cav', hex(1, 0))).toThrow(/Path blocked/);
+    expect(() => moveTo(s, 'cav', hex(-1, 0))).toThrow(/Path blocked/);
   });
 
   it('o L vale quando o caminho está livre', () => {
     const s = makeState([cavaleiro()]);
-    const depois = moveTo(s, 'cav', hex(1, 0));
-    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 1, r: 0 });
+    const depois = moveTo(s, 'cav', hex(-1, 0));
+    expect(depois.boardUnits['cav'].position).toMatchObject({ q: -1, r: 0 });
   });
 
   it('não anda mais em LINHA RETA: a reta virou a Investida', () => {
@@ -80,23 +83,23 @@ describe('Cavaleiro: o L que ANDA, e por isso pode ser barrado', () => {
   });
 
   it('o Amuleto da Ilusão continua passando por dentro', () => {
-    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
-    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(0, 1) });
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(0, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(-1, 1) });
     const s = makeState([cavaleiro({ equippedArtifacts: ['art_amuleto'] }), a, b]);
-    const depois = moveTo(s, 'cav', hex(1, 0));
-    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 1, r: 0 });
+    const depois = moveTo(s, 'cav', hex(-1, 0));
+    expect(depois.boardUnits['cav'].position).toMatchObject({ q: -1, r: 0 });
   });
 
   // §3.2: a regra tem que existir nos DOIS lados, senão a casa acende e o
   // clique é recusado depois — e a IA gera jogada ilegal.
-  it('o helper de realce não oferece o L com os dois desvios ocupados', () => {
-    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
-    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(0, 1) });
+  it('o helper de realce não oferece o L com os três caminhos ocupados', () => {
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(0, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(-1, 1) });
     const s = makeState([cavaleiro(), a, b]);
     const casasOferecidas = getValidMoveCoordinates(s, 'cav');
-    expect(casasOferecidas.some(c => c.q === 1 && c.r === 0)).toBe(false);
+    expect(casasOferecidas.some(c => c.q === -1 && c.r === 0)).toBe(false);
     // e um L de caminho livre continua oferecido
-    expect(casasOferecidas.some(c => c.q === -2 && c.r === 3)).toBe(true);
+    expect(casasOferecidas.some(c => c.q === 1 && c.r === -1)).toBe(true);
   });
 
   it('helper e motor concordam em toda casa do tabuleiro', () => {

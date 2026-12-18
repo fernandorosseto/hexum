@@ -200,27 +200,43 @@ metade destes defeitos de volta uma segunda vez.
 - **Cada classe à distância tem a SUA trajetória, de propósito.** Lanceiro
   `blockers: 'tudo'`, Arqueiro `'estruturas'`, Alquimista não chama
   `checkTrajectory`. Não uniformize.
-- **O CAVALO NÃO PULA — e desde a 7.10 ele anda em L.** O movimento normal do
-  Cavaleiro são as SEIS casas a distância 2 na diagonal do hexágono: as
-  mesmas seis do Salto do Assassino. A diferença entre as duas peças não é o
-  destino, é o CAMINHO — o Assassino transpõe (habilidade passa por cima), o
-  Cavaleiro ANDA, e num hexágono o L sempre tem DOIS desvios possíveis, então
-  basta um deles livre (`caminhoDoLBloqueado`). A linha reta virou a
-  Investida, que segue chamando `bloqueiaCaminho`: casa de chegada livre
-  **não** autoriza o caminho. **A Investida é EXCLUSIVA** — ou anda e ataca,
-  ou investe —, e isso é dado na behavior (`especialConsomeOTurno`), não um
-  `if` de classe no redutor.
+- **O CAVALO NÃO PULA, ANDA EM L — E O L TROCA DE COR.** O movimento normal
+  do Cavaleiro são as DOZE casas a distância 3 fora das linhas retas
+  (`ehLLongo`). Não são as seis a distância 2: aquelas conservam
+  `(q−r) mod 3`, a cor do hexágono, e prendiam a peça em 13 das 37 casas — um
+  bispo, não um cavalo (medido; ver a §4 de `Armadilhas.md`). O L de distância
+  3 muda a cor, e com isso alcança o tabuleiro inteiro. Daí sai uma repartição
+  limpa do anel: **as 18 casas em linha são a Investida, as 12 fora de linha a
+  distância 3 são o L, e as 6 a distância 2 ficam só do Salto do Assassino** —
+  três formas, zero sobreposição. O Cavaleiro ANDA até lá e por isso pode ser
+  barrado: cada casa do L longo tem exatamente TRÊS caminhos mínimos e basta
+  um livre (`caminhoDoLLongoBloqueado`). A linha reta é a Investida, que segue
+  chamando `bloqueiaCaminho`: casa de chegada livre **não** autoriza o
+  caminho. **A Investida é EXCLUSIVA** — ou anda e ataca, ou investe —, e isso
+  é dado na behavior (`especialConsomeOTurno`), não um `if` de classe no
+  redutor.
 - **O CORCEL NÃO ESTENDE FORMA.** `maxMoveDist` não tem onde entrar numa regra
-  que diz "exatamente 2, na diagonal", então o Cavaleiro ficou de fora do
+  que diz "exatamente 3, fora de linha", então o Cavaleiro ficou de fora do
   Corcel no movimento (sobra-lhe a imunidade a conversão). Quem anda por
   DISTÂNCIA continua recebendo a casa extra — e, no Lanceiro e no Arqueiro,
-  ela estende o eixo permitido em vez de abrir direção nova.
+  ela estende o eixo permitido em vez de abrir direção nova. No Lanceiro
+  estende **só a coluna**: a diagonal da frente é sempre de uma casa.
+- **O LANCEIRO É PEÃO, E PEÃO TEM LADO.** Ele anda na coluna (↑↓, 1 casa) OU
+  avança 1 casa numa das duas diagonais da FRENTE, e bate nas 4 diagonais (até
+  2). **Andar e bater têm que se SOBREPOR**: na 7.10 os dois eixos eram
+  disjuntos — elegante no papel —, e com isso `q` nunca mudava e cada Lanceiro
+  morria na coluna em que nasceu, 7 das 37 casas. Avançar nunca aproximava do
+  que ele ameaça, que é justamente a tensão que faz o peão do xadrez valer
+  alguma coisa. A frente sai de `ehParaFrente`, que lê a ALTURA NA TELA
+  (`2r + q`) e não `r` sozinho — a diagonal ↖ mantém `r` e mesmo assim sobe. O
+  lado vem do `playerId` porque vem da formação inicial, e há teste amarrando
+  os dois.
 - **SÓ O LANCEIRO NOMEIA UM EIXO, E POR ISSO SÓ ELE GIRA COM O TABULEIRO.**
   Com o topo chato, `q` travado é a COLUNA (↑↓) e `r`/`s` travados são as duas
-  diagonais rasas. O Lanceiro anda na coluna (1 casa) e bate nas 4 diagonais
-  (até 2); o Arqueiro é o espelho — anda só nas diagonais, e juntos os dois
-  cobrem as seis direções sem repetir. Os helpers são `ehColuna` e
-  `ehDiagonalRasa`, e são o ÚNICO lugar onde a regra encosta na orientação:
+  diagonais rasas. O Arqueiro anda só nas diagonais, nos dois sentidos — ele é
+  o único que anda para as diagonais de TRÁS. Os helpers são `ehColuna`,
+  `ehDiagonalRasa` e `ehParaFrente`, e são o ÚNICO lugar onde a regra encosta
+  na orientação:
   quando a grade era de bico para cima, a mesma letra queria dizer outra coisa
   na tela, e a peça mudou de caráter sem ninguém ter mexido nela.
   `movimentoDasPecas.test.ts` trava a forma pela DIREÇÃO NA TELA, não pela
