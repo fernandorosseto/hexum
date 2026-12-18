@@ -200,27 +200,39 @@ metade destes defeitos de volta uma segunda vez.
 - **Cada classe à distância tem a SUA trajetória, de propósito.** Lanceiro
   `blockers: 'tudo'`, Arqueiro `'estruturas'`, Alquimista não chama
   `checkTrajectory`. Não uniformize.
-- **O CAVALO NÃO PULA, ANDA EM L — E O L TROCA DE COR.** O movimento normal
-  do Cavaleiro são as DOZE casas a distância 3 fora das linhas retas
-  (`ehLLongo`). Não são as seis a distância 2: aquelas conservam
-  `(q−r) mod 3`, a cor do hexágono, e prendiam a peça em 13 das 37 casas — um
-  bispo, não um cavalo (medido; ver a §4 de `Armadilhas.md`). O L de distância
-  3 muda a cor, e com isso alcança o tabuleiro inteiro. Daí sai uma repartição
-  limpa do anel: **as 18 casas em linha são a Investida, as 12 fora de linha a
-  distância 3 são o L, e as 6 a distância 2 ficam só do Salto do Assassino** —
-  três formas, zero sobreposição. O Cavaleiro ANDA até lá e por isso pode ser
-  barrado: cada casa do L longo tem exatamente TRÊS caminhos mínimos e basta
-  um livre (`caminhoDoLLongoBloqueado`). A linha reta é a Investida, que segue
-  chamando `bloqueiaCaminho`: casa de chegada livre **não** autoriza o
-  caminho. **A Investida é EXCLUSIVA** — ou anda e ataca, ou investe —, e isso
-  é dado na behavior (`especialConsomeOTurno`), não um `if` de classe no
-  redutor.
-- **O CORCEL NÃO ESTENDE FORMA.** `maxMoveDist` não tem onde entrar numa regra
-  que diz "exatamente 3, fora de linha", então o Cavaleiro ficou de fora do
-  Corcel no movimento (sobra-lhe a imunidade a conversão). Quem anda por
-  DISTÂNCIA continua recebendo a casa extra — e, no Lanceiro e no Arqueiro,
-  ela estende o eixo permitido em vez de abrir direção nova. No Lanceiro
-  estende **só a coluna**: a diagonal da frente é sempre de uma casa.
+- **O CAVALO MARCHA EM LINHA RETA, E NÃO PULA.** O movimento normal do
+  Cavaleiro são as seis direções retas, até `maxMoveDist` (2 de base). O L
+  morreu duas vezes, pelos dois motivos que uma forma pode ter: o CURTO
+  (distância 2, fora de linha) conservava `(q−r) mod 3`, a cor do hexágono, e
+  prendia a peça em 13 das 37 casas — um bispo, não um cavalo; o LONGO
+  (distância 3, fora de linha) alcançava as 37, mas **lia como salto**: a peça
+  reaparecia três casas adiante, e nenhum dos três caminhos mínimos dava para
+  ver. A reta alcança as 37 e se deixa VER andar, que é a outra metade do
+  requisito. Ela continua chamando `bloqueiaCaminho`: casa de chegada livre
+  **não** autoriza o caminho, e com duas casas o meio é um só — a prova cabe
+  numa peça. A Investida tem a MESMA forma, uma casa mais longe, e o que a
+  distingue deixou de ser o desenho e passou a ser o preço: +2 de dano, chance
+  de Atordoar, **o turno inteiro**. **A Investida é EXCLUSIVA** — ou anda e
+  ataca, ou investe —, e isso é dado na behavior (`especialConsomeOTurno`),
+  não um `if` de classe no redutor. Quem ainda reparte o anel é o Assassino:
+  as 6 casas a distância 2 FORA de linha são só do Salto, e as 12 em linha até
+  2 são a marcha.
+- **ANDAR MAIS DE UMA CASA SE DESENHA CASA POR CASA** (`marchaDePeca`, em
+  `art/motion.ts`). Interpolar de A a C passa pelo centro de B — a geometria
+  é a mesma —, mas passa EM VELOCIDADE: a peça atravessa o meio no auge da
+  mola, sem nunca estar nele, e o olho lê salto. A marcha reparte o percurso
+  em trechos iguais (`times`), um `DURACAO.passo` por casa, e a peça POUSA em
+  cada uma — medido no navegador: 20px por quadro no trecho, 5px nos dois
+  quadros do meio. O tempo é por CASA e não por lance, senão quem anda mais
+  longe anda mais depressa, que é de novo salto. Quem anda uma casa só segue
+  na mola de sempre, e o Salto do Assassino também — ele é salto de propósito.
+- **O CORCEL ESTENDE DISTÂNCIA, NÃO ABRE FORMA.** `maxMoveDist` só tem onde
+  entrar numa regra que fala em distância. O L não falava ("exatamente 3, fora
+  de linha") e por isso deixava o Cavaleiro de fora; a marcha fala, e o Corcel
+  voltou a valer para ele — a terceira casa, no mesmo eixo. No Lanceiro e no
+  Arqueiro vale igual: estende o eixo permitido em vez de abrir direção nova.
+  No Lanceiro estende **só a coluna**: a diagonal da frente é sempre de uma
+  casa.
 - **O LANCEIRO É PEÃO, E PEÃO TEM LADO.** Ele anda na coluna (↑↓, 1 casa) OU
   avança 1 casa numa das duas diagonais da FRENTE, e bate nas 4 diagonais (até
   2). **Andar e bater têm que se SOBREPOR**: na 7.10 os dois eixos eram

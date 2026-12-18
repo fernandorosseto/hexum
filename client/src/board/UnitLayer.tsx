@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { hexToPixel } from './HexUtils';
+import { getHexDistance, getLineOfSight, isLine } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { UnitSprite } from './UnitSprite';
 import { unidadesParaDesenhar } from './dyingLayer';
-import { quedaDeCorpo } from '../art/motion';
+import { marchaDePeca, quedaDeCorpo } from '../art/motion';
 
 /**
  * `validAttacks` e `validSpawns` saíram das props na 7.3. Eles só serviam para
@@ -24,6 +25,15 @@ export const UnitLayer: React.FC = () => {
       ? efeito
       : null;
   const dyingUnits = useGameStore(state => state.dyingUnits);
+  // A MARCHA. O vfx do lance diz de onde a peça saiu, e é a única coisa que
+  // falta: a posição de chegada já está em `boardUnits` (o estado é final
+  // quando o wrapper volta, §4). Sem a origem não dá para andar casa por casa,
+  // só para interpolar de ponta a ponta — que é exatamente o que lia como
+  // salto no Cavaleiro, a peça que anda mais de uma casa.
+  const vfx = useGameStore(state => state.lastActionVfx);
+  const marcha = vfx?.type === 'MOVE' && vfx.sourcePos && vfx.targetPos
+    ? vfx
+    : null;
 
   const sortedUnits = useMemo(() => {
     // Ordenação por Y decrescente (do rodapé para o topo do tabuleiro): os
@@ -59,6 +69,19 @@ export const UnitLayer: React.FC = () => {
           thrustAngle = Math.atan2(dy, dx) * (180 / Math.PI);
         }
 
+        // Anda casa por casa só quem acabou de andar MAIS de uma, e em linha
+        // reta — o percurso de `getLineOfSight` só é o caminho de verdade
+        // quando a direção é uma das seis. Qualquer outro lance cai na mola
+        // de sempre.
+        const euMarcho =
+          marcha && marcha.sourceId === unit.id && !dyingUnits[unit.id]
+            && isLine(marcha.sourcePos!, marcha.targetPos!)
+            && getHexDistance(marcha.sourcePos!, marcha.targetPos!) > 1
+            && marcha.targetPos!.q === unit.position.q
+            && marcha.targetPos!.r === unit.position.r
+            ? marchaDePeca(getLineOfSight(marcha.sourcePos!, marcha.targetPos!).map(hexToPixel))
+            : null;
+
         return (
           <motion.g 
             key={`unit-group-${unit.id}`} 
@@ -74,7 +97,10 @@ export const UnitLayer: React.FC = () => {
             // cadáver — e a 7.7 precisa justamente medir a queda.
             data-corpo={dyingUnits[unit.id] ? '1' : undefined}
             initial={false}
-            animate={{ 
+            animate={euMarcho && !isThrusting ? {
+              x: euMarcho.x,
+              y: euMarcho.y,
+            } : { 
               x: x + thrustOffset.x, 
               y: y + thrustOffset.y 
             }}
@@ -83,7 +109,8 @@ export const UnitLayer: React.FC = () => {
               repeat: 1,
               repeatType: "reverse",
               ease: "easeOut"
-            } : { type: 'spring', stiffness: 300, damping: 30 }}
+            } : euMarcho ? euMarcho.transition
+              : { type: 'spring', stiffness: 300, damping: 30 }}
             className="pointer-events-none"
           >
             {/*

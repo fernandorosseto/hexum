@@ -233,41 +233,6 @@ export function ehParaFrente(
   return playerId === 'p1' ? alturaPara < alturaDe : alturaPara > alturaDe;
 }
 
-/**
- * O L LONGO está obstruído?
- *
- * O L do Cavaleiro passou a ser as doze casas a DISTÂNCIA 3 fora de linha
- * (7.12). Lá o caminho tem três passos, não dois, e cada destino tem
- * exatamente TRÊS caminhos mínimos — contados: nem mais, nem menos, para
- * qualquer uma das doze casas. Vale a mesma regra de antes: o Cavaleiro não
- * pula, mas basta UM caminho livre, e só as casas do MEIO contam (a de chegada
- * é validada pelo redutor, que é quem sabe se ali cabe peça).
- */
-export function caminhoDoLLongoBloqueado(
-  state: GameState,
-  unit: Unit,
-  destino: HexCoordinates,
-): boolean {
-  if (artifactHas(unit, 'ignoresBlockedPath')) return false;
-  const ocupada = (h: HexCoordinates) =>
-    Object.values(state.boardUnits).some((u) => u.position.q === h.q && u.position.r === h.r);
-
-  for (const meio1 of getHexNeighbors(unit.position)) {
-    if (!isInsideBoard(meio1) || getHexDistance(meio1, destino) !== 2) continue;
-    if (ocupada(meio1)) continue;
-    for (const meio2 of getHexNeighbors(meio1)) {
-      if (!isInsideBoard(meio2) || getHexDistance(meio2, destino) !== 1) continue;
-      if (!ocupada(meio2)) return false;
-    }
-  }
-  return true;
-}
-
-/** O L do Cavaleiro: as doze casas a distância 3 que NÃO estão em linha. */
-export function ehLLongo(a: HexCoordinates, b: HexCoordinates): boolean {
-  return getHexDistance(a, b) === 3 && !isLine(a, b);
-}
-
 export function maxMoveDistFor(unit: Unit, baseMove: number): number {
   return baseMove + artifactMods(unit).moveRange;
 }
@@ -361,18 +326,20 @@ const CavaleiroBehavior: UnitBehavior = {
       if (bloqueiaCaminho(state, unit, target, dist)) throw new RuleError('path_blocked');
       return;
     }
-    // O L DO CAVALO, E ELE TROCA DE COR (7.12). São as DOZE casas a distância 3
-    // que não estão em linha. Não são as seis a distância 2: aquelas conservam
-    // `(q−r) mod 3`, a cor do hexágono, e prendiam o Cavaleiro em 13 das 37
-    // casas — um bispo, não um cavalo. O cavalo do xadrez TROCA de casa a cada
-    // lance, e no hexágono quem troca é o L de distância 3 (Δ(q−r) mod 3 ∈
-    // {1,2}): alcance 13/37 → 37/37.
+    // O CAVALEIRO MARCHA EM LINHA RETA (7.13). O L saiu de cena nas duas
+    // versões que teve: o curto (distância 2, fora de linha) conservava
+    // `(q−r) mod 3`, a cor do hexágono, e o prendia em 13 das 37 casas; o
+    // longo (distância 3, fora de linha) alcançava as 37, mas lia como salto
+    // — a peça aparecia três casas adiante, contornando sem se ver contornar.
     //
-    // De quebra, as três formas do anel passam a se repartir sem sobrepor:
-    // as 18 casas em linha são a Investida, as 12 fora de linha a distância 3
-    // são o L, e as 6 a distância 2 ficam sendo só do Salto do Assassino.
-    if (!ehLLongo(unit.position, target)) throw new RuleError('knight_l_shape');
-    if (caminhoDoLLongoBloqueado(state, unit, target)) throw new RuleError('path_blocked');
+    // A forma agora é a MESMA da Investida, só mais curta: as seis direções
+    // retas, até `maxMoveDist` (2 de base, 3 com o Corcel de Guerra). A
+    // diferença entre andar e investir deixa de ser a FORMA e passa a ser o
+    // que a Investida entrega — mais uma casa de alcance, +2 de dano, chance
+    // de Atordoar — ao preço do turno inteiro.
+    if (!isLine(unit.position, target)) throw new RuleError('knight_straight_line');
+    if (dist > maxMoveDist) throw new RuleError('knight_move_max', { n: maxMoveDist });
+    if (bloqueiaCaminho(state, unit, target, dist)) throw new RuleError('path_blocked');
   },
   isValidMovePosition(unit, targetPos, dist, state, useSpecial) {
     if (useSpecial) {
@@ -382,8 +349,9 @@ const CavaleiroBehavior: UnitBehavior = {
     // Mesma checagem de `validateMove`, pela §3.2: realce que acende casa que o
     // motor recusa é clique que não faz nada para o humano e jogada ilegal
     // ocupando vaga no corte da busca da IA.
-    if (!ehLLongo(unit.position, targetPos)) return false;
-    return !caminhoDoLLongoBloqueado(state, unit, targetPos);
+    if (!isLine(unit.position, targetPos)) return false;
+    if (dist > maxMoveDistFor(unit, 2)) return false;
+    return !bloqueiaCaminho(state, unit, targetPos, dist);
   },
   validateAttack(attacker, target, dist, rangeBonus, useSpecial, state) {
     if (useSpecial) {

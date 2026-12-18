@@ -1149,3 +1149,73 @@ lugar é menos simétrico e joga melhor: o Lanceiro divide duas diagonais com o
 Arqueiro, e as três formas do anel se repartem sem sobrepor — 18 em linha para
 a Investida, 12 fora de linha a distância 3 para o L, 6 a distância 2 para o
 Salto do Assassino.
+
+---
+
+## O cavalo que alcançava tudo e mesmo assim lia como salto (Fase 7.13)
+
+### O sintoma
+
+Uma frase do dono do projeto, depois de jogar a 7.12: *"não gostei desse
+movimento"*. A medição dizia que estava tudo certo — alcance 37/37, cor
+trocada, mobilidade de volta ao patamar de antes do 7.10 —, e mesmo assim a
+peça estava errada na tela.
+
+### A causa
+
+O L longo (distância 3, fora das linhas retas) resolvia o problema que a 7.12
+foi medir, e só esse. O que ele não resolvia é que **ninguém via o Cavaleiro
+andar**. Três coisas conspiravam:
+
+1. **A forma não tinha um caminho, tinha três.** Cada casa do L longo tem
+   exatamente três caminhos mínimos, e a regra era "basta um livre". Isso é
+   correto e é impossível de ler: de fora, a peça some de um lado e aparece
+   três casas adiante, e nada no desenho diz por onde ela passou. O bloqueio
+   também fica arbitrário — tapar uma casa não faz nada, tapar duas faz.
+2. **A animação interpolava de ponta a ponta.** `animate={{x, y}}` com mola:
+   a peça atravessa o percurso no auge da velocidade. Em linha reta isso
+   passa geometricamente pelo centro da casa do meio, mas passa SEM PARAR, e
+   o olho não lê "andou duas", lê "pulou".
+3. **O Corcel de Guerra não tinha onde entrar.** `maxMoveDist` não cabe numa
+   regra que diz "exatamente 3, fora de linha", então o artefato de movimento
+   simplesmente não valia para a peça de movimento. Era um sintoma, não um
+   defeito à parte: forma sem distância não aceita modificador de distância.
+
+### A correção
+
+A marcha: as seis direções retas, até `maxMoveDist` (2 de base, 3 com o
+Corcel). Mesma forma da Investida, uma casa mais curta. E `marchaDePeca` em
+`art/motion.ts`, que reparte o percurso em trechos iguais — um
+`DURACAO.passo` por casa — para a peça POUSAR em cada uma.
+
+Medido no navegador, quadro a quadro, numa marcha de (0,0) a (2,0):
+
+| t (ms) | posição | |
+| --- | --- | --- |
+| 45 | 640,413 | sai de (0,0) |
+| 125 | 720,459 | |
+| 158 | 725,462 | **pára em (1,0)** |
+| 274 | 810,511 | chega em (2,0) |
+
+229ms, que é 2 × 110. Nos trechos a peça anda ~20px por quadro; nos dois
+quadros do meio, 5. É essa hesitação que o olho lê como passo.
+
+### O que separa a Investida agora
+
+Deixou de ser a FORMA e passou a ser o PREÇO: a terceira casa, +2 de dano,
+chance de Atordoar — ao custo do turno inteiro. É uma distinção melhor do que
+"outro desenho", porque o jogador não precisa decorar duas geometrias para
+saber o que a habilidade compra.
+
+### A armadilha que fica
+
+**Alcance não é legibilidade.** A 7.12 mediu de quantas casas a peça alcança
+quantas e deu 37/37 nas duas peças; o que ela não tinha como medir é se
+alguém CONSEGUE VER a peça ir até lá. São dois requisitos, e um teste de BFS
+só cobre o primeiro. A pergunta que faltava: *desta forma, dá para apontar o
+caminho com o dedo?* Se a resposta é "depende, são três", a forma é um salto
+com regra de bloqueio, não um andar.
+
+E o corolário de ferramenta: **o modificador que não cabe é um aviso.** Que o
+Corcel não tivesse onde entrar no L não era um detalhe de balanceamento — era
+a regra dizendo que ela não falava a língua do resto do jogo.

@@ -189,27 +189,32 @@ describe('Arqueiro: anda só nas diagonais', () => {
 //  Cavaleiro: o L
 // ══════════════════════════════════════════════
 
-describe('Cavaleiro: o L longo, que TROCA de cor', () => {
+describe('Cavaleiro: marcha em linha reta, até 2 casas', () => {
   const cor = (h: { q: number; r: number }) => (((h.q - h.r) % 3) + 3) % 3;
 
-  it('são as DOZE casas a distância 3 fora das linhas retas', () => {
+  it('são as DOZE casas em linha reta a uma ou duas de distância', () => {
     const s = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
-    const casasL = getValidMoveCoordinates(s, 'u');
-    expect(casasL).toHaveLength(12);
-    for (const c of casasL) {
-      expect(getHexDistance(CENTRO, c)).toBe(3);
-      expect(isLine(CENTRO, c)).toBe(false);
+    const destinos = getValidMoveCoordinates(s, 'u');
+    expect(destinos).toHaveLength(12);
+    for (const c of destinos) {
+      expect(isLine(CENTRO, c)).toBe(true);
+      expect(getHexDistance(CENTRO, c)).toBeLessThanOrEqual(2);
     }
+    // Seis a uma casa, seis a duas: as seis direções, nas duas profundidades.
+    const porDistancia = destinos.map((c) => getHexDistance(CENTRO, c)).sort();
+    expect(porDistancia).toEqual([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
   });
 
   it('TROCA a cor do hexágono — é isto que o solta do terço do tabuleiro', () => {
-    // As seis casas a distância 2 (o L da 7.10, e o Salto do Assassino)
-    // conservam `(q−r) mod 3`: o Cavaleiro ficava preso a 13 das 37 casas.
+    // O L CURTO da 7.10 (distância 2, fora de linha) conservava `(q−r) mod 3`
+    // e prendia o Cavaleiro em 13 das 37 casas. Na linha reta nenhum passo
+    // conserva: as seis direções mudam `(q−r)` em ±1 ou ±2, e dobrá-las
+    // também não cai em zero.
     const s = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
     for (const c of getValidMoveCoordinates(s, 'u')) expect(cor(c)).not.toBe(cor(CENTRO));
   });
 
-  it('e por isso alcança o tabuleiro INTEIRO', () => {
+  it('e alcança o tabuleiro INTEIRO', () => {
     const vistas = new Set([`${CENTRO.q},${CENTRO.r}`]);
     const fila = [CENTRO];
     while (fila.length) {
@@ -223,7 +228,10 @@ describe('Cavaleiro: o L longo, que TROCA de cor', () => {
     expect(vistas.size).toBe(casas().length + 1);
   });
 
-  it('NÃO divide mais destino com o Salto do Assassino', () => {
+  it('NÃO divide destino com o Salto do Assassino', () => {
+    // As seis casas a distância 2 do Cavaleiro estão EM LINHA; as seis do
+    // Salto são as diagonais, fora de linha. Mesma distância, conjuntos
+    // disjuntos — e é a forma, não a distância, que separa as duas peças.
     const cav = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
     const ass = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Assassino', position: CENTRO })]);
     const chave = (cs: { q: number; r: number }[]) => new Set(cs.map(c => `${c.q},${c.r}`));
@@ -232,35 +240,36 @@ describe('Cavaleiro: o L longo, que TROCA de cor', () => {
     expect([...doCav].filter((k) => doAss.has(k))).toEqual([]);
   });
 
-  // Destino (2,1): distância 3, fora de linha. Os TRÊS caminhos mínimos são
-  //   (1,0)→(2,0)   (1,0)→(1,1)   (0,1)→(1,1)
-  // então (1,0) e (1,1) juntos matam os três, e (1,0) sozinho deixa o terceiro.
-  it('o Cavaleiro ANDA o L: com os três caminhos tapados, ele não passa', () => {
-    const cav = makeState([
-      makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO }),
-      makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 0) }),
-      makeUnit({ id: 'b', playerId: 'p2', position: hex(1, 1) }),
-    ]);
-    expect(() => moveTo(cav, 'u', hex(2, 1))).toThrow(/Path blocked/);
+  it('NÃO anda mais o L, nem o curto nem o longo', () => {
+    const s = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
+    // (1,1) é o L curto da 7.10 (distância 2, fora de linha);
+    // (2,1) é o L longo da 7.12 (distância 3, fora de linha).
+    expect(() => moveTo(s, 'u', hex(1, 1))).toThrow();
+    expect(() => moveTo(s, 'u', hex(2, 1))).toThrow();
+    // E a linha reta pára em 2: a terceira casa é da Investida, que custa o turno.
+    expect(() => moveTo(s, 'u', hex(0, 3))).toThrow();
+    expect(() => moveTo(s, 'u', hex(0, 2))).not.toThrow();
   });
 
-  it('mas CONTORNA enquanto sobrar um caminho', () => {
+  // O CAVALO NÃO PULA — e agora a prova é de uma casa só, porque a reta de
+  // duas tem exatamente UM meio. Era este o preço do L: três caminhos
+  // mínimos, e bastar um livre fazia a peça "contornar" sem se ver contornar.
+  it('o Cavaleiro ANDA: a casa do meio tapada barra a marcha', () => {
     const cav = makeState([
       makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO }),
       makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 0) }),
     ]);
-    expect(() => moveTo(cav, 'u', hex(2, 1))).not.toThrow();
+    expect(() => moveTo(cav, 'u', hex(2, 0))).toThrow(/Path blocked/);
+    // e a mesma peça não atrapalha a marcha em OUTRA direção
+    expect(() => moveTo(cav, 'u', hex(0, 2))).not.toThrow();
   });
 
   it('o desvio ALIADO barra igual ao inimigo, e o Amuleto da Ilusão passa', () => {
-    const bloqueio = [
-      makeUnit({ id: 'a', playerId: 'p1', position: hex(1, 0) }),
-      makeUnit({ id: 'b', playerId: 'p1', position: hex(1, 1) }),
-    ];
+    const bloqueio = [makeUnit({ id: 'a', playerId: 'p1', position: hex(1, 0) })];
     const comum = makeState([
       makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO }), ...bloqueio,
     ]);
-    expect(() => moveTo(comum, 'u', hex(2, 1))).toThrow(/Path blocked/);
+    expect(() => moveTo(comum, 'u', hex(2, 0))).toThrow(/Path blocked/);
 
     const comAmuleto = makeState([
       makeUnit({
@@ -269,7 +278,17 @@ describe('Cavaleiro: o L longo, que TROCA de cor', () => {
       }),
       ...bloqueio,
     ]);
-    expect(() => moveTo(comAmuleto, 'u', hex(2, 1))).not.toThrow();
+    expect(() => moveTo(comAmuleto, 'u', hex(2, 0))).not.toThrow();
+  });
+
+  it('a Investida tem a MESMA forma, só mais longe — e é o que a distingue', () => {
+    // Andar e investir deixaram de se distinguir pela FORMA (7.13): as duas
+    // são a linha reta. O que a Investida entrega é a terceira casa, +2 de
+    // dano e a chance de Atordoar — ao preço do turno inteiro.
+    const s = makeState([makeUnit({ id: 'u', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO })]);
+    s.players.p1.mana = 9;
+    expect(() => moveTo(s, 'u', hex(0, 3))).toThrow();
+    expect(() => moveTo(s, 'u', hex(0, 3), true)).not.toThrow();
   });
 });
 
@@ -285,14 +304,14 @@ describe('Investida: ou anda e ataca, ou investe', () => {
 
   // Este é O caso: andar já estava barrado por `canMove`, mas a INVESTIDA
   // entra pelo caminho do ataque, que só olhava `canAttack` — e ele continua
-  // verdadeiro depois de andar. Sem a checagem nova o Cavaleiro andava as duas
-  // casas do L e ainda investia três: alcance 5 numa rodada só.
-  it('quem já andou o L não investe mais', () => {
+  // verdadeiro depois de andar. Sem a checagem nova o Cavaleiro marchava as
+  // duas casas e ainda investia três: alcance 5 numa rodada só.
+  it('quem já marchou não investe mais', () => {
     const s = comMana(makeState([
       makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO, attack: 3 }),
       makeUnit({ id: 'd', playerId: 'p2', position: hex(1, -2), hp: 9, maxHp: 9 }),
     ]));
-    const depois = moveTo(s, 'cav', hex(2, 1));
+    const depois = moveTo(s, 'cav', hex(2, 0));
     expect(depois.boardUnits['cav'].canAttack).toBe(true);
     expect(() => attack(depois, 'cav', 'd', true)).toThrow(/whole turn|turno inteiro/);
     // e o ataque NORMAL continua valendo: o que acabou foi a Investida
@@ -308,8 +327,8 @@ describe('Investida: ou anda e ataca, ou investe', () => {
       makeUnit({ id: 'cav', playerId: 'p1', unitClass: 'Cavaleiro', position: CENTRO, attack: 3, canAttack: false }),
     ]));
     expect(() => moveTo(s, 'cav', hex(0, 3), true)).toThrow(/whole turn|turno inteiro/);
-    // sem a Investida, andar o L continua liberado
-    expect(() => moveTo(s, 'cav', hex(2, 1))).not.toThrow();
+    // sem a Investida, a marcha de duas casas continua liberada
+    expect(() => moveTo(s, 'cav', hex(2, 0))).not.toThrow();
   });
 
   it('a Investida consome o movimento E o ataque', () => {
