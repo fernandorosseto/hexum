@@ -1,4 +1,4 @@
-import { DURACAO, RITMO, dur } from '../art/motion';
+import { ANIMACOES_LIGADAS, DURACAO, RITMO, dur } from '../art/motion';
 import { create } from 'zustand';
 import { persist, subscribeWithSelector } from 'zustand/middleware';
 import {
@@ -6,7 +6,7 @@ import {
   discardCard as discardCardRule, getPendingDiscards, HAND_LIMIT,
   consumeTime, MATCH_TIME_MS as MATCH_TIME_MS_RULE, getHexNeighbors,
 } from 'shared';
-import type { GameState, HexCoordinates, Unit, DeckRecipe } from 'shared';
+import type { GameState, HexCoordinates, Unit, DeckRecipe, WinReason } from 'shared';
 import { createCombatActions } from './combatActions';
 import { createSandboxActions } from './sandboxActions';
 import { jaViuTutorial } from './firstRun';
@@ -236,6 +236,20 @@ export interface GameStore extends GameState {
   setLanguage: (lang: 'en' | 'pt') => void;
 }
 
+/**
+ * O LADO do jogador, por extenso.
+ *
+ * O tabuleiro pinta o p1 de azul e o p2 de vermelho desde a 7.0 (§4, "cor de
+ * jogador fala de jogador"), então o log fala a mesma língua da tela. Existe
+ * como função para que a troca do par de esmalte, se um dia acontecer, tenha
+ * um lugar só para ser feita — foi exatamente o verde/roxo vivo no texto do
+ * log que a §4 mandou aposentar.
+ */
+export function ladoDoJogador(playerId: string, lang: 'en' | 'pt'): string {
+  if (playerId === 'p1') return lang === 'pt' ? 'Azul' : 'Blue';
+  return lang === 'pt' ? 'Vermelho' : 'Red';
+}
+
 export const useGameStore = create<GameStore>()(
   subscribeWithSelector(
     persist(
@@ -383,15 +397,6 @@ export const useGameStore = create<GameStore>()(
         }
         set({ ...depois, clockSince: agora });
 
-        if (depois.currentPhase === 'GAME_OVER') {
-          const perdeu = state.currentTurnPlayerId;
-          get().addLog(
-            get().language === 'pt'
-              ? 'Tempo esgotado.'
-              : 'Out of time.',
-            perdeu,
-          );
-        }
       },
       actionSeq: 0,
       isResolving: false,
@@ -504,7 +509,10 @@ export const useGameStore = create<GameStore>()(
           isResolving: false,
         });
 
-        get().addLog(`${loserName} surrendered!`, loserId);
+        get().addLog(
+          get().language === 'pt' ? `${loserName} se rendeu!` : `${loserName} surrendered!`,
+          loserId,
+        );
       },
 
       ...createCombatActions(set, get),
@@ -608,7 +616,18 @@ export const useGameStore = create<GameStore>()(
           // O tabuleiro pinta o p2 de VERMELHO desde a 7.0; dizer "Purple"
           // aqui é o par de cor aposentado (verde/roxo) vivo no log — os
           // "dois pares de cor de jogador rodando ao mesmo tempo" da §4.
-          get().addLog(`${pId === 'p1' ? 'Blue' : 'Red'}'s turn ended.`, pId);
+          //
+          // E a FRASE é traduzida. Esta é a linha mais repetida do log — uma
+          // por turno —, e estava cravada em inglês: bastava ela para a
+          // narração inteira parecer não traduzida, mesmo com todo o resto em
+          // português. `addLog` recebe texto pronto, então quem chama é quem
+          // tem que escolher o idioma; não há um só lugar que conserte isso.
+          get().addLog(
+            get().language === 'pt'
+              ? `Turno do ${ladoDoJogador(pId, 'pt')} encerrado.`
+              : `${ladoDoJogador(pId, 'en')}'s turn ended.`,
+            pId,
+          );
 
           const updatedState = get();
           const autoBattleTarget = updatedState.isAutoPlay ? 200 : 1000;
@@ -658,7 +677,18 @@ export const useGameStore = create<GameStore>()(
           // O tabuleiro pinta o p2 de VERMELHO desde a 7.0; dizer "Purple"
           // aqui é o par de cor aposentado (verde/roxo) vivo no log — os
           // "dois pares de cor de jogador rodando ao mesmo tempo" da §4.
-          get().addLog(`${pId === 'p1' ? 'Blue' : 'Red'}'s turn ended.`, pId);
+          //
+          // E a FRASE é traduzida. Esta é a linha mais repetida do log — uma
+          // por turno —, e estava cravada em inglês: bastava ela para a
+          // narração inteira parecer não traduzida, mesmo com todo o resto em
+          // português. `addLog` recebe texto pronto, então quem chama é quem
+          // tem que escolher o idioma; não há um só lugar que conserte isso.
+          get().addLog(
+            get().language === 'pt'
+              ? `Turno do ${ladoDoJogador(pId, 'pt')} encerrado.`
+              : `${ladoDoJogador(pId, 'en')}'s turn ended.`,
+            pId,
+          );
 
           const updated = get();
           if (updated.currentPhase !== 'GAME_OVER' &&
@@ -794,4 +824,69 @@ export const useGameStore = create<GameStore>()(
     }
   )
 )
+);
+
+/**
+ * O FIM DA PARTIDA DIZ POR QUE ACABOU, e diz UMA vez.
+ *
+ * A partida terminava em silêncio: `winner` e `winReason` entravam no estado,
+ * a tela de fim aparecia, e o log — que é a narração do que aconteceu — não
+ * registrava nada. Quem fechasse a tela de fim para reler o tabuleiro ficava
+ * com um log que para no meio de um ataque qualquer.
+ *
+ * O anúncio mora AQUI, numa inscrição única na transição de fase, e não nos
+ * quatro lugares que terminam partida (morte do rei no ataque, morte do rei
+ * por feitiço, relógio zerado, rendição). Esses quatro já existiam e estavam
+ * espalhados entre o motor e dois arquivos de store; escrever a linha em cada
+ * um é a forma exata do bug que a §3.2 descreve — a regra em dois lugares que
+ * saem de sincronia. `subscribeWithSelector` existe no store justamente para
+ * isto, e a transição só acontece uma vez por partida, porque a fase só entra
+ * em GAME_OVER vindo de outra coisa.
+ */
+const MOTIVO_DO_FIM: Record<WinReason, { en: string; pt: string }> = {
+  king: {
+    en: 'The King has fallen.',
+    pt: 'O Rei caiu.',
+  },
+  timeout: {
+    en: 'Out of time.',
+    pt: 'Tempo esgotado.',
+  },
+  deckout: {
+    en: 'Deck ran out: no card left to draw.',
+    pt: 'Baralho vazio: não havia mais carta para comprar.',
+  },
+  surrender: {
+    en: 'Surrendered.',
+    pt: 'Rendição.',
+  },
+};
+
+useGameStore.subscribe(
+  (estado) => estado.currentPhase,
+  (fase, antes) => {
+    if (fase !== 'GAME_OVER' || antes === 'GAME_OVER') return;
+    const estado = useGameStore.getState();
+    if (estado.sandboxMode) return;
+    const lang = estado.language === 'pt' ? 'pt' : 'en';
+    const motivo = estado.winReason ? MOTIVO_DO_FIM[estado.winReason][lang] : '';
+    const vencedor = estado.winner ? ladoDoJogador(estado.winner, lang) : null;
+    const anuncio = vencedor
+      ? (lang === 'pt'
+          ? `🏁 Fim de partida — ${motivo} ${vencedor} venceu.`
+          : `🏁 Game over — ${motivo} ${vencedor} wins.`)
+      : (lang === 'pt' ? `🏁 Fim de partida — ${motivo}` : `🏁 Game over — ${motivo}`);
+    // Sem dono: o fim da partida não é jogada de ninguém, e `BattleLog` pinta
+    // entrada sem dono na pedra da moldura em vez de inventar um esmalte.
+    //
+    // E DEPOIS do golpe. A fase vira GAME_OVER no instante do clique, porque o
+    // estado já é final quando o wrapper volta (§4) — mas o log do ataque é
+    // escrito junto do baque, lá dentro do agendador. Anunciar aqui e agora
+    // punha o fim da partida ACIMA do golpe que matou o rei. Com a animação
+    // desligada não há agendador nenhum e o log do ataque já foi escrito, então
+    // a espera não tem o que esperar.
+    const escrever = () => useGameStore.getState().addLog(anuncio, 'fim');
+    if (ANIMACOES_LIGADAS) setTimeout(escrever, dur(RITMO.anuncioDeFim));
+    else escrever();
+  },
 );

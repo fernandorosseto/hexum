@@ -41,41 +41,62 @@ const cavaleiro = (over = {}) => makeUnit({
 //  1. O CAVALO NÃO PULA
 // ══════════════════════════════════════════════
 
-describe('Cavaleiro: o caminho da linha reta', () => {
-  it('não move 2 casas por cima de uma peça', () => {
-    const meio = makeUnit({ id: 'meio', playerId: 'p2', position: hex(0, 1) });
-    const s = makeState([cavaleiro(), meio]);
-    expect(() => moveTo(s, 'cav', hex(0, 0))).toThrow(/Path blocked/);
+describe('Cavaleiro: o L que ANDA, e por isso pode ser barrado', () => {
+  // O Cavaleiro está em (0,2). O L leva a (1,0), e os DOIS desvios possíveis
+  // são (1,1) e (0,1) — as duas casas vizinhas tanto da origem quanto do
+  // destino. Num hexágono o L sempre tem dois caminhos; é isso que separa o
+  // Cavaleiro do Assassino, que alcança as MESMAS seis casas mas transpõe.
+  it('não chega ao L com os DOIS desvios ocupados', () => {
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(0, 1) });
+    const s = makeState([cavaleiro(), a, b]);
+    expect(() => moveTo(s, 'cav', hex(1, 0))).toThrow(/Path blocked/);
   });
 
-  it('não move por cima nem de peça aliada', () => {
-    const meio = makeUnit({ id: 'meio', playerId: 'p1', position: hex(0, 1) });
-    const s = makeState([cavaleiro(), meio]);
-    expect(() => moveTo(s, 'cav', hex(0, 0))).toThrow(/Path blocked/);
+  it('CONTORNA quando só um dos dois desvios está ocupado', () => {
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
+    const s = makeState([cavaleiro(), a]);
+    const depois = moveTo(s, 'cav', hex(1, 0));
+    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 1, r: 0 });
   });
 
-  it('move 2 casas quando o caminho está livre', () => {
+  it('o desvio aliado barra igual ao inimigo', () => {
+    const a = makeUnit({ id: 'a', playerId: 'p1', position: hex(1, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p1', position: hex(0, 1) });
+    const s = makeState([cavaleiro(), a, b]);
+    expect(() => moveTo(s, 'cav', hex(1, 0))).toThrow(/Path blocked/);
+  });
+
+  it('o L vale quando o caminho está livre', () => {
     const s = makeState([cavaleiro()]);
-    const depois = moveTo(s, 'cav', hex(0, 0));
-    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 0, r: 0 });
+    const depois = moveTo(s, 'cav', hex(1, 0));
+    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 1, r: 0 });
+  });
+
+  it('não anda mais em LINHA RETA: a reta virou a Investida', () => {
+    const s = makeState([cavaleiro()]);
+    expect(() => moveTo(s, 'cav', hex(0, 1))).toThrow(/L/);
+    expect(() => moveTo(s, 'cav', hex(0, 0))).toThrow(/L/);
   });
 
   it('o Amuleto da Ilusão continua passando por dentro', () => {
-    const meio = makeUnit({ id: 'meio', playerId: 'p2', position: hex(0, 1) });
-    const s = makeState([cavaleiro({ equippedArtifacts: ['art_amuleto'] }), meio]);
-    const depois = moveTo(s, 'cav', hex(0, 0));
-    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 0, r: 0 });
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(0, 1) });
+    const s = makeState([cavaleiro({ equippedArtifacts: ['art_amuleto'] }), a, b]);
+    const depois = moveTo(s, 'cav', hex(1, 0));
+    expect(depois.boardUnits['cav'].position).toMatchObject({ q: 1, r: 0 });
   });
 
   // §3.2: a regra tem que existir nos DOIS lados, senão a casa acende e o
   // clique é recusado depois — e a IA gera jogada ilegal.
-  it('o helper de realce não oferece a casa atrás do corpo', () => {
-    const meio = makeUnit({ id: 'meio', playerId: 'p2', position: hex(0, 1) });
-    const s = makeState([cavaleiro(), meio]);
+  it('o helper de realce não oferece o L com os dois desvios ocupados', () => {
+    const a = makeUnit({ id: 'a', playerId: 'p2', position: hex(1, 1) });
+    const b = makeUnit({ id: 'b', playerId: 'p2', position: hex(0, 1) });
+    const s = makeState([cavaleiro(), a, b]);
     const casasOferecidas = getValidMoveCoordinates(s, 'cav');
-    expect(casasOferecidas.some(c => c.q === 0 && c.r === 0)).toBe(false);
-    // e a casa livre do outro lado continua oferecida
-    expect(casasOferecidas.some(c => c.q === 0 && c.r === 3)).toBe(true);
+    expect(casasOferecidas.some(c => c.q === 1 && c.r === 0)).toBe(false);
+    // e um L de caminho livre continua oferecido
+    expect(casasOferecidas.some(c => c.q === -2 && c.r === 3)).toBe(true);
   });
 
   it('helper e motor concordam em toda casa do tabuleiro', () => {

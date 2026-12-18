@@ -200,9 +200,31 @@ metade destes defeitos de volta uma segunda vez.
 - **Cada classe à distância tem a SUA trajetória, de propósito.** Lanceiro
   `blockers: 'tudo'`, Arqueiro `'estruturas'`, Alquimista não chama
   `checkTrajectory`. Não uniformize.
-- **O CAVALO NÃO PULA.** `isLine` diz direção, não licença para atravessar
-  corpo. Redutor, helper de realce e investida chamam `bloqueiaCaminho`. Na
-  Investida, casa de chegada livre **não** autoriza o caminho.
+- **O CAVALO NÃO PULA — e desde a 7.10 ele anda em L.** O movimento normal do
+  Cavaleiro são as SEIS casas a distância 2 na diagonal do hexágono: as
+  mesmas seis do Salto do Assassino. A diferença entre as duas peças não é o
+  destino, é o CAMINHO — o Assassino transpõe (habilidade passa por cima), o
+  Cavaleiro ANDA, e num hexágono o L sempre tem DOIS desvios possíveis, então
+  basta um deles livre (`caminhoDoLBloqueado`). A linha reta virou a
+  Investida, que segue chamando `bloqueiaCaminho`: casa de chegada livre
+  **não** autoriza o caminho. **A Investida é EXCLUSIVA** — ou anda e ataca,
+  ou investe —, e isso é dado na behavior (`especialConsomeOTurno`), não um
+  `if` de classe no redutor.
+- **O CORCEL NÃO ESTENDE FORMA.** `maxMoveDist` não tem onde entrar numa regra
+  que diz "exatamente 2, na diagonal", então o Cavaleiro ficou de fora do
+  Corcel no movimento (sobra-lhe a imunidade a conversão). Quem anda por
+  DISTÂNCIA continua recebendo a casa extra — e, no Lanceiro e no Arqueiro,
+  ela estende o eixo permitido em vez de abrir direção nova.
+- **SÓ O LANCEIRO NOMEIA UM EIXO, E POR ISSO SÓ ELE GIRA COM O TABULEIRO.**
+  Com o topo chato, `q` travado é a COLUNA (↑↓) e `r`/`s` travados são as duas
+  diagonais rasas. O Lanceiro anda na coluna (1 casa) e bate nas 4 diagonais
+  (até 2); o Arqueiro é o espelho — anda só nas diagonais, e juntos os dois
+  cobrem as seis direções sem repetir. Os helpers são `ehColuna` e
+  `ehDiagonalRasa`, e são o ÚNICO lugar onde a regra encosta na orientação:
+  quando a grade era de bico para cima, a mesma letra queria dizer outra coisa
+  na tela, e a peça mudou de caráter sem ninguém ter mexido nela.
+  `movimentoDasPecas.test.ts` trava a forma pela DIREÇÃO NA TELA, não pela
+  letra, para que o próximo giro falhe em vez de passar batido.
 - **`Mago` é apelido de `Alquimista`.** Não existe unidade `Mago` invocável.
 
 ### A regra mora em um lugar só
@@ -263,6 +285,17 @@ metade destes defeitos de volta uma segunda vez.
 - **O TEMPO SAI DE `art/motion.ts`.** `DURACAO` é animação e tem teto cobrado
   por `ORCAMENTO`; `RITMO` é espera que não é animação e fica fora do orçamento.
   **`setTimeout` com número cravado reprova** — há varredura.
+- **O LOG TRADUZ, MAS SÓ `addCombatLog` SABE DISSO.** O motor lê
+  `state.language`; `addLog` (store) recebe TEXTO PRONTO, então quem chama é
+  quem escolhe o idioma. Bastava a linha de fim de turno cravada em inglês —
+  uma por turno, a mais repetida do log — para a narração inteira parecer não
+  traduzida. Frase nova no store nasce com os dois idiomas.
+- **A PARTIDA DIZ POR QUE ACABOU, e diz UMA vez, DEPOIS do golpe.** O anúncio
+  mora numa inscrição única em `currentPhase` (`gameStore.ts`), e não nos
+  quatro lugares que terminam partida. E espera `RITMO.anuncioDeFim`: o estado
+  já é final quando o wrapper volta, então a fase vira GAME_OVER no instante
+  do clique — anunciar ali punha o fim da partida ACIMA do golpe que matou o
+  rei, e o log contava a partida de trás para frente.
 - **Efeito novo responde à pergunta do orçamento** (`Design_Visual.md` §9): o
   que eu informo que o estado final não informa?
 - **`prefers-reduced-motion` tem DUAS metades**: a regra do `index.css` (só

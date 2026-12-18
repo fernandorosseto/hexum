@@ -478,6 +478,30 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.10 O movimento das peças, e o fim de partida que não se anunciava — **FEITO**
+
+O giro da grade da 7.8-D (bico para cima → topo chato) não mudou regra
+nenhuma no motor, mas mudou o que uma regra SIGNIFICA na tela — e só o
+Lanceiro nomeava um eixo pela letra, então só ele girou junto. Aproveitou-se
+para redesenhar as três peças de movimento.
+
+- **Lanceiro**: peão. Anda na coluna (↑↓, 1 casa), bate nas 4 diagonais (até
+  2). Andar e bater em eixos disjuntos.
+- **Arqueiro**: o espelho — anda só nas diagonais. Os dois cobrem as seis
+  direções sem repetir. Ataque inalterado.
+- **Cavaleiro**: o L. As seis casas a distância 2 na diagonal, as MESMAS do
+  Salto do Assassino: o que separa as peças é o caminho, não o destino. Num
+  hexágono o L tem dois desvios, e basta um livre.
+- **Investida exclusiva**: ou anda e ataca, ou investe. Dado na behavior
+  (`especialConsomeOTurno`), não `if` de classe no redutor.
+- O **Corcel** deixou de estender o Cavaleiro: forma não tem alcance. Aberto.
+- **Log**: a linha de fim de turno estava cravada em inglês — a mais repetida
+  do log, e sozinha bastava para a narração parecer não traduzida. E a
+  partida acabava em silêncio: o anúncio do motivo virou inscrição única na
+  transição de fase, com `RITMO.anuncioDeFim` para entrar DEPOIS do golpe.
+
+Trinta testes novos (22 de movimento, 8 de fim de partida).
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

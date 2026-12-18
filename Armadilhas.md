@@ -881,3 +881,133 @@ quatro de antes. O teste em `ui/proporcaoDaCarta.test.tsx` cobra a separação
 nos **dois** temas, não só no padrão, e cobra o nome da variável
 (`moldura-texto-fraco`) para que a próxima troca de tinta tenha que passar
 pela conta.
+
+## O eixo que girou junto com o tabuleiro (Fase 7.10)
+
+> *"Outra coisa que mudou na alteração do hexágono e que não pensamos nas
+> consequências foi na movimentação das peças, mas acho que ficou até melhor,
+> só vai precisar de ajuste."*
+
+A 7.8-D trocou a orientação da grade de bico para cima para topo chato, e a
+entrada daquela fase diz, com todas as letras, que o jogo não sabe disso:
+`hexMath` é cúbico, e vizinhança, distância e linha de visão não perguntam
+para que lado o hexágono aponta. Isso continua verdade. O que passou batido é
+que **uma peça não falava em distância nem em vizinhança: falava em LETRA DE
+EIXO.**
+
+O Lanceiro era `unit.position.r === target.r` → proibido, no movimento e no
+ataque. Com a grade de bico para cima, `r` travado era a **fileira
+horizontal**, e a regra lia como "nunca anda de lado, só avança ou recua" —
+peão, limpo. Ao virar topo chato, o mesmo `r` travado virou uma **diagonal
+rasa de 30°**, e a regra passou a dizer "este Lanceiro não anda para
+cima-esquerda nem para baixo-direita", que não quer dizer nada para ninguém.
+
+Nenhum teste pegou, e não havia como pegar: todos os 239 testes do motor
+falavam em coordenada cúbica, que é exatamente o nível em que **nada mudou**.
+A regra continuou fazendo o que sempre fez. O que mudou foi o que ela
+SIGNIFICA, e significado mora na tela.
+
+### A conta que explica
+
+Com `hexToPixel` de topo chato (`x = 1,5q`, `y = √3(r + q/2)`):
+
+| eixo travado | antes (bico p/ cima) | depois (topo chato) |
+| --- | --- | --- |
+| **q** | diagonal | **↑↓ a coluna vertical** |
+| **r** | **↔ a fileira horizontal** | **↖↘ diagonal rasa** |
+| **s** | diagonal | **↗↙ diagonal rasa** |
+
+Tudo girou 90°. Como só o Lanceiro nomeava eixo, só ele girou.
+
+Há um detalhe que quase virou o segundo erro: os exércitos **avançam na
+diagonal ↗↙** (o p1 nasce embaixo à esquerda, o p2 em cima à direita), então
+"frente e trás" tinha duas leituras defensáveis — o eixo do avanço ou a
+coluna da tela. Perguntar custou uma pergunta; adivinhar custaria a peça
+inteira, porque é motor, helper de realce, IA, teste e documento.
+
+### O que ficou
+
+- **Lanceiro**: anda na coluna (↑↓, 1 casa), bate nas 4 diagonais (até 2).
+  Andar e bater em eixos **disjuntos** — ele nunca bate para onde anda.
+- **Arqueiro**: o espelho. Anda **só** nas diagonais; juntos, os dois cobrem
+  as seis direções sem sobrar nem repetir. O ataque não mudou.
+- **Cavaleiro**: o L. São as **seis casas a distância 2 na diagonal do
+  hexágono** — as MESMAS que o Salto do Assassino alcança. A diferença entre
+  as duas peças deixou de ser o destino e passou a ser o **caminho**.
+
+A regra passou a viver em `ehColuna` e `ehDiagonalRasa`, que são o único
+lugar do motor onde a regra encosta na orientação — e
+`movimentoDasPecas.test.ts` trava a forma pela **direção na tela**, não pela
+letra do eixo, convertendo a casa em ângulo com a mesma conta de
+`hexToPixel`. Se alguém girar a grade de novo, a suíte falha em vez de
+deixar uma peça mudar de caráter sozinha.
+
+### O L que anda, e os dois desvios
+
+Num hexágono, "um passo e outro virando 60°" chega ao destino por **dois
+caminhos**, não um — as duas casas vizinhas tanto da origem quanto do
+destino. Como o Cavaleiro **anda** o L (não pula; quem pula é o Assassino, e
+o Salto dele é habilidade, que passa por cima), bastou decidir o que fazer
+com os dois: exigir **um** livre, e ele contorna; exigir **os dois**, e ele
+fica travado no meio do tabuleiro, que é justamente onde deveria ser mais
+perigoso. Ficou um.
+
+E o Corcel de Guerra caiu fora do Cavaleiro sem que ninguém tenha decidido
+isso: `maxMoveDist` não tem onde entrar numa regra que diz "exatamente 2, na
+diagonal". **Forma não tem alcance.** Para o Cavaleiro sobrou a outra metade
+da carta (imunidade a conversão); está anotado no teste e na descrição, e o
+lugar de reverter, se for o caso, é o alcance da Investida.
+
+## A partida que acabava em silêncio, e em inglês (Fase 7.10)
+
+> *"o rei morre o log tá só em inglês e não tem o motivo da derrota no log
+> após o rei morrer, precisa colocar"*
+
+Dois defeitos relatados numa frase só, e eles têm causas diferentes.
+
+**O inglês.** `addCombatLog` (motor) sempre traduziu: ele lê `state.language`
+e escolhe. Mas `addLog` (store) recebe **texto pronto**, então quem chama é
+quem tem que escolher o idioma — e a linha de fim de turno estava cravada:
+
+```ts
+get().addLog(`${pId === 'p1' ? 'Blue' : 'Red'}'s turn ended.`, pId);
+```
+
+É **a linha mais repetida do log**, uma por turno. Sozinha ela bastava para a
+narração inteira parecer não traduzida, mesmo com todo o resto em português —
+e o relato veio exatamente quando o rei morreu, porque é aí que a pessoa para
+e lê o log. A rendição tinha o mesmo defeito. A reprodução foi direta: o
+mesmo ataque com `language: 'pt'` e com `'en'`, lendo `logs` pelos dois
+caminhos.
+
+(De quebra, o `'Blue' : 'Red'` cravado era o mesmo bug da §4 que já tinha
+aposentado o verde/roxo do texto do log: cor de jogador saindo de dois
+lugares. Virou `ladoDoJogador`.)
+
+**O silêncio.** A partida terminava sem dizer nada. `winner` e `winReason`
+entravam no estado, a tela de resultado subia, e o log — que é a narração do
+que aconteceu — parava no meio de um ataque qualquer. Quem fechasse a tela
+para reler o tabuleiro ficava sem saber por que acabou.
+
+Terminar partida acontece em **quatro** lugares (morte do rei no ataque,
+morte do rei por feitiço, relógio zerado, rendição), espalhados entre o motor
+e dois arquivos de store. Escrever a linha nos quatro é a forma exata do bug
+da §3.2 — a mesma regra em lugares que saem de sincronia. O anúncio foi para
+uma **inscrição única na transição de fase**, que é para isso que
+`subscribeWithSelector` já estava no store.
+
+E aí apareceu o terceiro defeito, que só existe por causa da separação
+simulação/apresentação: o anúncio saía **antes** do golpe.
+
+```
+🏁 Fim de partida — O Rei caiu. Azul venceu.
+O impacto do Cavaleiro atingiu o Rei com força: 1 de dano. 💀 O Rei sucumbiu.
+```
+
+O estado de jogo já é final quando o wrapper volta (§4), então a fase vira
+`GAME_OVER` no instante do clique — enquanto o log do ataque é escrito lá
+dentro do agendador, junto do baque. O log contava a partida de trás para
+frente. A espera virou `RITMO.anuncioDeFim` (600ms: cobre o golpe de 120 e a
+queda do corpo de 320, e ainda sobra antes dos 2000 da tela de resultado), e
+não existe com a animação desligada, onde não há agendador nenhum para
+esperar.
