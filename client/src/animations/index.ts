@@ -7,6 +7,8 @@
 export { CamadaDeEfeitos } from './CamadaDeEfeitos';
 export { SvgDefs } from './SvgDefs';
 export { Baque } from './Baque';
+export { Lampejo } from './Lampejo';
+export { DanoFlutuante } from './DanoFlutuante';
 export { Corte } from './Corte';
 export { Projetil } from './Projetil';
 export { Conjuracao } from './Conjuracao';

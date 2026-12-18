@@ -9,8 +9,28 @@ import { esmalteDe, PEDRA, sombraDePeca } from '../art/tokens';
 import { AroEntalhado } from '../art/AroEntalhado';
 import { aroEhEntalhado } from '../art/aro';
 import { temaAtual, varTema } from '../art/tema';
-import { HEX_SIZE } from './HexUtils';
+import { HEX_SIZE, hexToPixel } from './HexUtils';
 import { StructureSprite, UnitBadges, UnitBuffs, ShieldAura, UnitEquipment } from '../units';
+import { Lampejo } from '../animations/Lampejo';
+
+/**
+ * Vetor de recuo em pixels: empurra a peça 14px na direção contrária à origem
+ * do golpe. Sem origem (feitiço vindo de cima), dá um tranco vertical curto.
+ */
+function estiloDeRecuo(origem: HexCoordinates | undefined, destino: HexCoordinates): React.CSSProperties | undefined {
+  if (!origem) return { '--recuo-x': '0px', '--recuo-y': '10px' } as React.CSSProperties;
+  const de = hexToPixel(origem);
+  const para = hexToPixel(destino);
+  const dx = para.x - de.x;
+  const dy = para.y - de.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return { '--recuo-x': '0px', '--recuo-y': '10px' } as React.CSSProperties;
+  const amplitude = HEX_SIZE * (14 / 90);
+  return {
+    '--recuo-x': `${((dx / dist) * amplitude).toFixed(1)}px`,
+    '--recuo-y': `${((dy / dist) * amplitude).toFixed(1)}px`,
+  } as React.CSSProperties;
+}
 
 interface Props {
   unit: Unit;
@@ -34,6 +54,7 @@ export const UnitSprite: React.FC<Props> = ({
   unit, isSelected, animation
 }) => {
   const gameState = useGameStore(state => state);
+  const impacto = gameState.impactosVisuais?.[unit.id];
   const fearInfo = getFearStatus(unit, gameState);
 
   const displayBuffs: Buff[] = [...unit.buffs];
@@ -41,12 +62,21 @@ export const UnitSprite: React.FC<Props> = ({
     displayBuffs.push({ type: 'fear', duration: 0 });
   }
 
+  const sofrendoDano = animation === 'damaged' || animation === 'lightning';
+  // Segura o número antigo no badge durante o voo do golpe (só em peças vivas:
+  // corpos já mostram 0 na camada de morte) para o HP cair junto com o impacto.
+  const hpExibido = impacto && !impacto.atingido && unit.hp > 0 ? impacto.hpAntes : unit.hp;
+  const recuoStyle = sofrendoDano && ANIMACOES_LIGADAS ? estiloDeRecuo(impacto?.de, unit.position) : undefined;
+
   if (unit.unitClass === 'Estrutura') {
     return (
       <StructureSprite 
         unit={unit} 
         isSelected={isSelected} 
-        animClass={animation === 'damaged' ? 'animate-baque' : ''} 
+        animClass={sofrendoDano && ANIMACOES_LIGADAS ? 'animate-baque' : ''}
+        danificado={sofrendoDano}
+        hpExibido={hpExibido}
+        recuoStyle={recuoStyle}
       />
     );
   }
@@ -122,9 +152,11 @@ export const UnitSprite: React.FC<Props> = ({
     <motion.g 
       {...entradaDePeca}
       data-unit-id={unit.id}
-      className={`pointer-events-none ${animClass}`}
+      className="pointer-events-none"
       style={{ filter: groupFilter }}
     >
+      {/* Corpo da peça: recua/avança sem embaçar os badges de ATK/HP abaixo. */}
+      <g className={animClass} style={recuoStyle}>
       {/* Aura de Identificação (Time) */}
       <circle 
         cx="0" cy="0" r={rAura}
@@ -202,6 +234,19 @@ export const UnitSprite: React.FC<Props> = ({
         <circle cx="0" cy="0" r={rBase} fill={PEDRA[900]} opacity={0.42} />
       )}
 
+      {/* Lampejo branco com silhueta invertida no instante do dano. */}
+      {sofrendoDano && (
+        <Lampejo
+          forma="medalha"
+          raio={rBase}
+          espessura={HEX_SIZE * 6 / 90}
+          entalhado={entalhado}
+          unitClass={unit.unitClass}
+          glifoLado={glifoLado}
+        />
+      )}
+      </g>
+
       {/*
         O ANEL DE MARCADORES. É aqui que o estado mora desde a 7.3 — saiu do
         tile, onde era aura colorida. Por isso o anel passou a mostrar até
@@ -222,8 +267,8 @@ export const UnitSprite: React.FC<Props> = ({
 
 
 
-      {/* Badges de Atributo (ATK / HP) */}
-      <UnitBadges unit={unit} isAttackSpent={isAttackSpent} />
+      {/* Badges de Atributo (ATK / HP) — ficam fora do recuo para não embaçar o texto. */}
+      <UnitBadges unit={{ ...unit, hp: hpExibido }} isAttackSpent={isAttackSpent} />
 
     </motion.g>
   );

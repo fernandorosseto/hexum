@@ -3,6 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import type { Unit } from 'shared';
 import { useGameStore } from '../store/gameStore';
 import { Baque } from './Baque';
+import { DanoFlutuante } from './DanoFlutuante';
 import { Corte } from './Corte';
 import { Projetil } from './Projetil';
 import { Conjuracao } from './Conjuracao';
@@ -28,6 +29,7 @@ export const CamadaDeEfeitos: React.FC = () => {
   const boardUnits = useGameStore(s => s.boardUnits);
   const dyingUnits = useGameStore(s => s.dyingUnits);
   const animatingUnits = useGameStore(s => s.animatingUnits);
+  const impactosVisuais = useGameStore(s => s.impactosVisuais);
   const currentTurnPlayerId = useGameStore(s => s.currentTurnPlayerId);
 
   // UM campo, e não quinze. Eram quinze seletores aqui e quinze ramos de JSX
@@ -56,6 +58,14 @@ export const CamadaDeEfeitos: React.FC = () => {
         if (tipo === 'damaged') return <Baque key={`baque-${id}`} alvo={alvo.position} />;
         if (tipo === 'lightning') return <Conjuracao key={`raio-${id}`} variante="raio" alvo={alvo.position} />;
         return null;
+      })}
+
+      {/* DANO FLUTUANTE (`-N`): sobe acima da peça no instante exato do impacto. */}
+      {Object.entries(impactosVisuais).map(([id, impacto]) => {
+        if (!impacto.atingido || impacto.dano <= 0) return null;
+        const alvo = peca(id);
+        if (!alvo) return null;
+        return <DanoFlutuante key={`dano-${id}-${impacto.dano}`} alvo={alvo.position} dano={impacto.dano} />;
       })}
 
       {/* O EFEITO EM CURSO — três primitivas, e o mapa diz qual. */}
