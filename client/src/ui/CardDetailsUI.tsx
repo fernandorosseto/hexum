@@ -22,6 +22,22 @@
 //  reservados embaixo estão livres, garantido, toda vez que ele aparece. A
 //  barra cabe ali e NÃO cobre casa nenhuma. A carta inteira continua a um
 //  toque de distância, na própria barra ou na lupa.
+//
+//  No DESKTOP é o contrário: lá sobra coluna, e o que incomodava era o painel
+//  PISCAR. Ele lia só `selectedHex`/`selectedCard`, e toda ação do jogo limpa
+//  os dois — atacar, mover, curar, jogar carta. Medido no navegador: escolher
+//  a peça acende a carta, o clique que ataca APAGA, e a coluna volta ao vazio
+//  no exato instante em que a pessoa quer ver o que mudou. O vazio ainda lê
+//  como "o clique não pegou", então ela clica outra vez — e com a peça já
+//  desmarcada esse clique vira seleção do INIMIGO, e é a carta dele que
+//  aparece. Medido na mesma sonda, em três cliques: minha carta → nada →
+//  carta do adversário.
+//
+//  Por isso o desktop cai em `ultimoDetalhe` quando nada está escolhido: a
+//  coluna fica na última peça ou carta que O JOGADOR escolheu, com os valores
+//  relidos do tabuleiro de agora. Depois de atacar, o painel continua na peça
+//  que atacou — a pessoa vê que a jogada saiu e não precisa clicar de novo. O
+//  ✕ e o Escape limpam a memória, que é a saída que toda seleção precisa ter.
 // ============================================================
 import React from 'react';
 import { useGameStore } from '../store/gameStore';
@@ -36,18 +52,30 @@ import { varTema } from '../art/tema';
 import { translations } from './translations';
 
 /**
- * Celular ou desktop, ouvindo o `resize`.
+ * Tem coluna livre à esquerda, ou não tem?
  *
  * Era `window.innerWidth < 768` lido direto no corpo do componente: o valor
  * congelava no primeiro render e só se corrigia quando o store mudava por
  * outro motivo. Girar o aparelho deixava o painel no modo errado.
+ *
+ * O corte é 1024 (`lg`), e não 768 (`md`), porque a pergunta não é "é um
+ * telefone?" — é "cabe uma coluna ao lado do tabuleiro?". A 780×1100 cabia no
+ * papel e não cabia na tela: medido no navegador, a carta de 232×296 pousava
+ * em cima das casas (-3,0) e (-2,-1), e `elementFromPoint` devolvia o PAINEL
+ * nas duas — ou seja, comia o clique delas, que é a armadilha do painel fixo
+ * (§4) de volta. Enquanto o painel ia e vinha com a seleção isso passava
+ * batido; com ele parado na tela as duas casas morreriam de vez. A 1120 e a
+ * 1280 não cobre nenhuma. Abaixo de 1024 o detalhe é a barra do rodapé, que
+ * mora na faixa da mão e não cobre casa nenhuma em tamanho nenhum.
  */
+const COLUNA_LIVRE = 1024;
+
 function useEstreito(): boolean {
   const [estreito, setEstreito] = React.useState(
-    () => typeof window !== 'undefined' && window.innerWidth < 768,
+    () => typeof window !== 'undefined' && window.innerWidth < COLUNA_LIVRE,
   );
   React.useEffect(() => {
-    const medir = () => setEstreito(window.innerWidth < 768);
+    const medir = () => setEstreito(window.innerWidth < COLUNA_LIVRE);
     medir();
     window.addEventListener('resize', medir);
     return () => window.removeEventListener('resize', medir);
@@ -86,10 +114,13 @@ export const CardDetailsUI: React.FC = () => {
   const setSelectedCard = useGameStore(state => state.setSelectedCard);
   const isInspectMode = useGameStore(state => state.isInspectMode);
   const isCardDetailsExpanded = useGameStore(state => state.isCardDetailsExpanded);
+  const ultimoDetalhe = useGameStore(state => state.ultimoDetalhe);
   const toggleCardDetails = useGameStore(state => state.toggleCardDetails);
   const gameState = useGameStore(state => state);
   const language = useGameStore(state => state.language);
   const t = translations[language];
+
+  const estreito = useEstreito();
 
   // ── O que está selecionado ───────────────────────────────
   let dados: DadosDaCarta | null = null;
@@ -103,22 +134,46 @@ export const CardDetailsUI: React.FC = () => {
     ? Object.values(boardUnits).find(u => u.position.q === selectedHex.q && u.position.r === selectedHex.r)
     : undefined;
 
+  /**
+   * A peça da MEMÓRIA, relida do tabuleiro de agora.
+   *
+   * É uma busca por id em `boardUnits`, não uma cópia guardada: se ela tomou
+   * dano, o painel mostra a vida nova; se morreu, ela simplesmente não está
+   * mais lá e o painel se apaga sozinho. Guardar o objeto faria o contrário —
+   * um retrato antigo, com a vida de antes do golpe, e cadáver em cartaz.
+   */
+  const unidadeLembrada = !estreito && ultimoDetalhe?.tipo === 'unidade'
+    ? boardUnits[ultimoDetalhe.id]
+    : undefined;
+
+  /** O painel está mostrando a memória, e não o que está escolhido agora. */
+  let daMemoria = false;
+
+  const vestir = (u: NonNullable<typeof unidadeNoHex>) => {
+    dono = u.playerId;
+    ataque = u.playerId === 'p2' && sandboxMode ? 0 : u.attack;
+    vida = u.hp;
+    buffs = u.buffs;
+    artefatos = u.equippedArtifacts;
+  };
+
   if (selectedCardId) {
     dados = dadosDaCarta(selectedCardId, language);
     dono = currentPlayerId;
   } else if (unidadeNoHex) {
     // A peça em campo mostra os valores ATUAIS, não os de base.
     dados = dadosDaUnidade(unidadeNoHex.cardId, language);
-    if (dados) {
-      dono = unidadeNoHex.playerId;
-      ataque = unidadeNoHex.playerId === 'p2' && sandboxMode ? 0 : unidadeNoHex.attack;
-      vida = unidadeNoHex.hp;
-      buffs = unidadeNoHex.buffs;
-      artefatos = unidadeNoHex.equippedArtifacts;
-    }
+    if (dados) vestir(unidadeNoHex);
+  } else if (unidadeLembrada) {
+    dados = dadosDaUnidade(unidadeLembrada.cardId, language);
+    if (dados) { vestir(unidadeLembrada); daMemoria = true; }
+  } else if (!estreito && ultimoDetalhe?.tipo === 'carta') {
+    dados = dadosDaCarta(ultimoDetalhe.id, language);
+    if (dados) { dono = currentPlayerId; daMemoria = true; }
   }
 
-  const estreito = useEstreito();
+  /** Quem o painel está descrevendo — a escolhida ou a lembrada. */
+  const unidade = unidadeNoHex ?? unidadeLembrada;
 
   if (!dados) {
     if (!isInspectMode || !estreito) return null;
@@ -156,8 +211,8 @@ export const CardDetailsUI: React.FC = () => {
     (dados.classe === 'Cavaleiro' || dados.classe === 'Assassino') &&
     (sandboxMode || dono === currentPlayerId);
   const semMana = !sandboxMode && activePlayer.mana < 3;
-  const medo = unidadeNoHex ? getFearStatus(unidadeNoHex, gameState) : null;
-  const temEstado = Boolean(unidadeNoHex && (buffs?.length || medo?.inRange));
+  const medo = unidade ? getFearStatus(unidade, gameState) : null;
+  const temEstado = Boolean(unidade && (buffs?.length || medo?.inRange));
 
   // ── Os blocos que só esta tela tem ───────────────────────
   const estados = temEstado ? (
@@ -358,6 +413,10 @@ export const CardDetailsUI: React.FC = () => {
       // `w-fit`: sem isso o invólucro ocupa a coluna inteira e o botão de
       // fechar, que é ancorado nele, flutua longe da carta.
       className="z-40 flex flex-col relative w-fit"
+      // Legível de fora, como `data-realce` e `data-efeito` (§4): o roteiro de
+      // navegador precisa distinguir "esta é a peça escolhida agora" de "esta
+      // é a última que eu escolhi", que é a diferença inteira desta mudança.
+      data-painel={daMemoria ? 'memoria' : 'selecao'}
     >
       <Carta
         dados={dados}

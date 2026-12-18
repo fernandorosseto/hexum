@@ -633,3 +633,110 @@ lê sem pensar.
 
 A lição que já estava na §4 e se repetiu: **desenho de 28px não se julga
 ampliado**. Ampliado, as quatro variantes pareciam equivalentes.
+
+---
+
+## O painel que piscava, e a carta do inimigo que ninguém pediu (Fase 7.8-G)
+
+Dois relatos de quem estava jogando no computador, que pareciam dois:
+
+> "a carta fica aparecendo e sumindo quando jogo no computador, como tem
+> espaço não seria interessante aparecer sempre a última carta clicada?"
+
+> "eu clico no meu arqueiro, aí vou atacar o inimigo, preciso clicar nele, aí
+> aparece a carta do inimigo na lateral esquerda — não tem necessidade, pq só
+> tô clicando nele porque tô atacando"
+
+Era **um**. A sonda de navegador mostrou a sequência inteira, em três cliques,
+numa partida de verdade:
+
+```
+turno 3: meu Lanceiro em -1,1, inimigo em 1,-1
+  [peça selecionada]      painel: "El Cid | UNIT | Phalanx Impact…"   ← a MINHA carta
+  >>> clique no inimigo para ATACAR
+  [logo após o ataque]    painel: null                                ← o painel SOME
+  [2º clique no inimigo]  painel: "Landsknecht | UNIT | …"            ← a carta DELE
+```
+
+O clique que ataca **não** mostra a carta do adversário. Quem mostra é o
+**clique seguinte**. E esse clique seguinte acontece o tempo todo justamente
+porque o painel ficou vazio: o vazio lê como "o clique não pegou".
+
+### Por que ele apagava
+
+`CardDetailsUI` lia só `selectedHex` e `selectedCard`. E **toda ação do jogo
+limpa os dois**: `attemptAttack`, `attemptMove`, `attemptHeal` e
+`attemptPlayCard` fazem `set({ selectedHex: null })` no instante em que a
+jogada entra no estado — o que é correto, porque a peça já agiu e a seleção
+não quer dizer mais nada. O painel foi pendurado na seleção, e a seleção é
+justamente o que se perde quando algo acontece.
+
+Então o painel apagava **exatamente no instante em que tinha mais o que
+dizer**: a vida nova do atacante, o estado que acabou de entrar, o artefato
+que disparou.
+
+### A memória é referência, nunca cópia
+
+`ultimoDetalhe` guarda `{ tipo: 'unidade', id }` ou `{ tipo: 'carta', id }` —
+e o painel relê `boardUnits[id]` a cada render. Guardar o objeto da peça seria
+mais fácil e estaria errado de duas maneiras ao mesmo tempo:
+
+- a vida mostrada seria a de **antes** do golpe, que é o oposto do que se quer
+  ver depois de atacar;
+- a peça morta continuaria em cartaz, e **corpo não se lê** — é a mesma regra
+  de `dyingUnits`, que é vista e não entra no caminho de clique.
+
+Com referência, as duas coisas se resolvem sozinhas: a vida é sempre a de
+agora, e a peça que morreu simplesmente não está mais em `boardUnits`, então
+o painel se apaga sem ninguém mandar. Há teste para os dois casos.
+
+### Quem limpa a memória, e por quê funciona
+
+A distinção que faz isso andar é sutil e vale escrever:
+
+- as **ações** limpam a seleção com `set({ selectedHex: null })` direto — não
+  passam pelos setters, então **a memória sobrevive**;
+- o **✕**, o **Escape** e o clique fora do tabuleiro chamam
+  `setSelectedHex(null)` / `setSelectedCard(null)` — e é o setter que zera a
+  memória.
+
+Não foi sorte: é o que dá ao painel a saída que a §4 exige de toda seleção.
+Se as ações passassem pelo setter, não haveria memória nenhuma; se o ✕ não
+passasse, não haveria como fechar.
+
+### Coluna lateral só onde cabe coluna
+
+E aqui a armadilha velha cobrou pedágio. Com o painel parado na tela em vez de
+indo e vindo, medi o que ele cobre:
+
+| tela | painel | casas cobertas | clique comido |
+| --- | --- | --- | --- |
+| 1280×800 | 232×296 em 16,80 | 0 | 0 |
+| 1120×700 | 232×296 em 16,80 | 0 | 0 |
+| **780×1100** | 232×296 em 16,80 | **2** — (-3,0) e (-2,-1) | **2** |
+
+`elementFromPoint` devolvia o **painel** nas duas casas: é a armadilha do
+painel fixo (§4) de novo, a mesma que comeu a fileira do Rei. Enquanto o
+painel aparecia e sumia com a seleção, isso passava batido — a casa morria
+por um segundo e voltava. Parado, morreria de vez.
+
+O corte do `useEstreito` era 768 (`md`), que responde "é um telefone?". A
+pergunta certa é outra: **cabe uma coluna ao lado do tabuleiro?** A 780 cabia
+no papel e não cabia na tela. O corte virou 1024 (`lg`), e abaixo disso o
+detalhe é a barra do rodapé da 7.8-E, que mora na faixa que a mão desocupa.
+Medido depois: 0 casas cobertas a 1024, 1120 e 1280; 0 clique comido pela
+barra a 390, 780 e 1010.
+
+A lição: **tornar permanente o que era intermitente não é mudança de grau.**
+Um painel que cobre uma casa por um segundo é um incômodo; o mesmo painel
+parado ali é uma casa que não existe mais.
+
+### O feedback saiu da partida
+
+De carona, pelo mesmo relato: havia um "Feedback Beta" flutuando no canto
+durante o jogo, e ele **escorregava 336px para a direita** quando o painel de
+detalhe abria na mesma coluna — movimento sem informação nenhuma, num botão
+que ninguém aperta no meio de um turno. Saiu; o botão de atalhos desceu de
+`bottom-16` para `bottom-4` e a coluna esquerda ficou com uma coisa só. O link
+continua no MENU, onde a pessoa está entre partidas: no alto no desktop e
+debaixo de "Como jogar" no celular. Há varredura de fonte para que não volte.

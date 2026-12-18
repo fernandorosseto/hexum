@@ -434,6 +434,26 @@ Passou a ler `GIRO_DO_TABULEIRO`, que mudou de `board/HexUtils.ts` para
 corte do selo anda junto, porque corre de vértice a vértice; das três
 direções do topo chato só a horizontal lê como proibição a 28px.
 
+### 7.8-G O painel que não pisca, e o feedback fora da partida — **FEITO**
+
+Dois relatos de quem jogava no computador ("a carta fica aparecendo e sumindo"
+e "não preciso ver a carta do inimigo, só cliquei nele para atacar") eram **um
+defeito só**. Medido em três cliques: toda ação limpa `selectedHex`, o painel
+apaga no instante em que tinha mais o que dizer, o vazio lê como "o clique não
+pegou", e o clique seguinte no inimigo acende a carta DELE.
+
+- `ultimoDetalhe` no store (vista pura, fora do `GameState` e do `persist`):
+  guarda REFERÊNCIA da última peça ou carta escolhida, e o painel relê
+  `boardUnits` — vida sempre a de agora, peça morta cai fora sozinha. As ações
+  limpam com `set` direto e a memória sobrevive; os setters limpam, e é assim
+  que o ✕ e o Escape continuam sendo a saída.
+- O corte do detalhe foi de 768 (`md`) para 1024 (`lg`): a 780 a carta cobria
+  duas casas e comia o clique delas. Medido: 0 casas cobertas a 1024/1120/1280.
+- O "Feedback Beta" saiu da partida (escorregava 336px quando o painel abria
+  na mesma coluna) e ficou só no menu, nos dois tamanhos de tela.
+
+Dez testes novos; `npm run cliques` verde nas quatro telas.
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

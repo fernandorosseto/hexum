@@ -305,7 +305,7 @@ metade destes defeitos de volta uma segunda vez.
   enquanto o elemento se dimensiona pelo conteúdo — ele só transborda.
 - **O nó tem que poder ser lido pelo navegador**: `data-casa`, `data-dono`,
   `data-classe`, `data-carta`, `data-realce`, `data-efeito`, `data-variante`,
-  `data-corpo`. Atributo novo de estado entra nessa lista.
+  `data-corpo`, `data-detalhe`, `data-painel`. Atributo novo de estado entra nessa lista.
 - **Toda seleção precisa de saída.** Carta escolhida esconde a mão no celular,
   então o toque fora das casas larga a seleção, e carta sem nenhuma casa válida
   é largada depois da recusa — a recusa continua sendo dita (§3.5).
@@ -318,6 +318,22 @@ metade destes defeitos de volta uma segunda vez.
   libera o piso de `min-width:auto`) e a carta, de largura fixa, passa por
   cima da vizinha; a ÚLTIMA não encolhe. Rolar escondia: carta que não se vê
   não se considera. `npm run cliques` cobra 44 px de alvo exposto por carta.
+- **O PAINEL DE DETALHE NÃO PISCA, E O INIMIGO NÃO ENTRA NELE POR AÇÃO.**
+  Toda ação limpa `selectedHex`/`selectedCard`, então um painel que lê só
+  isso apaga na hora em que a pessoa quer ver o que mudou — e o vazio lê como
+  "o clique não pegou", então ela clica de novo e aí sim acende a carta do
+  ADVERSÁRIO. A memória é `ultimoDetalhe` (vista pura, fora do `GameState` e
+  do `persist`), e ela guarda REFERÊNCIA, nunca cópia: vida e estado se
+  releem de `boardUnits` e o morto cai fora sozinho. As ações limpam com
+  `set` direto e por isso sobrevivem; os SETTERS limpam a memória, e é assim
+  que o ✕ e o Escape continuam sendo a saída (§4, "toda seleção precisa de
+  saída").
+- **COLUNA LATERAL SÓ ONDE CABE COLUNA.** O corte do detalhe é 1024 (`lg`),
+  não 768 (`md`): a 780 de largura a carta de 232×296 pousava sobre duas
+  casas e `elementFromPoint` devolvia o painel nas duas. Com o painel indo e
+  vindo isso passava batido; parado na tela, mata as casas de vez. Abaixo de
+  1024 o detalhe é a barra do rodapé, que mora na faixa da mão. Medido: 0
+  casas cobertas a 1024/1120/1280, 0 clique comido pela barra a 390/780/1010.
 - **NO CELULAR NADA DE JOGO MORA NO MEIO DA TELA**, porque lá está o
   tabuleiro. O detalhe da carta nasce RECOLHIDO numa barra na faixa que a mão
   desocupa — e ela está livre, garantido, porque o `App` esconde a mão
