@@ -1,11 +1,11 @@
 import type { HexCoordinates } from 'shared';
 import { BOARD_RADIUS } from 'shared';
-import { BICO_PARA_CIMA, TOPO_CHATO } from '../art/tokens';
+import { TOPO_CHATO } from '../art/tokens';
 
 export const HEX_SIZE = 120; // Aumentado proporcionalmente para preencher a tela com o raio 3
 
 /**
- * A ORIENTAÇÃO da grade. São duas, e a melhor depende da FORMA da tela.
+ * A ORIENTAÇÃO da grade: TOPO CHATO, em toda tela.
  *
  * Numa grade de raio R, medida em lados do hexágono:
  *
@@ -13,63 +13,36 @@ export const HEX_SIZE = 120; // Aumentado proporcionalmente para preencher a tel
  *   (raio 3: 12,12 por 11) — mais LARGA do que alta;
  * - de topo chato é o transposto (11 por 12,12) — mais ALTA do que larga.
  *
- * Como o tabuleiro cresce até encostar na primeira borda, a orientação certa
- * é a que casa com a forma da caixa: em pé no celular (que é estreito e alto)
- * e deitada no desktop (onde sobra largura e falta altura). Escolher uma só
- * para as duas custa caro dos dois lados — medido a 390×760, a grade deitada
- * dava 363×328 px (43% da altura, com 166 px de vão vazio em cima) e em pé dá
- * 368×415; a 1280×800 é o contrário, e forçar a grade em pé encolhe a casa de
- * 49,5 para 44,9 px.
+ * O tabuleiro cresce até encostar na primeira borda, então a forma da tela
+ * decide quanto cada uma rende: a deitada aproveita a largura, a em pé
+ * aproveita a altura. Houve uma versão que ESCOLHIA por forma de caixa, e ela
+ * rendia 9% a mais de casa no desktop — mas trocava a forma do tabuleiro
+ * entre aparelhos, e girava a grade ao vivo quando a janela mudava de forma.
+ * O tabuleiro é a cara do jogo: ele é o mesmo em toda tela, e a conta de
+ * aproveitamento perde para isso. Veja a entrada da §4 em `Armadilhas.md`.
+ *
+ * Quem ganha com o topo chato é o celular, onde a tela é estreita e alta e
+ * sobra altura — que é o aparelho em que o jogo é jogado de pé, com uma mão.
  *
  * O JOGO não sabe disto: `shared/src/hexMath.ts` é cúbico, e vizinhança,
  * distância e linha de visão não perguntam para que lado o hexágono aponta.
  * Isto aqui é desenho, e mora no cliente de propósito.
  */
-export type Orientacao = 'topoChato' | 'bicoParaCima';
+export const GIRO_DO_TABULEIRO = TOPO_CHATO;
 
-/** O lado longo e o lado curto da grade, em lados do hexágono. */
-const LONGO = Math.sqrt(3) * (2 * BOARD_RADIUS + 1);
-const CURTO = 3 * BOARD_RADIUS + 2;
-
-/**
- * A orientação que rende a MAIOR casa numa caixa de `largura` por `altura`.
- *
- * Não é um ponto de corte por nome de aparelho: é a conta de qual das duas
- * encosta mais tarde na borda que limita. Com a caixa quadrada as duas dão o
- * mesmo, e o desempate é a deitada — a que o jogo sempre teve.
- */
-export function orientacaoParaCaixa(largura: number, altura: number): Orientacao {
-  if (!(largura > 0) || !(altura > 0)) return 'bicoParaCima';
-  const deitada = Math.min(largura / LONGO, altura / CURTO);
-  const emPe = Math.min(largura / CURTO, altura / LONGO);
-  return emPe > deitada ? 'topoChato' : 'bicoParaCima';
-}
-
-let orientacaoAtual: Orientacao = 'bicoParaCima';
+/** A grade em lados do hexágono: mais ALTA do que larga. */
+export const GRADE_LARGURA = 3 * BOARD_RADIUS + 2;
+export const GRADE_ALTURA = Math.sqrt(3) * (2 * BOARD_RADIUS + 1);
 
 /**
- * Troca a orientação da grade. Quem chama é o `HexMap`, que é o único que
- * mede a caixa — e ele re-renderiza a própria subárvore em seguida, que é
- * onde vive todo mundo que projeta casa (tabuleiro, peças e efeitos).
+ * Coordenada cúbica -> pixel. Função pura, e a ÚNICA projeção do cliente:
+ * tabuleiro, peças, efeitos e navegação por teclado passam todos por aqui.
  */
-export function definirOrientacao(o: Orientacao): void { orientacaoAtual = o; }
-export function orientacaoDoTabuleiro(): Orientacao { return orientacaoAtual; }
-
-/** Coordenada cúbica -> pixel, numa orientação explícita. Função pura. */
-export function projetar(hex: HexCoordinates, orientacao: Orientacao): { x: number; y: number } {
-  return orientacao === 'topoChato'
-    ? { x: HEX_SIZE * 3 / 2 * hex.q, y: HEX_SIZE * Math.sqrt(3) * (hex.r + hex.q / 2) }
-    : { x: HEX_SIZE * Math.sqrt(3) * (hex.q + hex.r / 2), y: HEX_SIZE * 3 / 2 * hex.r };
-}
-
-/** O giro, em graus, que desenha o hexágono daquela orientação. */
-export function giroDa(orientacao: Orientacao): number {
-  return orientacao === 'topoChato' ? TOPO_CHATO : BICO_PARA_CIMA;
-}
-
-/** Coordenada cúbica -> pixel, na orientação que o tabuleiro está usando. */
 export function hexToPixel(hex: HexCoordinates): { x: number; y: number } {
-  return projetar(hex, orientacaoAtual);
+  return {
+    x: HEX_SIZE * 3 / 2 * hex.q,
+    y: HEX_SIZE * Math.sqrt(3) * (hex.r + hex.q / 2),
+  };
 }
 
 // Gera um raio estrito de hexágonos a partir do centro (0,0)

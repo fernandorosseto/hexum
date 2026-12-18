@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { hexNaDirecao, proximaUnidadeAtiva } from './keyboardNav';
-import { hexToPixel, projetar } from './HexUtils';
+import { hexToPixel } from './HexUtils';
 import { generateHexMap } from './HexUtils';
 import { makeUnit, hex } from 'shared/src/testUtils';
 import type { Unit } from 'shared';
@@ -20,72 +20,64 @@ describe('cursor por direção de TELA', () => {
     expect(p(anda(centro, 'cima'))!.y).toBeLessThan(0);
   });
 
-  // A navegação tem que valer nas DUAS orientações: o tabuleiro escolhe a
-  // sua pela forma da tela (`orientacaoParaCaixa`), e qual par de setas tem
-  // dois candidatos muda junto. Por isso o desempate olha o eixo
-  // perpendicular, e não a orientação.
-  const ORIENTACOES = [
-    { nome: 'topoChato', alinhadas: ['cima', 'baixo'], ambiguas: ['esquerda', 'direita'] },
-    { nome: 'bicoParaCima', alinhadas: ['esquerda', 'direita'], ambiguas: ['cima', 'baixo'] },
-  ] as const;
+  // De TOPO CHATO não existe vizinho exatamente à direita nem à esquerda: as
+  // duas setas horizontais têm sempre DOIS candidatos empatados. Por isso o
+  // desempate olha o eixo perpendicular à seta, e não a orientação — foi
+  // assim que a navegação sobreviveu à virada da grade, que trocou de eixo
+  // qual par de setas é o ambíguo.
+  const ALINHADAS = ['cima', 'baixo'] as const;
+  const AMBIGUAS = ['esquerda', 'direita'] as const;
+  const px = hexToPixel;
+  const vai = (de: ReturnType<typeof hex>, dir: Parameters<typeof hexNaDirecao>[1], ancora?: number) =>
+    hexNaDirecao(de, dir, TABULEIRO, px, ancora);
 
-  for (const { nome, alinhadas, ambiguas } of ORIENTACOES) {
-    const px = (h: ReturnType<typeof hex>) => projetar(h, nome);
-    const vai = (de: ReturnType<typeof hex>, dir: Parameters<typeof hexNaDirecao>[1], ancora?: number) =>
-      hexNaDirecao(de, dir, TABULEIRO, px, ancora);
+  it('na direção alinhada a seta vai ao vizinho em linha reta', () => {
+    for (const dir of ALINHADAS) {
+      const alvo = vai(hex(0, 0), dir)!;
+      const p = px(alvo);
+      // Em linha reta de verdade: o eixo perpendicular não se move.
+      expect(Math.abs(p.x)).toBeLessThan(0.001);
+      expect(Math.max(Math.abs(alvo.q), Math.abs(alvo.r), Math.abs(alvo.q + alvo.r))).toBe(1);
+    }
+  });
 
-    it(`${nome}: na direção alinhada a seta vai ao vizinho em linha reta`, () => {
-      for (const dir of alinhadas) {
-        const alvo = vai(hex(0, 0), dir)!;
-        const p = px(alvo);
-        // Em linha reta de verdade: o eixo perpendicular não se move.
-        const desvio = dir === 'cima' || dir === 'baixo' ? p.x : p.y;
-        expect(Math.abs(desvio)).toBeLessThan(0.001);
-        expect(Math.max(Math.abs(alvo.q), Math.abs(alvo.r), Math.abs(alvo.q + alvo.r))).toBe(1);
+  it('na direção ambígua pega um VIZINHO, e sempre o mesmo', () => {
+    for (const dir of AMBIGUAS) {
+      const alvo = vai(hex(0, 0), dir)!;
+      // Vizinho de verdade, não salto para a casa alinhada duas adiante.
+      expect(Math.max(Math.abs(alvo.q), Math.abs(alvo.r), Math.abs(alvo.q + alvo.r))).toBe(1);
+      // E a escolha não depende da ordem em que o mapa foi gerado: os dois
+      // candidatos empatam, e o desempate é por coordenada.
+      expect(vai(hex(0, 0), dir)).toEqual(alvo);
+    }
+  });
+
+  it('com a âncora guardada, o cursor não escorrega na diagonal', () => {
+    // Sem ela, cada tecla pegava sempre o mesmo lado do empate e o cursor
+    // subia (ou descia) na diagonal até a borda.
+    for (const dir of AMBIGUAS) {
+      const origem = hex(0, 0);
+      const ancora = px(origem).y;
+      let cursor = origem;
+      for (let i = 0; i < 3; i++) {
+        const proximo = vai(cursor, dir, ancora);
+        if (!proximo) break;
+        cursor = proximo;
+        // Nunca se afasta mais de meia casa da linha de onde partiu.
+        expect(Math.abs(px(cursor).y - ancora)).toBeLessThanOrEqual(Math.sqrt(3) / 2 * 120 + 0.001);
       }
-    });
+    }
+  });
 
-    it(`${nome}: na direção ambígua pega um VIZINHO, e sempre o mesmo`, () => {
-      for (const dir of ambiguas) {
-        const alvo = vai(hex(0, 0), dir)!;
-        // Vizinho de verdade, não salto para a casa alinhada duas adiante.
-        expect(Math.max(Math.abs(alvo.q), Math.abs(alvo.r), Math.abs(alvo.q + alvo.r))).toBe(1);
-        // E a escolha não depende da ordem em que o mapa foi gerado: os dois
-        // candidatos empatam, e o desempate é por coordenada.
-        expect(vai(hex(0, 0), dir)).toEqual(alvo);
-      }
-    });
-
-    it(`${nome}: com a âncora guardada, o cursor não escorrega na diagonal`, () => {
-      // Sem ela, cada tecla pegava sempre o mesmo lado do empate e o cursor
-      // subia (ou descia) na diagonal até a borda.
-      for (const dir of ambiguas) {
-        const vertical = dir === 'cima' || dir === 'baixo';
-        const origem = hex(0, 0);
-        const ancora = vertical ? px(origem).x : px(origem).y;
-        let cursor = origem;
-        for (let i = 0; i < 3; i++) {
-          const proximo = vai(cursor, dir, ancora);
-          if (!proximo) break;
-          cursor = proximo;
-          const p = px(cursor);
-          const desvio = Math.abs((vertical ? p.x : p.y) - ancora);
-          // Nunca se afasta mais de meia casa da linha de onde partiu.
-          expect(desvio).toBeLessThanOrEqual(Math.sqrt(3) / 2 * 120 + 0.001);
-        }
-      }
-    });
-
-    it(`${nome}: ir e voltar devolve o cursor à casa de origem`, () => {
-      for (const [ida, volta] of [['cima', 'baixo'], ['esquerda', 'direita']] as const) {
-        const origem = hex(0, 0);
-        const vertical = ida === 'cima';
-        const ancora = vertical ? px(origem).x : px(origem).y;
-        const foi = hexNaDirecao(origem, ida, TABULEIRO, px, ancora)!;
-        expect(hexNaDirecao(foi, volta, TABULEIRO, px, ancora)).toEqual(origem);
-      }
-    });
-  }
+  it('ir e voltar devolve o cursor à casa de origem', () => {
+    for (const [ida, volta] of [['cima', 'baixo'], ['esquerda', 'direita']] as const) {
+      const origem = hex(0, 0);
+      const vertical = ida === 'cima';
+      const ancora = vertical ? px(origem).x : px(origem).y;
+      const foi = hexNaDirecao(origem, ida, TABULEIRO, px, ancora)!;
+      expect(hexNaDirecao(foi, volta, TABULEIRO, px, ancora)).toEqual(origem);
+    }
+  });
 
   it('na borda, a seta que sairia do tabuleiro não leva a lugar nenhum', () => {
     // (3,0) é o hexágono mais à direita de todos: não há vizinho adiante.

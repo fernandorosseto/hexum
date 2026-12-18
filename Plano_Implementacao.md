@@ -405,6 +405,26 @@ Testes: as duas projeções, a escolha de orientação por caixa, a família de
 ângulos da casa nova, o padrão da marca intacto e a navegação por teclado nas
 DUAS orientações. Suíte em 311 testes no cliente, 239 no motor.
 
+### 7.8-E Uma grade só, a barra no rodapé e o menu que cabe — **FEITO**
+
+A 7.8-D deixava a orientação do tabuleiro ser escolhida pela forma da tela.
+Passou a ser UMA, de topo chato, por decisão de identidade: o tabuleiro é a
+cara do jogo e tem que ser o mesmo em toda tela. O custo foi medido e quase
+todo recuperado no `viewBox` e na reserva de baixo.
+
+- **Topo chato em toda tela.** Saem `orientacaoParaCaixa`, o `ResizeObserver`
+  do `HexMap`, o estado de orientação e as três tabelas por orientação do
+  `HexGrid`; fica `GIRO_DO_TABULEIRO` e uma `hexToPixel`. Desktop 526×582
+  (lado 48,0 contra 50,0 de antes), celular 367×406.
+- **O detalhe da carta sai do meio do tabuleiro no celular.** Era 240×317 no
+  centro-esquerda, e comia o clique das três casas de destino do Rei. Virou
+  barra na faixa que a mão desocupa — 0 casas cobertas —, com a carta inteira
+  a um toque.
+- **O menu cabe, e quando não cabe ele rola.** A 360×640 o "Como jogar"
+  ficava cortado e o feedback, fora da tela; a 390×760 o copyright encostava
+  no "Como jogar" (2px). Agora fecha em 760px exatos a 390, e rola abaixo
+  disso.
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.
