@@ -425,6 +425,15 @@ todo recuperado no `viewBox` e na reserva de baixo.
   no "Como jogar" (2px). Agora fecha em 760px exatos a 390, e rola abaixo
   disso.
 
+### 7.8-F O cursor acompanhando o tabuleiro — **FEITO**
+
+O selo do cursor BLOQUEADO (PR #19) nascia de `pontosHexagono(9)`, que usa o
+padrão da marca: um selo de bico para cima sobre uma casa de topo chato.
+Passou a ler `GIRO_DO_TABULEIRO`, que mudou de `board/HexUtils.ts` para
+`art/tokens.ts` — `art/` não importa de `board/`, e o giro é aparência. O
+corte do selo anda junto, porque corre de vértice a vértice; das três
+direções do topo chato só a horizontal lê como proibição a 28px.
+
 ### 7.9 Som
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.

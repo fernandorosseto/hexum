@@ -1,6 +1,6 @@
 import type { HexCoordinates } from 'shared';
 import { BOARD_RADIUS } from 'shared';
-import { TOPO_CHATO } from '../art/tokens';
+import { GIRO_DO_TABULEIRO } from '../art/tokens';
 
 export const HEX_SIZE = 120; // Aumentado proporcionalmente para preencher a tela com o raio 3
 
@@ -28,7 +28,7 @@ export const HEX_SIZE = 120; // Aumentado proporcionalmente para preencher a tel
  * distância e linha de visão não perguntam para que lado o hexágono aponta.
  * Isto aqui é desenho, e mora no cliente de propósito.
  */
-export const GIRO_DO_TABULEIRO = TOPO_CHATO;
+export { GIRO_DO_TABULEIRO };
 
 /** A grade em lados do hexágono: mais ALTA do que larga. */
 export const GRADE_LARGURA = 3 * BOARD_RADIUS + 2;

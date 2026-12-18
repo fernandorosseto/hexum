@@ -294,6 +294,19 @@ export function corteCss(perna = 16, cantos: CantosCortados = 'todos'): string {
 export const BICO_PARA_CIMA = -30;
 export const TOPO_CHATO = 0;
 
+/**
+ * A orientação que o TABULEIRO usa, em toda tela. Quem desenha um hexágono
+ * que precisa combinar com a CASA lê daqui — e são duas camadas que nunca se
+ * veem: `board/` (o tile, o realce, a mira, os efeitos) e `art/` (o selo do
+ * cursor bloqueado). `art/` não importa de `board/`, então a escolha mora no
+ * único lugar que os dois leem.
+ *
+ * Quem desenha hexágono de MARCA (pip de mana, custo, "carregando",
+ * logotipo, favicon) NÃO lê daqui: aquilo é `BICO_PARA_CIMA` por definição, e
+ * seguir o tabuleiro giraria o favicon.
+ */
+export const GIRO_DO_TABULEIRO = TOPO_CHATO;
+
 /** Os seis vértices de um hexágono, para `points` de SVG. */
 export function pontosHexagono(raio: number, giro = BICO_PARA_CIMA): string {
   const pontos: string[] = [];

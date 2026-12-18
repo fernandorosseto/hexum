@@ -15,11 +15,12 @@
 //
 //  Silhueta primeiro (`Design_Visual.md` §2): cada estado muda de FORMA, não
 //  só de cor — ponteira heráldica (padrão), manopla apontando em latão (ação /
-//  link), barra I chanfrada (texto), selo hexagonal cortado (bloqueado),
+//  link), barra I chanfrada (texto), selo hexagonal cortado (bloqueado, e é o
+//  único hexágono daqui que segue a CASA do tabuleiro e não a marca),
 //  manopla aberta (arrastar), punho fechado em latão (segurando) e seta dupla
 //  (redimensionar). Nenhum usa o vermelho do p2.
 // ============================================================
-import { LATAO, PEDRA, pontosHexagono } from './tokens';
+import { GIRO_DO_TABULEIRO, LATAO, PEDRA, pontosHexagono } from './tokens';
 
 /** Tamanho da caixa de cada cursor, em px (≤ 32px para nitidez em qualquer DPI). */
 export const TAMANHO_CURSOR = 28;
@@ -102,16 +103,33 @@ export function construirCursores(): Record<NomeDeCursor, DefinicaoDeCursor> {
     ),
   };
 
-  // 4. BLOQUEADO: selo hexagonal cortado a 30°. Sem vermelho — vermelho é esmalte do p2.
+  // 4. BLOQUEADO: selo hexagonal cortado. Sem vermelho — vermelho é esmalte do p2.
+  //
+  //    Este hexágono é o único do `art/` que segue o TABULEIRO
+  //    (`GIRO_DO_TABULEIRO`) em vez do padrão da marca: ele diz "nesta CASA
+  //    não", e um selo apontando para um lado sobre uma casa apontando para
+  //    outro lê como dois sistemas. Os outros — pip de mana, custo, o
+  //    "carregando", o logotipo — continuam de bico para cima, que é a marca.
+  //
+  //    O corte tem que se mover junto, e não por simetria: ele corre de VÉRTICE
+  //    a vértice, que é o que o faz atravessar o selo de ponta a ponta em vez
+  //    de cruzar uma aresta no meio. Deitado, os vértices caem a ±30° e ±90°,
+  //    e o corte ia a 30°. Em pé eles caem a 0°, 60° e 120°, e das três só a
+  //    horizontal lê como PROIBIÇÃO: a 60° e a 120° o selo vira letra ("Ø",
+  //    "N") — olhado a 28px, que é o tamanho em que ele existe. A horizontal
+  //    é a barra da placa de "entrada proibida", sem o vermelho (que aqui é
+  //    esmalte do p2). Raio 7,5 contra 9 do selo, o mesmo recuo de antes.
+  const selo = pontosHexagono(9, GIRO_DO_TABULEIRO);
+  const corte = { x1: -7.5, y1: 0, x2: 7.5, y2: 0 };
   const bloqueado: DefinicaoDeCursor = {
     hotspot: [14, 14],
     reserva: 'not-allowed',
     svg: envolverSvg(
       `<g transform="translate(14 14)">`
-      + `<polygon points="${pontosHexagono(9)}" fill="none" stroke="${escuro}" stroke-width="4.2" stroke-linejoin="bevel"/>`
-      + `<line x1="-6.5" y1="-3.75" x2="6.5" y2="3.75" stroke="${escuro}" stroke-width="4.2" stroke-linecap="square"/>`
-      + `<polygon points="${pontosHexagono(9)}" fill="none" stroke="${claro}" stroke-width="2" stroke-linejoin="bevel"/>`
-      + `<line x1="-6.5" y1="-3.75" x2="6.5" y2="3.75" stroke="${claro}" stroke-width="2" stroke-linecap="square"/>`
+      + `<polygon points="${selo}" fill="none" stroke="${escuro}" stroke-width="4.2" stroke-linejoin="bevel"/>`
+      + `<line x1="${corte.x1}" y1="${corte.y1}" x2="${corte.x2}" y2="${corte.y2}" stroke="${escuro}" stroke-width="4.2" stroke-linecap="square"/>`
+      + `<polygon points="${selo}" fill="none" stroke="${claro}" stroke-width="2" stroke-linejoin="bevel"/>`
+      + `<line x1="${corte.x1}" y1="${corte.y1}" x2="${corte.x2}" y2="${corte.y2}" stroke="${claro}" stroke-width="2" stroke-linecap="square"/>`
       + `</g>`,
     ),
   };
