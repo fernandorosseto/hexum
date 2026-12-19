@@ -36,9 +36,11 @@ interface Props {
   alvo: HexCoordinates;
   /** Só a variante `elo`: a casa de onde a linha parte. */
   origem?: HexCoordinates;
+  /** Duração total da conjuração em ms (padrão: `DURACAO.feitico`). */
+  duracaoMs?: number;
 }
 
-export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
+export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem, duracaoMs = DURACAO.feitico }) => {
   const centro = hexToPixel(alvo);
   // O hexágono do efeito é o da CASA, não o da marca: ele é desenhado em
   // cima dela e tem que assentar.
@@ -52,13 +54,13 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
           stroke={LATAO.base} strokeWidth={6} strokeLinecap="round"
           initial={{ pathLength: 0, opacity: 0 }}
           animate={{ pathLength: 1, opacity: [0, 1, 1, 0] }}
-          transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.sopro, times: [0, 0.2, 0.75, 1] }}
+          transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.sopro, times: [0, 0.2, 0.75, 1] }}
         />
         <motion.circle
           r={12} fill={LATAO.claro}
           initial={{ cx: de.x, cy: de.y, opacity: 0 }}
           animate={{ cx: [de.x, centro.x], cy: [de.y, centro.y], opacity: [0, 1, 0] }}
-          transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.golpe }}
+          transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.golpe }}
         />
       </g>
     );
@@ -74,7 +76,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
             fill={LATAO.base}
             initial={{ y: -HEX_SIZE * 6, scale: 1.6, opacity: 0 }}
             animate={{ y: 0, scale: 0.8, opacity: [0, 1, 1, 0] }}
-            transition={{ duration: tempo(DURACAO.feitico * 0.55), ease: SUAVIZACAO.queda }}
+            transition={{ duration: tempo(duracaoMs * 0.55), ease: SUAVIZACAO.queda }}
           />
           {/* A onda do impacto, já no chão. */}
           <motion.polygon
@@ -82,18 +84,20 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
             fill="none" stroke={LATAO.claro} strokeWidth={HEX_SIZE * 0.06}
             initial={{ scale: 0.2, opacity: 0 }}
             animate={{ scale: [0.2, 0.2, 1.5], opacity: [0, 1, 0] }}
-            transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.sopro, times: [0, 0.5, 1] }}
+            transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.sopro, times: [0, 0.5, 1] }}
           />
         </>
       )}
 
       {variante === 'raio' && (
+        // O raio desce do topo até a peça nos primeiros 35% (onde dispara o
+        // impacto visual na peça) e estala no contato antes de apagar.
         <motion.path
           d={RISCO} fill="none" stroke={LATAO.claro} strokeWidth={9}
           strokeLinecap="round" strokeLinejoin="round"
           initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: 1, opacity: [0, 1, 0.2, 1, 0] }}
-          transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.queda, times: [0, 0.25, 0.4, 0.55, 1] }}
+          animate={{ pathLength: [0, 1, 1, 1, 1], opacity: [0, 1, 0.25, 1, 0] }}
+          transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.queda, times: [0, 0.35, 0.5, 0.65, 1] }}
         />
       )}
 
@@ -108,7 +112,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
               style={{ transformOrigin: '0px 0px' }}
               initial={{ scaleY: 0, opacity: 0 }}
               animate={{ scaleY: 1, opacity: [0, 1, 1, 0] }}
-              transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.sopro, times: [0, 0.3, 0.7, 1] }}
+              transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.sopro, times: [0, 0.3, 0.7, 1] }}
             />
           ))}
           <motion.polygon
@@ -116,7 +120,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
             fill="none" stroke={LATAO.base} strokeWidth={HEX_SIZE * 0.05}
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: 1, opacity: [0, 1, 0] }}
-            transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.sopro }}
+            transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.sopro }}
           />
         </g>
       )}
@@ -128,7 +132,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
             fill="none" stroke={LATAO.claro} strokeWidth={HEX_SIZE * 0.05}
             initial={{ scale: 1.5, opacity: 0 }}
             animate={{ scale: 0.85, opacity: [0, 1, 0] }}
-            transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.sopro }}
+            transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.sopro }}
           />
           {ANGULOS.map((grau) => (
             <motion.line
@@ -138,7 +142,7 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem }) => {
               transform={`rotate(${grau})`}
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: [0, 1, 0], scale: 1.1 }}
-              transition={{ duration: tempo(DURACAO.feitico), ease: SUAVIZACAO.sopro }}
+              transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.sopro }}
             />
           ))}
         </g>
