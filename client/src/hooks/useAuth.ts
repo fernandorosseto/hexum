@@ -50,18 +50,28 @@ function getOfflineGuest(): User {
 interface AuthState {
   user: User | null;
   loading: boolean;
+  /**
+   * A sessão é REAL (o Firebase conhece este uid) ou é o convidado local?
+   *
+   * Quem pergunta é o PvP, e precisa da resposta ANTES de oferecer o botão: o
+   * convidado local tem um uid inventado nesta aba, então do lado do Firestore
+   * `request.auth` é nulo e toda regra recusa. Sem este campo só dava para
+   * descobrir pelo prefixo do uid — uma convenção escrita num lugar e lida em
+   * outro, que é exatamente o acoplamento que o resto do projeto evita.
+   */
+  sessaoReal: boolean;
 }
 
 /**
  * Retorna o usuário atual e um flag de carregamento.
- * Uso: const { user, loading } = useAuth();
+ * Uso: const { user, loading, sessaoReal } = useAuth();
  */
 export function useAuth(): AuthState {
   const [state, setState] = useState<AuthState>(() => {
     if (AUTH_MODE === 'guest' && !isFirebaseConfigured) {
-      return { user: getOfflineGuest(), loading: false };
+      return { user: getOfflineGuest(), loading: false, sessaoReal: false };
     }
-    return { user: null, loading: true };
+    return { user: null, loading: true, sessaoReal: false };
   });
 
   useEffect(() => {
@@ -69,18 +79,20 @@ export function useAuth(): AuthState {
 
     const unsubscribe = subscribeAuthState(user => {
       if (user) {
-        setState({ user, loading: false });
+        setState({ user, loading: false, sessaoReal: true });
         return;
       }
       if (AUTH_MODE === 'guest') {
         // Sem tela de login: abre sessão anônima e espera o próximo callback.
         ensureGuestSession().catch(error => {
+          // Caso clássico: Firebase configurado, mas o provedor ANÔNIMO está
+          // desligado no console. O jogo continua jogável offline; o PvP não.
           console.error('Falha no login anônimo, usando identidade local.', error);
-          setState({ user: getOfflineGuest(), loading: false });
+          setState({ user: getOfflineGuest(), loading: false, sessaoReal: false });
         });
         return;
       }
-      setState({ user: null, loading: false });
+      setState({ user: null, loading: false, sessaoReal: false });
     });
 
     return unsubscribe;

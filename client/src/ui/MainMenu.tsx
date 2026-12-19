@@ -21,6 +21,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore, type Difficulty } from '../store/gameStore';
 import { useAuth } from '../hooks/useAuth';
+import { isFirebaseConfigured } from '../firebase/firebaseConfig';
+import { disponibilidadeDoPvp } from '../firebase/diagnosticoPvp';
 import { logout } from '../firebase/auth';
 import { translations } from './translations';
 import { Logotipo } from '../art/Logotipo';
@@ -223,7 +225,7 @@ const DifficultyPicker: React.FC = () => {
 
 export const MainMenu: React.FC = () => {
   const { setCurrentView, language, setLanguage } = useGameStore();
-  const { user } = useAuth();
+  const { user, sessaoReal } = useAuth();
   const t = translations[language];
 
   const linkDeFeedback = () => window.open('https://forms.gle/c9ReRbd2SAc5dggr7', '_blank');
@@ -350,7 +352,12 @@ export const MainMenu: React.FC = () => {
           <ItemDeMenu
             icone={<IconeDupla />}
             titulo={t.playVsFriend}
-            sub={t.privateRoom}
+            // O menu não promete o que a sala não pode cumprir: quando falta
+            // configuração ou a sessão é só local, o subtítulo já diz que o
+            // online está fora — e a tela da sala diz POR QUÊ.
+            sub={disponibilidadeDoPvp(isFirebaseConfigured, sessaoReal) === 'ok'
+              ? t.privateRoom
+              : t.pvpIndisponivel}
             onClick={() => setCurrentView('PVP')}
           />
           <ItemDeMenu

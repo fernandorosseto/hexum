@@ -1285,3 +1285,94 @@ cobrindo.** Se for a casa vizinha, encolher resolve. Se for a peça que está
 em cima dele, encolher empurra o realce para mais perto de quem o cobre — que
 foi exatamente o que a correção de 2026 fez, e por isso o defeito voltou numa
 forma pior.
+
+---
+
+## O host que embaralhava a própria sorte (Fase 7.15)
+
+### O que havia
+
+`LobbyPage.handleCreate` chamava `createInitialState()` e passava o resultado
+para `createLobby`. Essa função monta a partida INTEIRA: embaralha os potes de
+artefato e de feitiço, embaralha o baralho resultante dos **dois** jogadores, e
+reembaralha a mão inicial de cada um até sair pelo menos 2 unidades em 3 cartas.
+O host publicava isso pronto, no documento da sala, e o guest aceitava.
+
+Quer dizer: **o host sorteava a partida dos dois**. E não era preciso saber
+programar muito para explorar: a função é determinística só na forma, não no
+resultado — chamar de novo dá outra partida. Um host que quisesse trapacear
+chamaria até gostar da própria mão e da do adversário, e publicaria essa. Nada
+no protocolo tinha como notar, porque **um baralho embaralhado é tão plausível
+quanto qualquer outro**. Não existe um "estado suspeito" para recusar.
+
+Esse é o formato da trapaça que não deixa rastro: não é um valor fora do
+intervalo, nem uma jogada ilegal, nem um estado que volta no tempo — coisas
+que `shouldAcceptRemoteState` já barrava. É uma escolha, dentro do conjunto de
+coisas legítimas, feita por quem não devia estar escolhendo.
+
+### O que não resolveria
+
+Esconder o sorteio. Fosse qual fosse a cerimônia em volta, o host continuaria
+sendo quem roda a função — e quem roda, repete. Validar o estado também não:
+não há o que validar.
+
+### O conserto
+
+Tirar o sorteio das mãos de um só. Cada lado sorteia METADE da semente e a
+partida sai das duas, por commit-reveal:
+
+1. O host sorteia `sementeHost` e publica só o **compromisso** dela, o SHA-256.
+   Do hash não sai a semente, então o guest não aprende nada — mas o host também
+   não pode mais trocá-la, porque qualquer outra semente dá outro hash.
+2. O guest entra e publica a `sementeGuest` **aberta**. Pode: o host já está
+   preso ao compromisso, então ver essa metade não lhe serve de nada.
+3. O host revela. Os dois conferem o hash e derivam
+   `sementeDaPartida(host, guest)`.
+
+E aí veio o que o protocolo no papel não diz: **o estado inicial não precisa
+mais atravessar a rede.** Com `createInitialState(recipes, semente)`
+determinística, os dois clientes montam a mesma partida da mesma semente. O
+campo `gameState` da sala nasce `null` e só ganha conteúdo depois da primeira
+ação de verdade. Isso matou de brinde um defeito que já estava lá: o host
+jogava com o estado que o store tinha (de um `createInitialState()` solto no
+`clearLobbySession`) enquanto publicava OUTRO, e os dois clientes começavam em
+tabuleiros diferentes até a primeira jogada sobrescrever.
+
+### Três coisas que pareciam detalhe
+
+**O compromisso tem que ser imutável.** Podendo reescrevê-lo, o host espera a
+metade do guest, calcula que partida lhe agrada, e sobrescreve compromisso
+**e** revelação juntos — a conferência passa sem reclamar, porque os dois
+valores são dele. O commit-reveal viraria enfeite. A defesa é dupla de
+propósito: regra do Firestore (`compromissoImutavel()`) e, no cliente, o
+compromisso lido no primeiro contato guardado num ref e comparado a cada
+snapshot. Quem depende só de regra de servidor para uma garantia de protocolo
+está confiando em configuração.
+
+**As duas metades são de escrita única.** Uma `sementeGuest` regravável deixa o
+guest girar a metade dele depois de ver a revelação — o mesmo ataque, pelo
+outro lado.
+
+**O passo se lê do documento.** A primeira versão tinha um estado de protocolo
+por cliente ("já revelei?", "já acordamos?"), e isso são duas memórias para uma
+verdade só: basta um snapshot fora de ordem para um achar que a partida começou
+e o outro ainda esperar. `situacaoDoAcordo(sala)` responde a pergunta a partir
+dos campos, e o mesmo efeito serve aos dois lados — o host se reconhece por ter
+a semente em mãos, não por um `if (souOHost)`. O único estado local é
+`jaRevelou`, e ele não decide nada: só impede que a mesma revelação seja escrita
+várias vezes enquanto a primeira não volta.
+
+### A armadilha que fica
+
+**Nem toda trapaça é um valor inválido.** A validação de snapshot procura
+estado impossível, e por isso não vê a escolha feita dentro do possível. Quando
+uma informação do jogo nasce de sorteio, a pergunta não é "este valor é
+plausível?" e sim **"quem sorteou?"** — e se a resposta for "um dos dois
+jogadores", não há verificação que conserte.
+
+E o limite honesto: no passo 3 o host pode simplesmente **calar**. Ele já viu a
+metade do guest, então sabe que partida sairia, e se não gostar fecha a aba.
+Entre dois clientes isso não tem conserto — quem arbitra abandono é um terceiro,
+e terceiro é servidor. O que dá para fazer, e é o que a sala faz, é não deixar
+isso parecer defeito: sem revelação não há partida, e a tela diz que está
+esperando o host.

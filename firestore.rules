@@ -14,8 +14,11 @@ rules_version = '2';
 //  dois jogadores, o adversário consegue ver a sua mão e o seu baralho.
 //  Esconder informação oculta de verdade exige um servidor autoritativo
 //  (Cloud Functions ou serviço próprio) resolvendo as jogadas. Estas regras
-//  garantem o que é possível sem ele: ninguém de fora da partida lê nada, e
-//  ninguém escreve no lugar de outro.
+//  garantem o que é possível sem ele: ninguém de fora da partida lê nada,
+//  ninguém escreve no lugar de outro, e — desde o commit-reveal — ninguém
+//  reescreve o compromisso nem a metade de semente que já publicou. Essa
+//  última é a única garantia aqui que vale CONTRA um participante, e não só
+//  contra um estranho.
 // ============================================================
 
 service cloud.firestore {
@@ -84,14 +87,60 @@ service cloud.firestore {
                && request.resource.data.status == 'in_progress';
       }
 
+      // ── O acordo de semente (commit-reveal) ──────────────
+      //
+      //  O protocolo inteiro depende de UMA coisa: o compromisso do host não
+      //  pode mudar depois de publicado. Se ele puder reescrevê-lo, espera o
+      //  guest publicar a metade dele, calcula que partida lhe agrada, e
+      //  sobrescreve compromisso E revelação juntos — os dois são dele, então
+      //  a conferência passaria sem reclamar. O commit-reveal viraria enfeite.
+      //
+      //  As duas metades também são de escrita ÚNICA. Uma `sementeGuest`
+      //  regravável deixaria o guest girar a própria metade depois de ver a
+      //  revelação do host, que é o mesmo ataque pelo outro lado.
+      function compromissoImutavel() {
+        return request.resource.data.compromissoHost == resource.data.compromissoHost;
+      }
+
+      function escritaUnica(campo) {
+        return resource.data[campo] == null
+               || request.resource.data[campo] == resource.data[campo];
+      }
+
+      function acordoPreservado() {
+        return compromissoImutavel()
+               && escritaUnica('sementeGuest')
+               && escritaUnica('sementeHost');
+      }
+
+      // Revelar é coisa do host, e só depois de o guest ter publicado a dele:
+      // revelar antes entregaria ao guest a chance de escolher a metade dele
+      // sabendo o resultado.
+      function revelacaoNaHora() {
+        return request.resource.data.sementeHost == resource.data.sementeHost
+               || (request.auth.uid == resource.data.hostId
+                   && resource.data.sementeHost == null
+                   && resource.data.sementeGuest != null);
+      }
+
       allow read:   if isParticipant() || isOpenSeat();
       allow create: if isSelf(request.resource.data.hostId)
                     && request.resource.data.guestId == null
-                    && request.resource.data.status == 'waiting';
-      allow update: if isJoining()
+                    && request.resource.data.status == 'waiting'
+                    && request.resource.data.compromissoHost is string
+                    && request.resource.data.compromissoHost.size() == 64
+                    && request.resource.data.sementeGuest == null
+                    && request.resource.data.sementeHost == null
+                    && request.resource.data.gameState == null;
+      allow update: if (isJoining() && compromissoImutavel()
+                        && resource.data.sementeGuest == null
+                        && request.resource.data.sementeGuest is string
+                        && request.resource.data.sementeHost == null)
                     || (isParticipant()
                         && request.resource.data.hostId == resource.data.hostId
-                        && request.resource.data.guestId == resource.data.guestId);
+                        && request.resource.data.guestId == resource.data.guestId
+                        && acordoPreservado()
+                        && revelacaoNaHora());
       allow delete: if isSignedIn() && request.auth.uid == resource.data.hostId;
     }
   }

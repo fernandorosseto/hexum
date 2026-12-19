@@ -17,6 +17,7 @@
  */
 import { ARTIFACTS, SPELLS, tryGetUnitCard } from './cardLibrary';
 import { findCard, findHero } from './cardPool';
+import { embaralhar } from './rng';
 
 export interface DeckRecipe {
   /** Heróis que o baralho carrega, um id por cópia. */
@@ -27,16 +28,6 @@ export interface DeckRecipe {
   /** De onde sortear os feitiços, e quantos. */
   spellPool: string[];
   spellCount: number;
-}
-
-/** Embaralhamento uniforme (Fisher-Yates). Só roda na MONTAGEM da partida. */
-function shuffle<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }
 
 /**
@@ -85,10 +76,10 @@ export function buildDeck(recipe: DeckRecipe): string[] {
   validateRecipe(recipe);
   const deck = [
     ...recipe.heroes,
-    ...shuffle(recipe.artifactPool).slice(0, recipe.artifactCount),
-    ...shuffle(recipe.spellPool).slice(0, recipe.spellCount)
+    ...embaralhar(recipe.artifactPool).slice(0, recipe.artifactCount),
+    ...embaralhar(recipe.spellPool).slice(0, recipe.spellCount)
   ];
-  return shuffle(deck);
+  return embaralhar(deck);
 }
 
 const cacheDeCusto = new WeakMap<DeckRecipe, number>();
