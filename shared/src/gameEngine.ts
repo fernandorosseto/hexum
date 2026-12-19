@@ -8,7 +8,7 @@ import { UNIT_BEHAVIORS, checkEffectTrigger, handleUnitDeath, addCombatLog } fro
 import { SPELL_REGISTRY, RAIO_MAX_DIST_FROM_KING } from './spellHandlers';
 import { ARTIFACT_REGISTRY } from './artifactHandlers';
 import { getValidAttackTargets } from './getValidAttackTargets';
-import { rng } from './rng';
+import { rng, embaralhar, comSemente } from './rng';
 import { RuleError } from './ruleErrors';
 import { nextUnitId } from './unitIds';
 import { type DeckRecipe, DEFAULT_RECIPE, buildDeck, expectedCardCost } from './deckRecipe';
@@ -29,16 +29,6 @@ function makeId(prefix: string, suffix = ''): string {
   idCounter += 1;
   const noise = Math.random().toString(36).slice(2, 7);
   return suffix ? `${prefix}_${idCounter}${noise}_${suffix}` : `${prefix}_${idCounter}${noise}`;
-}
-
-/** Embaralhamento uniforme (Fisher-Yates). `Array.sort(() => 0.5 - random)` é enviesado. */
-function shuffle<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }
 
 /**
@@ -162,12 +152,40 @@ function getAllHexes(range: number): HexCoordinates[] {
 //  Estado Inicial
 // ══════════════════════════════════════════════
 
-export function createInitialState(recipes?: { p1?: DeckRecipe; p2?: DeckRecipe }): GameState {
+/**
+ * A partida nova — e, com `semente`, a MESMA partida nova nas duas máquinas.
+ *
+ * Sem semente nada muda: `Math.random` monta e embaralha como sempre, que é o
+ * caso do jogo contra a IA e de todo teste que não liga para a ordem.
+ *
+ * Com semente, TUDO que o estado inicial sorteia sai dela: os dois baralhos
+ * (`buildDeck` embaralha os potes e depois o baralho inteiro), as duas mãos
+ * iniciais (`drawInitialHand` reembaralha até sair 2 unidades em 3 cartas) e
+ * até o `matchId`. É isto que o PvP precisa: o host não pode ser quem SORTEIA
+ * a partida, porque aí ele escolhe a mão que quiser — ele só contribui com
+ * metade da semente, e a montagem é a mesma função nos dois clientes.
+ *
+ * Por que o `matchId` também: deixado no `makeId` aleatório, dois clientes
+ * montariam estados que diferem num campo — e aí "os estados batem?" deixa de
+ * ser uma pergunta respondível por igualdade.
+ */
+export function createInitialState(
+  recipes?: { p1?: DeckRecipe; p2?: DeckRecipe },
+  semente?: number,
+): GameState {
+  if (semente === undefined) return montarEstadoInicial(recipes);
+  return comSemente(semente, () => montarEstadoInicial(recipes, semente));
+}
+
+function montarEstadoInicial(
+  recipes?: { p1?: DeckRecipe; p2?: DeckRecipe },
+  semente?: number,
+): GameState {
   const p1Id = 'p1';
   const p2Id = 'p2';
 
   const state: GameState = {
-    matchId: makeId('m'),
+    matchId: semente === undefined ? makeId('m') : `m_${(semente >>> 0).toString(36)}`,
     turnNumber: 1,
     currentPhase: 'MAIN_PHASE',
     currentTurnPlayerId: p1Id,
@@ -284,7 +302,7 @@ function drawInitialHand(state: GameState, playerId: string) {
   const player = state.players[playerId];
   let attempts = 0;
   while (attempts < 50) {
-    const tempDeck = shuffle(player.deck);
+    const tempDeck = embaralhar(player.deck);
     const tempHand = tempDeck.splice(0, 3);
     const unitCount = tempHand.filter(id => id.startsWith('hero_') || id.startsWith('unit_')).length;
     if (unitCount >= 2) {
@@ -1071,11 +1089,7 @@ export function shuffleOwnDeck(state: GameState, viewerId: string): GameState {
   const player = state.players[viewerId];
   if (!player || player.deck.length < 2) return state;
 
-  const deck = [...player.deck];
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
+  const deck = embaralhar(player.deck);
 
   return { ...state, players: { ...state.players, [viewerId]: { ...player, deck } } };
 }

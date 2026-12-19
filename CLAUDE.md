@@ -186,7 +186,20 @@ metade destes defeitos de volta uma segunda vez.
   **depois** de ordenar: jogada mal ordenada não é avaliada por último, é
   descartada.
 - **Nunca `Math.random()` dentro de um redutor.** Use `rng()`
-  (`shared/src/rng.ts`); a busca roda dentro de `withoutChance()`.
+  (`shared/src/rng.ts`); a busca roda dentro de `withoutChance()`. E
+  **embaralhar é `embaralhar()`, o único Fisher-Yates do projeto**: havia três
+  cópias e duas chamavam `Math.random()` direto, então a MONTAGEM da partida
+  ficava fora de qualquer semente. O `Math.min(i, …)` lá dentro não é paranoia:
+  `withoutChance` põe `rng = () => 1`, e sem o teto o sorteio escreve em
+  `out[i+1]` — fora do array.
+- **A PARTIDA PODE SER SEMEADA, E A SEMENTE DESLIGA SOZINHA.**
+  `createInitialState(recipes, semente)` roda a montagem inteira dentro de
+  `comSemente` — baralhos, mãos iniciais e até o `matchId` saem da semente,
+  porque "os dois estados batem?" só é pergunta respondível se NENHUM campo
+  for aleatório. Sem semente nada muda (`Math.random`). A semente é
+  pré-requisito de verificar jogada no PvP, não enfeite: sem ela o meu redutor
+  proca Atordoar onde o do adversário não procou e os estados divergem sem
+  ninguém ter trapaceado.
 - **Todo turno passa por `beginTurnFor`**, inclusive o primeiro do p1. Etapa
   nova de início de turno entra ali, não em `advanceToNextPlayer`.
 - **`END_PHASE` é o turno PARADO no limite de mão**, não um fim de turno.
