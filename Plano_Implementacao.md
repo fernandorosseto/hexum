@@ -478,6 +478,31 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.16 O PvP que nunca funcionou — **FEITO**
+
+O PvP tinha sala, código, tela de espera, `onSnapshot`, validação de snapshot e
+regras testadas. E **nenhuma jogada jamais chegou ao adversário**: `syncAction`
+publicava `winner: fullState.winner ?? undefined`, e o Firestore recusa
+`undefined` — recusando o `updateDoc` INTEIRO. O erro saía num `console.error`
+de quem jogava; para o outro lado, o jogo simplesmente não acontecia.
+
+Nenhum teste alcançava: `test:rules` roda o emulador sem cliente, `npm test`
+roda o cliente sem rede, e o defeito morava no vão exato entre os dois.
+
+- `firebase/paraFirestore.ts` — `semIndefinidos`, recursivo: `winner` era só o
+  primeiro, e cada campo opcional novo seria a mesma escrita recusada outra vez.
+- **`npm run pvp`** — os emuladores (Firestore + Auth), dois navegadores, dois
+  logins anônimos: sala criada, código ditado, acordo de semente, jogada de ida,
+  turno passado, jogada de volta, os dois tabuleiros conferidos. Com as mesmas
+  regras que vão para produção. `npm run pvp:mao` sobe tudo para jogar na mão.
+- `client/.env.emulador` e `VITE_FIREBASE_EMULADOR` — credenciais `demo-`,
+  versionadas de propósito, para o comando funcionar na máquina de qualquer um.
+- [`PvP.md`](./PvP.md) — o passo a passo de produção e a tabela sintoma → causa.
+
+A dívida 4 (§7) deixou de ser "nunca testado" e virou "testado contra o
+emulador". O que continua em aberto é o serviço de produção: latência real,
+reconexão, aba que dorme.
+
 ### 7.15 O PvP honesto — **PARCIAL**
 
 Duas partes fechadas, duas em aberto.

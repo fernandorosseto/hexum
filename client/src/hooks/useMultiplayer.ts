@@ -15,6 +15,7 @@ import {
 } from '../firebase/firestore';
 import type { GameState } from 'shared';
 import { shouldAcceptRemoteState } from './pvpSync';
+import { semIndefinidos } from '../firebase/paraFirestore';
 
 interface UseMultiplayerOptions {
   lobbyId: string | null;
@@ -114,7 +115,10 @@ export function useMultiplayer({ lobbyId, myRole }: UseMultiplayerOptions) {
     async (fullState: GameState) => {
       if (!lobbyId || !myUid) return;
       
-      const gameState: GameState = {
+      // `semIndefinidos` não é higiene: sem ele o Firestore recusa a escrita
+      // INTEIRA no primeiro campo opcional que estiver indefinido (era
+      // `winner`), e o adversário nunca vê a jogada. Ver `paraFirestore.ts`.
+      const gameState: GameState = semIndefinidos({
         matchId:             fullState.matchId,
         turnNumber:          fullState.turnNumber,
         currentPhase:        fullState.currentPhase,
@@ -124,7 +128,7 @@ export function useMultiplayer({ lobbyId, myRole }: UseMultiplayerOptions) {
         combatLogs:          fullState.combatLogs || [],
         winner:              fullState.winner ?? undefined,
         lastActionVfx:       fullState.lastActionVfx,
-      };
+      });
 
       const stateJson = JSON.stringify(gameState);
       if (stateJson === lastSyncedState.current) return;

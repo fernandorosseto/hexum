@@ -13,7 +13,8 @@
     "typecheck": "tsc -b",
     "arte": "node scripts/folhaDeContato.mjs",
     "cliques": "node scripts/cliqueNoTabuleiro.mjs",
-    "marca": "node scripts/marca.mjs"
+    "marca": "node scripts/marca.mjs",
+    "build:emulador": "tsc -b && vite build --mode emulador"
   },
   "dependencies": {
     "firebase": "^12.12.1",
