@@ -55,6 +55,20 @@ existir em dois lugares. `-- --olho` escreve também a folha da marca (tamanhos,
 silhueta, lockup) e `-- --loja` rasteriza os ícones de loja em `client/arte/`,
 que está fora do git. `art/marca.test.ts` falha se o SVG versionado divergir.
 
+`npm run pvp` joga uma partida PvP INTEIRA contra os emuladores do Firebase
+(Firestore + Auth), com dois navegadores de verdade e dois logins anônimos
+diferentes: cria a sala, entra pelo código, fecha o acordo de semente, joga de
+um lado, passa o turno, joga do outro, e confere que os dois clientes
+continuam com o mesmo tabuleiro. Aplica o `firestore.rules` versionado — as
+MESMAS regras que vão para produção. É o único lugar onde o caminho de REDE do
+PvP é exercitado: `test:rules` roda o emulador sem cliente, os testes de
+unidade rodam o cliente sem rede, e o defeito que deixou o PvP quebrado desde
+sempre (`undefined` em `gameState.winner`, que o Firestore recusa) morava
+exatamente nesse vão. Precisa de Java e do Chromium do Playwright.
+`npm run pvp:mao` sobe tudo e deixa você jogar nas suas duas abas — uma normal
+e uma anônima, senão as duas pegam o mesmo login. O passo a passo de produção
+está em [`PvP.md`](./PvP.md).
+
 `npm run test:rules` sobe o emulador do Firestore (precisa de Java) com um
 project id `demo-`, aplica `firestore.rules` e verifica quem pode ler e escrever
 o quê. Roda offline e entra no CI.
@@ -146,6 +160,10 @@ client/src/
   firebase/*               config, auth, firestore
   firebase/diagnosticoPvp.ts  POR QUE o PvP não dá — como dado
   firebase/acordoDeSala.ts    em que passo do commit-reveal a sala está
+  firebase/paraFirestore.ts   tira os `undefined` — o Firestore recusa a
+                           escrita INTEIRA por causa de um só
+  scripts/pvpDeVerdade.mjs `npm run pvp` — uma partida PvP inteira contra os
+                           emuladores, dois navegadores, dois logins
   board/, ui/, units/
 ```
 
@@ -308,6 +326,19 @@ metade destes defeitos de volta uma segunda vez.
   dentro, e a proporção fica sem dono — foi assim que o construtor chegou a
   242×201, uma carta DEITADA. `esticar` é só para contêiner que MANDA na
   largura (a barra de detalhe do celular).
+- **O FIRESTORE RECUSA `undefined`, E RECUSA A ESCRITA INTEIRA**
+  (`firebase/paraFirestore.ts`). `syncAction` publicava
+  `winner: fullState.winner ?? undefined` e o Firestore respondia *"Unsupported
+  field value: undefined (found in field gameState.winner)"*, jogando fora o
+  `updateDoc` todo — ou seja, **o PvP nunca passou da criação da sala**: os dois
+  entravam e nenhuma jogada subia. O erro saía só no console de quem jogava, e
+  nenhum teste o alcançava (jsdom não tem Firestore; o emulador era testado sem
+  cliente). Todo estado que vai para o Firestore passa por `semIndefinidos`, e é
+  RECURSIVO de propósito: `winner` era só o primeiro: `lastActionVfx` e
+  `efeitoAtivo` são opcionais pelo mesmo caminho, e cada campo opcional novo
+  seria outra vez a mesma escrita recusada, descoberta tarde. Campo que precisa
+  ser apagado no servidor usa `null` ou `deleteField()`, nunca `undefined`.
+  **A rede é `npm run pvp`** — teste unitário não alcança isto.
 - **NO PVP, NENHUM DOS DOIS SORTEIA A PARTIDA** (`shared/sementeDaPartida.ts`
   + `firebase/acordoDeSala.ts`). O host chamava `createInitialState()` e
   publicava o resultado: montava e embaralhava OS DOIS baralhos, então um
@@ -521,6 +552,9 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 - **Regras e cartas:** [`GDD_Mecanicas.md`](./GDD_Mecanicas.md).
 - **Arquitetura:** [`TDD_Arquitetura.md`](./TDD_Arquitetura.md).
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
+- **Como pôr o PvP no ar:** [`PvP.md`](./PvP.md) — o passo a passo operacional
+  (projeto no Firebase, login anônimo, publicar as regras, variáveis no deploy)
+  e a tabela sintoma → causa → onde consertar.
 - **Progressão single-player:** [`Progressao_SinglePlayer.md`](./Progressao_SinglePlayer.md).
 - **Mecânicas e a IA:** [`Mecanicas_e_IA.md`](./Mecanicas_e_IA.md).
 - **Identidade visual:** [`Design_Visual.md`](./Design_Visual.md).
@@ -585,11 +619,16 @@ de cada tarefa.
    Conversão do Clérigo. A "Chamado da Fé", habilidade-assinatura do Clérigo,
    falha ~97% das vezes e consome a ação. Números de balanceamento foram mantidos
    como estão por decisão do dono do projeto.
-4. **O caminho de rede do PvP não foi testado contra um Firestore real.** As
-   regras de segurança e a lógica pura (`pvpSync`, código de sala, transação)
-   estão cobertas por testes, incluindo o emulador. O que continua sem
-   verificação é a ida e volta real: latência, reconexão e `onSnapshot` contra o
-   serviço de produção.
+4. **O caminho de rede do PvP só foi testado contra o EMULADOR.** Antes não
+   tinha sido testado de jeito nenhum, e isso custou caro: o PvP estava quebrado
+   desde sempre — todo `updateDoc` era recusado por um `undefined` em
+   `gameState.winner`, e nenhuma jogada chegava ao adversário. `npm run pvp`
+   fechou esse vão: dois navegadores, dois logins anônimos, sala criada, código
+   ditado, acordo de semente, jogada de ida, turno passado, jogada de volta, e
+   os dois tabuleiros conferidos. O que **continua** sem verificação é o
+   serviço de produção: latência de verdade, reconexão, aba que dorme, e
+   `onSnapshot` coalescendo escritas sob rede ruim — o emulador é local e rápido
+   demais para provocar isso.
 
 5. **A derrota por baralho vazio é inerentemente assimétrica.** Com baralhos
    iguais e compra alternada, quem compra primeiro esgota primeiro e perde — e

@@ -6,6 +6,7 @@ import App from './App.tsx'
 import { aplicarModoDeAnimacao } from './art/motion.ts'
 import { aplicarTema } from './art/tema.ts'
 import { aplicarCursores } from './art/cursores.ts'
+import { useGameStore } from './store/gameStore.ts'
 
 // Marca o <html> antes do primeiro render: é o que a regra de CSS lê para
 // zerar `animation` e `transition` no jogo inteiro. Ver `art/motion.ts`.
@@ -18,6 +19,22 @@ aplicarTema()
 // E os cursores do mouse: SVGs vetoriais gerados dos tokens, escritos em
 // `--cursor-*` para cobrir todas as telas sem mexer nos componentes.
 aplicarCursores()
+
+// A JANELA DE INSPEÇÃO — só com os emuladores ligados.
+//
+// `npm run pvp` precisa comparar o estado de DOIS navegadores, e o que importa
+// (a semente que montou a partida, a mão de cada um) não aparece no DOM: cada
+// cliente desenha só a própria mão. Sem isto o teste conseguiria no máximo
+// conferir que as duas telas mostram as mesmas seis peças — e a formação
+// inicial é fixa, então isso passaria mesmo com as sementes divergindo.
+//
+// Fica atrás do MESMO interruptor do emulador, que nunca é ligado em build de
+// produção: um bundle que caísse aqui já estaria falando com `127.0.0.1`.
+if (import.meta.env.VITE_FIREBASE_EMULADOR === '1') {
+  (window as unknown as { __hexum?: unknown }).__hexum = {
+    estado: () => useGameStore.getState(),
+  }
+}
 
 // `prefers-reduced-motion` tinha METADE do caminho: a regra de `index.css`
 // zera `animation` e `transition`, que é tudo que o CSS controla — e nenhum

@@ -1376,3 +1376,87 @@ Entre dois clientes isso não tem conserto — quem arbitra abandono é um terce
 e terceiro é servidor. O que dá para fazer, e é o que a sala faz, é não deixar
 isso parecer defeito: sem revelação não há partida, e a tela diz que está
 esperando o host.
+
+---
+
+## O PvP que nunca funcionou, e o teste que faltava (Fase 7.16)
+
+### O sintoma: nenhum
+
+O PvP tinha sala, código de 6 letras, tela de espera, sincronização por
+`onSnapshot`, validação de snapshot e regras de segurança testadas no emulador.
+Tudo isso existia e estava certo. E **nenhuma jogada jamais chegou ao
+adversário**, porque toda escrita era recusada:
+
+```
+FirebaseError: Function updateDoc() called with invalid data.
+Unsupported field value: undefined (found in field gameState.winner)
+```
+
+`syncAction` montava `winner: fullState.winner ?? undefined`. O `??` estava ali
+para normalizar `null` em `undefined` — e o Firestore **não aceita
+`undefined` em campo nenhum**, e não ignora o campo: recusa o `updateDoc`
+inteiro. Uma partida inteira de jogadas perdidas por causa de um campo que, na
+imensa maioria dos turnos, não tem valor nenhum para dar.
+
+O erro aparecia. Em um lugar só: o `console.error` de quem estava jogando,
+entre outros ruídos, e nunca na tela. Para o adversário, o jogo simplesmente
+não acontecia.
+
+### Por que nenhum teste pegou
+
+Havia duas suítes, e o defeito morava exatamente no vão entre elas:
+
+- `npm run test:rules` roda contra o emulador do Firestore — **sem cliente**.
+  Ele escreve documentos à mão, então nunca montou um `GameState` com um campo
+  opcional indefinido.
+- `npm test` roda o cliente em jsdom — **sem Firestore**. `pvpSync` tem testes,
+  `useMultiplayer` tem o caminho de decisão coberto, e nada disso chega a
+  serializar nada.
+
+Ou seja: duas redes bem construídas, e um buraco do tamanho exato do defeito
+entre as duas. Não foi azar — foi geometria.
+
+### O conserto, e o conserto do conserto
+
+O conserto imediato é `semIndefinidos`, em `firebase/paraFirestore.ts`. E ele é
+**recursivo de propósito**: `winner` era só o primeiro a estourar.
+`lastActionVfx` é opcional, `efeitoAtivo` é opcional, e cada campo opcional
+novo do `GameState` seria a mesma escrita recusada outra vez — descoberta meses
+depois, quando aquele campo ficasse indefinido pela primeira vez. Limpar na
+saída resolve a classe, não o caso.
+
+O conserto que importa mais é `npm run pvp`: os emuladores do Firebase
+(Firestore **e** Auth), dois navegadores de verdade, dois contextos separados —
+e portanto dois logins anônimos diferentes, porque o host não pode ser o guest.
+O script cria a sala, lê o código da tela, entra pelo código, espera o acordo de
+semente fechar, confere que as duas partidas nasceram da mesma semente (mão,
+baralho e peças de ambos os lados), joga do lado do host, passa o turno, joga do
+lado do guest, e confere que os dois tabuleiros continuam iguais. Com as
+MESMAS regras que vão para produção.
+
+Duas coisas que esse script ensinou sobre o próprio jogo, de quebra:
+
+- **A aba e o botão têm o mesmo rótulo.** `CREATE ROOM` é a aba e é o botão, e a
+  aba já está selecionada — clicar nela é um no-op silencioso. A primeira versão
+  do teste ficou esperando um código que nunca viria.
+- **A peça é `pointer-events-none`.** Quem recebe clique é o tile embaixo dela,
+  então `locator.click()` numa peça fica eternamente "retrying": o Playwright vê
+  o polígono do tile interceptando e conclui que a página não está pronta. O
+  jeito certo é clicar por coordenada, que é o que o dedo faz — a mesma
+  armadilha que `npm run cliques` existe para cobrar, vista do outro lado.
+
+### A armadilha que fica
+
+**Duas suítes que não se tocam deixam um buraco com a forma do vão entre
+elas.** "Testado contra o emulador" e "testado no cliente" somavam a impressão
+de cobertura sem cobrir a única coisa que o usuário faz: usar o cliente contra o
+servidor. Quando uma funcionalidade atravessa uma fronteira — rede,
+serialização, processo, navegador —, **a fronteira precisa de teste próprio**,
+porque nenhum dos dois lados a enxerga.
+
+E o corolário: **erro que só vai para o console é erro que não existe.** Este
+ficou invisível não por ser silencioso, mas por ser silencioso *para quem
+precisava saber*. Quem jogava via um `console.error`; quem esperava a jogada não
+via nada. Hoje a sala diz o motivo em palavras (§4, "o PvP diz por que não dá"),
+e o motivo também vai para o console — nessa ordem.
