@@ -152,6 +152,10 @@ const en = {
   pvpPermissao: 'The server refused the request. Either the session is not signed in or the security rules do not allow it.',
   pvpRede: 'Could not reach the server. Check the connection and try again.',
   pvpDesconhecido: 'Something failed on the way to the server. The browser console has the original error.',
+  pvpEsperandoRevelacao: 'Agreeing on the shuffle with the host',
+  pvpEsperandoRevelacaoDesc: 'Neither player gets to pick the deal: each side draws half of the seed, and the match is built from both. Waiting for the host to reveal their half.',
+  pvpAcordoQuebrado: 'This room did not check out',
+  pvpAcordoQuebradoDesc: 'The host revealed a seed that does not match what they committed to, or the room was created by an incompatible build. The match will not start — ask for a new room.',
 
   // LoginPage
   enterBattle: 'Enter the Battle',
@@ -351,6 +355,10 @@ const pt: Dicionario = {
   pvpPermissao: 'O servidor recusou o pedido. Ou a sessão não está autenticada, ou as regras de segurança não permitem.',
   pvpRede: 'Não foi possível chegar ao servidor. Verifique a conexão e tente de novo.',
   pvpDesconhecido: 'Algo falhou no caminho até o servidor. O erro original está no console do navegador.',
+  pvpEsperandoRevelacao: 'Acertando o embaralhamento com o host',
+  pvpEsperandoRevelacaoDesc: 'Nenhum dos dois escolhe o sorteio: cada lado tira metade da semente, e a partida sai das duas. Esperando o host revelar a metade dele.',
+  pvpAcordoQuebrado: 'Esta sala não passou na conferência',
+  pvpAcordoQuebradoDesc: 'O host revelou uma semente diferente da que tinha se comprometido, ou a sala foi criada por uma versão incompatível. A partida não vai começar — peça uma sala nova.',
 
   // LoginPage
   enterBattle: 'Entrar na Batalha',

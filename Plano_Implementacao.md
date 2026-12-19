@@ -478,6 +478,41 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.15 O PvP honesto — **PARCIAL**
+
+Duas partes fechadas, duas em aberto.
+
+**A sala diz por que não dá.** "Erro ao criar sala. Tente novamente." era a
+única saída de quatro falhas, e mentira em duas: sem credenciais do Firebase,
+ou com o provedor Anônimo desligado no console, tentar de novo nunca
+resolveria. `firebase/diagnosticoPvp.ts` torna o motivo DADO
+(`disponibilidadeDoPvp` antes do clique, `motivoDaFalha` depois,
+`CHAVE_DO_MOTIVO` amarrando motivo → frase num `Record` exaustivo), o
+formulário vira aviso quando não há o que tentar, e o menu para de prometer o
+que a sala não cumpre. Onze testes.
+
+**Ninguém sorteia a partida sozinho.** O host chamava `createInitialState()` e
+publicava o resultado — montava os DOIS baralhos. Agora:
+- `rng.ts` ganhou `mulberry32`, `sementeDeTexto`, `comSemente` e o ÚNICO
+  `embaralhar` do projeto (eram três cópias, duas chamando `Math.random()`
+  direto, então a montagem ficava fora de qualquer semente).
+- `createInitialState(recipes, semente)` é determinística, `matchId` incluso.
+- `sementeDaPartida.ts`: commit-reveal em três passos, com o passo lido do
+  DOCUMENTO da sala (`firebase/acordoDeSala.ts`), não de memória de cliente.
+- O estado inicial **não atravessa mais a rede**: `gameState` nasce `null` e os
+  dois clientes montam a mesma partida da semente acordada.
+- O compromisso é imutável e as metades são de escrita única — por regra do
+  Firestore *e* por verificação no cliente.
+
+Cinquenta e um testes novos (25 de RNG, 17 de commit-reveal, 9 de acordo de
+sala) e dez de regras no emulador.
+
+**Em aberto:** publicar a AÇÃO em vez do estado, com cada cliente aplicando
+pelo redutor de `shared/` e recusando o ilegal; e dividir o documento (mão e
+baralho privados por jogador), que é o que ainda deixa o adversário ver a sua
+mão. O que **nenhum** dos dois resolve, e só servidor resolve: o host que cala
+no passo 3 depois de ver a metade do guest, e arbitragem de abandono.
+
 ### 7.14 A mira que não chegava ao olho — **FEITO**
 
 A mira do alvo sobe para uma camada própria, acima das peças

@@ -11,4 +11,5 @@ export * from './ruleErrors';
 export * from './cardPool';
 export * from './deckRecipe';
 export * from './rng';
+export * from './sementeDaPartida';
 

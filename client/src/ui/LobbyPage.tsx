@@ -11,14 +11,15 @@
 //  esmalte do p2 falando de outra coisa.
 // ============================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
 import { useGameStore } from '../store/gameStore';
-import { createLobby, joinLobbyByCode, subscribeToLobby } from '../firebase/firestore';
+import { createLobby, joinLobbyByCode, subscribeToLobby, revelarSemente } from '../firebase/firestore';
+import { situacaoDoAcordo, type MotivoDeQuebra } from '../firebase/acordoDeSala';
 import { isFirebaseConfigured } from '../firebase/firebaseConfig';
 import { disponibilidadeDoPvp, motivoDaFalha, CHAVE_DO_MOTIVO } from '../firebase/diagnosticoPvp';
-import { createInitialState } from 'shared';
+import { sortearSemente, compromissoDe } from 'shared';
 import { translations } from './translations';
 import { Fundo } from '../art/Fundo';
 import { Painel } from './Painel';
@@ -35,7 +36,7 @@ type LobbyTab = 'create' | 'join';
 
 export const LobbyPage: React.FC = () => {
   const { user, loading: autenticando, sessaoReal } = useAuth();
-  const { setCurrentView, setLobbySession, setMatchStarted, setPlayerNames, clearLobbySession } = useGameStore();
+  const { setCurrentView, setLobbySession, iniciarPartidaPvp, setPlayerNames, clearLobbySession } = useGameStore();
   const language = useGameStore(state => state.language);
   const t = translations[language];
 
@@ -44,9 +45,22 @@ export const LobbyPage: React.FC = () => {
   const [error, setError]       = useState('');
   const [joinCode, setJoinCode] = useState('');
 
-  // Estado depois de criar a sala (aguardando adversário)
+  // Estado depois de criar a sala OU de entrar nela: os dois lados agora
+  // esperam, porque os dois precisam do acordo de semente antes de jogar.
   const [waitingLobbyId, setWaitingLobbyId] = useState<string | null>(null);
   const [roomCode, setRoomCode]             = useState('');
+  const [papelNaEspera, setPapelNaEspera]   = useState<'p1' | 'p2'>('p1');
+  const [acordoQuebrado, setAcordoQuebrado] = useState<MotivoDeQuebra | null>(null);
+
+  // A metade do host, que NÃO sobe junto com a sala — só o hash dela sobe. Fica
+  // num ref e não no estado porque mudá-la nunca deve redesenhar nada, e
+  // porque ela precisa sobreviver ao redesenho do efeito que revela.
+  const sementeHostRef = useRef<string | null>(null);
+  const jaRevelou      = useRef(false);
+
+  // O compromisso como ele era no PRIMEIRO contato com a sala. Trocá-lo depois
+  // é o ataque que furaria tudo — ver `MotivoDeQuebra` em `acordoDeSala.ts`.
+  const compromissoFixado = useRef<string | null>(null);
 
   const displayName = user?.displayName ?? user?.email ?? 'Player';
 
@@ -67,10 +81,16 @@ export const LobbyPage: React.FC = () => {
     setError('');
     setLoading(true);
     try {
-      const initialState = createInitialState();
-      const { lobbyId, code } = await createLobby(user.uid, displayName, initialState);
+      // Passo 1: sorteia a metade do host e publica SÓ o compromisso dela.
+      const semente = sortearSemente();
+      sementeHostRef.current = semente;
+      jaRevelou.current = false;
+      const compromisso = await compromissoDe(semente);
+      compromissoFixado.current = compromisso;
+      const { lobbyId, code } = await createLobby(user.uid, displayName, compromisso);
 
       setRoomCode(code);
+      setPapelNaEspera('p1');
       setLobbySession(lobbyId, code, 'p1');
       setWaitingLobbyId(lobbyId);
     } catch (err) {
@@ -82,22 +102,60 @@ export const LobbyPage: React.FC = () => {
     }
   };
 
-  // ── Escuta se o guest entrou na sala ──────────────────────
+  // ── O acordo de semente, lido do DOCUMENTO ────────────────
+  //  Um efeito só, igual nos dois lados: é a sala que diz em que passo o
+  //  protocolo está (ver `acordoDeSala.ts`). O host se reconhece por ter a
+  //  semente em mãos — ninguém guarda "em que passo eu acho que estou".
   useEffect(() => {
     if (!waitingLobbyId) return;
+    let vivo = true;
 
     const unsub = subscribeToLobby(waitingLobbyId, (lobby) => {
-      if (lobby.status === 'in_progress' && lobby.guestId) {
-        // Adversário entrou
+      void (async () => {
+        const passo = await situacaoDoAcordo(lobby, compromissoFixado.current);
+        if (!vivo) return;
+
+        if (passo.situacao === 'quebrado') {
+          console.error(`[pvp] acordo de semente quebrado (${passo.motivo})`, {
+            compromissoHost: lobby.compromissoHost,
+            sementeHost: lobby.sementeHost,
+            sementeGuest: lobby.sementeGuest,
+          });
+          setAcordoQuebrado(passo.motivo);
+          return;
+        }
+
+        // Passo 2 pendente: o guest ainda não entrou. Nada a fazer.
+        if (passo.situacao === 'esperando-guest') return;
+
+        // Passo 3: só o host pode revelar, e só uma vez. O `jaRevelou` existe
+        // porque o Firestore reentrega o snapshot: sem ele, a mesma revelação
+        // seria escrita várias vezes enquanto a primeira não volta.
+        if (passo.situacao === 'esperando-revelacao') {
+          if (!sementeHostRef.current || jaRevelou.current) return;
+          jaRevelou.current = true;
+          revelarSemente(waitingLobbyId, sementeHostRef.current).catch(err => {
+            jaRevelou.current = false;
+            const motivo = motivoDaFalha(err);
+            console.error(`[pvp] falha ao revelar a semente (${motivo})`, err);
+            if (vivo) setError(t[CHAVE_DO_MOTIVO[motivo]]);
+          });
+          return;
+        }
+
+        // Pronto: os dois lados montam a MESMA partida da mesma semente, e
+        // nada de estado de jogo precisou atravessar a rede.
         setPlayerNames(lobby.hostName, lobby.guestName || 'Player 2');
-        setMatchStarted(true);
+        iniciarPartidaPvp(passo.semente);
         unsub();
         setCurrentView('PVP');
-      }
+      })();
     });
 
-    return () => unsub();
-  }, [waitingLobbyId, setCurrentView, setMatchStarted, setPlayerNames]);
+    return () => { vivo = false; unsub(); };
+    // `t` entra porque a mensagem de erro sai dele; trocar de idioma no meio da
+    // espera só reinscreve o listener, que é barato e idempotente.
+  }, [waitingLobbyId, setCurrentView, iniciarPartidaPvp, setPlayerNames, t]);
 
   // ── Entrar em sala (guest = p2) ────────────────────────────
   const handleJoin = async () => {
@@ -105,16 +163,22 @@ export const LobbyPage: React.FC = () => {
     setError('');
     setLoading(true);
     try {
-      const result = await joinLobbyByCode(joinCode.trim(), user.uid, displayName);
+      // Passo 2: o guest sorteia a metade dele e a publica ABERTA — pode, o
+      // host já está preso ao compromisso e ver esta metade não lhe serve.
+      const result = await joinLobbyByCode(
+        joinCode.trim(), user.uid, displayName, sortearSemente(),
+      );
       if (!result) {
         setError(t.errorRoomNotFound);
         return;
       }
-      // setLobbySession ANTES de setCurrentView para isPvP=true ao renderizar
+      // A partida NÃO começa aqui: falta o host revelar. Quem decide é o
+      // efeito acima, lendo a sala.
+      compromissoFixado.current = result.compromissoHost;
       setLobbySession(result.lobbyId, joinCode.trim().toUpperCase(), 'p2');
       setPlayerNames(result.hostName, displayName);
-      setMatchStarted(true);
-      setCurrentView('PVP');
+      setPapelNaEspera('p2');
+      setWaitingLobbyId(result.lobbyId);
     } catch (err) {
       const motivo = motivoDaFalha(err);
       console.error(`[pvp] falha ao entrar na sala (${motivo})`, err);
@@ -129,7 +193,46 @@ export const LobbyPage: React.FC = () => {
     setCurrentView('MENU');
   };
 
-  // ── Tela de espera (host aguardando guest) ─────────────────
+  // ── O acordo não passou na conferência ────────────────────
+  //  Caminho sem volta de propósito: a única saída é sair. Insistir numa sala
+  //  cuja revelação não bate seria aceitar a partida que o host escolheu, que
+  //  é exatamente o que o commit-reveal existe para recusar.
+  if (acordoQuebrado) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <Fundo tema="escuro" />
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative z-10 w-full max-w-sm mx-4 text-center"
+        >
+          <Painel perna={16} elevacao="alta">
+            <div
+              data-acordo-quebrado={acordoQuebrado}
+              style={{
+                padding: ESPACO.xxl,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: ESPACO.lg,
+              }}
+            >
+              <span style={{ color: LATAO.claro }}><IconeAlerta size={32} /></span>
+              <Rotulo tamanho={TIPO.micro}>{t.pvpAcordoQuebrado}</Rotulo>
+              <p style={{
+                margin: 0, fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+                lineHeight: 1.6, color: varTema('molduraTextoFraco'),
+              }}>
+                {t.pvpAcordoQuebradoDesc}
+              </p>
+              <Botao tom="latao" tamanho="grande" esticar onClick={handleBack}>
+                {t.backToMenu}
+              </Botao>
+            </div>
+          </Painel>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // ── Tela de espera: host aguardando guest, ou guest aguardando a revelação ──
   if (waitingLobbyId) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -146,43 +249,60 @@ export const LobbyPage: React.FC = () => {
             }}>
               <Girando size={56} />
 
-              <Rotulo tamanho={TIPO.micro}>{t.waitingOpponent}</Rotulo>
+              <Rotulo tamanho={TIPO.micro}>
+                {papelNaEspera === 'p1' ? t.waitingOpponent : t.pvpEsperandoRevelacao}
+              </Rotulo>
 
-              {/* O código: o único número grande da tela, em versalete e com
-                  rastreio largo — é para ser DITADO por voz. */}
-              <div style={{
-                width: '100%',
-                padding: `${ESPACO.md}px ${ESPACO.xl}px`,
-                clipPath: corteCss(10),
-                background: varTema('molduraAlta'),
-              }}>
-                <Rotulo tamanho={10}>{t.roomCode}</Rotulo>
-                <Titulo
-                  como="h2"
-                  tamanho={30}
-                  style={{ marginTop: ESPACO.xs, letterSpacing: '0.34em', color: LATAO.claro }}
-                >
-                  {roomCode || '...'}
-                </Titulo>
-              </div>
+              {/* O código é do HOST: é ele quem tem o que ditar. O guest já
+                  digitou o dele e o que falta é o host revelar a semente — pôr
+                  um código aqui seria dar à pessoa uma coisa para fazer que
+                  não existe. */}
+              {papelNaEspera === 'p1' ? (
+                <>
+                  {/* O único número grande da tela, em versalete e com rastreio
+                      largo — é para ser DITADO por voz. */}
+                  <div style={{
+                    width: '100%',
+                    padding: `${ESPACO.md}px ${ESPACO.xl}px`,
+                    clipPath: corteCss(10),
+                    background: varTema('molduraAlta'),
+                  }}>
+                    <Rotulo tamanho={10}>{t.roomCode}</Rotulo>
+                    <Titulo
+                      como="h2"
+                      tamanho={30}
+                      style={{ marginTop: ESPACO.xs, letterSpacing: '0.34em', color: LATAO.claro }}
+                    >
+                      {roomCode || '...'}
+                    </Titulo>
+                  </div>
 
-              <p style={{
-                margin: 0, fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
-                lineHeight: 1.5, color: varTema('molduraTextoFraco'),
-              }}>
-                {t.roomCodeDesc}
-              </p>
+                  <p style={{
+                    margin: 0, fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+                    lineHeight: 1.5, color: varTema('molduraTextoFraco'),
+                  }}>
+                    {t.roomCodeDesc}
+                  </p>
 
-              <Botao
-                tom="latao"
-                tamanho="grande"
-                esticar
-                onClick={() => { if (roomCode) navigator.clipboard.writeText(roomCode); }}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: ESPACO.sm }}
-              >
-                <IconeCopiar size={16} />
-                {t.copyCode}
-              </Botao>
+                  <Botao
+                    tom="latao"
+                    tamanho="grande"
+                    esticar
+                    onClick={() => { if (roomCode) navigator.clipboard.writeText(roomCode); }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: ESPACO.sm }}
+                  >
+                    <IconeCopiar size={16} />
+                    {t.copyCode}
+                  </Botao>
+                </>
+              ) : (
+                <p style={{
+                  margin: 0, fontFamily: TIPO.familia.texto, fontSize: TIPO.micro,
+                  lineHeight: 1.6, color: varTema('molduraTextoFraco'),
+                }}>
+                  {t.pvpEsperandoRevelacaoDesc}
+                </p>
+              )}
 
               <Botao tom="fantasma" tamanho="pequeno" onClick={handleBack}>
                 {t.cancelBack}

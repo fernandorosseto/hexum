@@ -107,6 +107,14 @@ export interface GameStore extends GameState {
   setLobbySession: (lobbyId: string, lobbyCode: string, myRole: 'p1' | 'p2') => void;
   setPlayerNames: (p1: string, p2: string) => void;
   setMatchStarted: (started: boolean) => void;
+  /**
+   * Monta a partida PvP a partir da semente ACORDADA pelos dois lados.
+   *
+   * Os dois clientes chamam isto com o mesmo número e chegam ao mesmo estado,
+   * sem ninguém transmitir nada: `createInitialState` é determinística dada a
+   * semente. Antes, quem montava era o host — e quem monta, escolhe.
+   */
+  iniciarPartidaPvp: (semente: number) => void;
   clearLobbySession: () => void;
   selectedHex: HexCoordinates | null;
   /**
@@ -271,6 +279,19 @@ export const useGameStore = create<GameStore>()(
       setLobbySession: (lobbyId, lobbyCode, myRole) => set({ lobbyId, lobbyCode, myRole, isPvP: true, isMatchStarted: false }),
       setPlayerNames: (p1, p2) => set({ p1Name: p1, p2Name: p2 }),
       setMatchStarted: (started) => set({ isMatchStarted: started }),
+      iniciarPartidaPvp: (semente) => set(state => ({
+        ...createInitialState(undefined, semente),
+        language: state.language,
+        isMatchStarted: true,
+        sandboxMode: false,
+        isVsAI: false,
+        isAutoPlay: false,
+        selectedHex: null,
+        selectedCard: null,
+        targetHex: null,
+        ultimoDetalhe: null,
+        logs: [],
+      })),
       clearLobbySession: () => {
         const initialState = createInitialState();
         set(state => ({ 

@@ -146,7 +146,19 @@ export interface LobbyDoc {
   guestName: string | null;
   status: LobbyStatus;
   createdAt: unknown;
+  /**
+   * O estado da partida depois da PRIMEIRA ação. Nasce `null` de propósito: a
+   * partida é montada pelos DOIS clientes a partir da semente acordada (ver
+   * `acordoDeSala.ts`), e não entregue pronta pelo host. Enquanto ninguém
+   * jogou, não há estado para transmitir.
+   */
   gameState: GameState | null;
+  /** Passo 1 do commit-reveal: SHA-256 da semente do host. */
+  compromissoHost: string;
+  /** Passo 2: a metade do guest, aberta. */
+  sementeGuest: string | null;
+  /** Passo 3: a revelação do host, conferida contra `compromissoHost`. */
+  sementeHost: string | null;
   /** uid de quem escreveu o último gameState (checado na recepção). */
   updatedBy?: string;
 }
@@ -174,11 +186,15 @@ function generateLobbyCode(): string {
 
 /**
  * Cria uma nova sala PvP e retorna o ID do documento.
+ *
+ * Não recebe mais o `GameState`: quem o montava era o host, e um host
+ * adulterado refazia o sorteio até a mão sair boa. Agora ele publica só o
+ * COMPROMISSO da metade dele da semente — ver `shared/sementeDaPartida.ts`.
  */
 export async function createLobby(
   hostId: string,
   hostName: string,
-  initialGameState: GameState
+  compromissoHost: string
 ): Promise<{ lobbyId: string; code: string }> {
   if (!db) throw new Error(ERRO_SEM_FIREBASE);
 
@@ -195,8 +211,11 @@ export async function createLobby(
     guestName: null,
     status: 'waiting' as LobbyStatus,
     createdAt: serverTimestamp(),
-    gameState: initialGameState,
+    gameState: null,
     updatedBy: hostId,
+    compromissoHost,
+    sementeGuest: null,
+    sementeHost: null,
   });
   batch.set(doc(db, 'lobbyCodes', code), {
     lobbyId: lobbyRef.id,
@@ -219,8 +238,9 @@ export async function createLobby(
 export async function joinLobbyByCode(
   code: string,
   guestId: string,
-  guestName: string
-): Promise<{ lobbyId: string; hostName: string } | null> {
+  guestName: string,
+  sementeGuest: string
+): Promise<{ lobbyId: string; hostName: string; compromissoHost: string } | null> {
   // `null` aqui quer dizer UMA coisa: a sala não existe (ou a vaga já foi
   // tomada). Sem Firebase não é isso — e devolver `null` fazia a tela dizer
   // "sala não encontrada" para quem nem tinha servidor para procurar nela.
@@ -243,21 +263,37 @@ export async function joinLobbyByCode(
       if (lobby.status !== 'waiting' || lobby.guestId) return null;
       if (lobby.hostId === guestId) return null; // não dá para jogar sozinho
 
+      // A metade do guest sobe JUNTO com a ocupação da vaga, na mesma
+      // transação: sem ela a sala ficaria num estado em que há guest e não há
+      // o que acordar, e o host não saberia se espera ou desiste.
       transaction.update(lobbyRef, {
         guestId,
         guestName,
         status: 'in_progress' as LobbyStatus,
+        sementeGuest,
       });
       transaction.update(doc(database, 'lobbyCodes', normalized), {
         status: 'in_progress' as LobbyStatus,
       });
 
-      return { lobbyId, hostName: lobby.hostName };
+      return { lobbyId, hostName: lobby.hostName, compromissoHost: lobby.compromissoHost };
     });
   } catch (error) {
     console.error('Falha ao entrar na sala:', error);
     return null;
   }
+}
+
+/**
+ * Passo 3 do commit-reveal: o host revela a semente dele.
+ *
+ * Só depois de ver `sementeGuest` na sala — revelar antes seria entregar ao
+ * guest a chance de escolher a metade dele sabendo o resultado, que é
+ * exatamente o que o compromisso existe para impedir, só que do outro lado.
+ */
+export async function revelarSemente(lobbyId: string, sementeHost: string): Promise<void> {
+  if (!db) throw new Error(ERRO_SEM_FIREBASE);
+  await updateDoc(doc(db, 'lobbies', lobbyId), { sementeHost });
 }
 
 /**

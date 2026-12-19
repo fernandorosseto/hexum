@@ -79,6 +79,9 @@ shared/src/
   cardLibrary.ts           UNIT_STATS, ARTIFACTS, SPELLS, descrições i18n
   aiEngine.ts              busca alfa-beta + tabela de transposição + orçamento de tempo
   getValidAttackTargets.ts helper de UI
+  rng.ts                   a fonte de aleatoriedade: rng/setRng, withoutChance,
+                           mulberry32/comSemente (semente) e o ÚNICO embaralhar
+  sementeDaPartida.ts      commit-reveal: nenhum dos dois sorteia a partida
   testUtils.ts             fábricas de estado/unidade para os testes
                            (`redactStateFor` vive em gameEngine.ts)
 
@@ -141,6 +144,8 @@ client/src/
   hooks/pvpSync.ts         regra pura de aceitação de snapshot remoto
   hooks/useAuth.ts         convidado (anônimo) ou Firebase, via VITE_AUTH_MODE
   firebase/*               config, auth, firestore
+  firebase/diagnosticoPvp.ts  POR QUE o PvP não dá — como dado
+  firebase/acordoDeSala.ts    em que passo do commit-reveal a sala está
   board/, ui/, units/
 ```
 
@@ -303,6 +308,26 @@ metade destes defeitos de volta uma segunda vez.
   dentro, e a proporção fica sem dono — foi assim que o construtor chegou a
   242×201, uma carta DEITADA. `esticar` é só para contêiner que MANDA na
   largura (a barra de detalhe do celular).
+- **NO PVP, NENHUM DOS DOIS SORTEIA A PARTIDA** (`shared/sementeDaPartida.ts`
+  + `firebase/acordoDeSala.ts`). O host chamava `createInitialState()` e
+  publicava o resultado: montava e embaralhava OS DOIS baralhos, então um
+  cliente adulterado refazia o sorteio até a mão sair boa — e um baralho
+  embaralhado é tão plausível quanto qualquer outro, não havia o que notar.
+  Hoje cada lado sorteia metade da semente, o host publica só o SHA-256 da
+  dele (passo 1), o guest publica a sua aberta (passo 2), o host revela
+  (passo 3) e os dois conferem. **O estado inicial não atravessa mais a
+  rede**: `iniciarPartidaPvp(semente)` monta a mesma partida nos dois
+  clientes, e `gameState` nasce `null` na sala.
+  Três coisas que parecem detalhe e não são: **o compromisso é imutável**
+  (regra do Firestore *e* fixado no cliente) — podendo reescrevê-lo, o host
+  troca compromisso e revelação juntos depois de ver a metade do guest e a
+  conferência passa, porque os dois valores são dele; **as duas metades são de
+  escrita única**, senão o mesmo ataque roda pelo outro lado; e **o passo se lê
+  do DOCUMENTO**, nunca de uma máquina de estados na memória de cada cliente —
+  duas memórias, e qualquer desencontro de rede faz um achar que já acordou e o
+  outro ainda esperar. O que isto NÃO resolve: o host pode CALAR no passo 3,
+  porque já viu que partida sairia. Entre dois clientes não há conserto —
+  abandono quem arbitra é servidor (dívida 1).
 - **O PVP DIZ POR QUE NÃO DÁ, E O MOTIVO É DADO** (`firebase/diagnosticoPvp.ts`).
   "Erro ao criar sala. Tente novamente." era mentira em dois dos quatro casos:
   sem credenciais do Firebase, ou com o login anônimo desligado no console,
@@ -532,6 +557,11 @@ de cada tarefa.
      consumível direto por Node/Cloud Functions (verificado rodando o motor fora
      do navegador).
    - As regras de segurança têm suíte própria no emulador.
+   - O motor é SEMEÁVEL (`comSemente` / `createInitialState(recipes, semente)`),
+     e o sorteio da partida já saiu das mãos do host: commit-reveal em
+     `sementeDaPartida.ts`, com o passo lido do documento da sala. É o
+     pré-requisito de qualquer verificação de jogada — sem semente comum, dois
+     clientes divergem num proc sem ninguém ter trapaceado.
 
    O que falta é o projeto `functions/` em si: uma callable `playAction` que
    carrega o estado, valida o turno, roda o redutor de `shared/` e grava o
