@@ -16,6 +16,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
 import { useGameStore } from '../store/gameStore';
 import { createLobby, joinLobbyByCode, subscribeToLobby } from '../firebase/firestore';
+import { isFirebaseConfigured } from '../firebase/firebaseConfig';
+import { disponibilidadeDoPvp, motivoDaFalha, CHAVE_DO_MOTIVO } from '../firebase/diagnosticoPvp';
 import { createInitialState } from 'shared';
 import { translations } from './translations';
 import { Fundo } from '../art/Fundo';
@@ -32,7 +34,7 @@ import { varTema } from '../art/tema';
 type LobbyTab = 'create' | 'join';
 
 export const LobbyPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, loading: autenticando, sessaoReal } = useAuth();
   const { setCurrentView, setLobbySession, setMatchStarted, setPlayerNames, clearLobbySession } = useGameStore();
   const language = useGameStore(state => state.language);
   const t = translations[language];
@@ -47,6 +49,12 @@ export const LobbyPage: React.FC = () => {
   const [roomCode, setRoomCode]             = useState('');
 
   const displayName = user?.displayName ?? user?.email ?? 'Player';
+
+  // POR QUE o PvP pode não estar disponível — respondido ANTES do clique, para
+  // não pôr na frente da pessoa um botão que não tem como funcionar. É isto que
+  // o "Erro ao criar sala. Tente novamente." escondia: em dois dos casos não
+  // havia o que tentar de novo.
+  const indisponivel = disponibilidadeDoPvp(isFirebaseConfigured, sessaoReal);
 
   // Limpa qualquer sessão PvP anterior no início para evitar estados residuais
   useEffect(() => {
@@ -65,8 +73,10 @@ export const LobbyPage: React.FC = () => {
       setRoomCode(code);
       setLobbySession(lobbyId, code, 'p1');
       setWaitingLobbyId(lobbyId);
-    } catch {
-      setError(t.errorCreateRoom);
+    } catch (err) {
+      const motivo = motivoDaFalha(err);
+      console.error(`[pvp] falha ao criar sala (${motivo})`, err);
+      setError(t[CHAVE_DO_MOTIVO[motivo]]);
     } finally {
       setLoading(false);
     }
@@ -105,8 +115,10 @@ export const LobbyPage: React.FC = () => {
       setPlayerNames(result.hostName, displayName);
       setMatchStarted(true);
       setCurrentView('PVP');
-    } catch {
-      setError(t.errorJoinRoom);
+    } catch (err) {
+      const motivo = motivoDaFalha(err);
+      console.error(`[pvp] falha ao entrar na sala (${motivo})`, err);
+      setError(t[CHAVE_DO_MOTIVO[motivo]]);
     } finally {
       setLoading(false);
     }
@@ -182,6 +194,22 @@ export const LobbyPage: React.FC = () => {
     );
   }
 
+  // ── Ainda não sabemos quem é você ─────────────────────────
+  //  Enquanto o Firebase não responde, `sessaoReal` é falso — e perguntar a
+  //  disponibilidade aqui acusaria 'sessao-local' por um instante, piscando um
+  //  aviso que não é verdade. Então a tela espera, e o botão só existe depois
+  //  de a resposta chegar.
+  if (autenticando) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <Fundo tema="escuro" />
+        <div className="relative z-10">
+          <Girando size={56} />
+        </div>
+      </div>
+    );
+  }
+
   // ── Tela principal (criar / entrar) ───────────────────────
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -217,6 +245,36 @@ export const LobbyPage: React.FC = () => {
               {t.privateRoom}
             </p>
 
+            {indisponivel !== 'ok' ? (
+              /* Sem servidor não há sala, então não há formulário: no lugar do
+                 botão vai o MOTIVO. O alerta se diz por FORMA (o triângulo),
+                 como o resto desta tela — ver o cabeçalho do arquivo. */
+              <div
+                data-pvp-indisponivel={indisponivel}
+                style={{
+                  display: 'flex', flexDirection: 'column', gap: ESPACO.sm,
+                  padding: ESPACO.lg,
+                  clipPath: corteCss(10),
+                  background: varTema('molduraAlta'),
+                }}
+              >
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: ESPACO.sm,
+                  color: LATAO.claro,
+                }}>
+                  <IconeAlerta size={16} />
+                  <Rotulo tamanho={TIPO.micro}>{t.pvpIndisponivel}</Rotulo>
+                </div>
+                <p style={{
+                  margin: 0,
+                  fontFamily: TIPO.familia.texto, fontSize: TIPO.micro, lineHeight: 1.6,
+                  color: varTema('molduraTextoFraco'),
+                }}>
+                  {t[CHAVE_DO_MOTIVO[indisponivel]]}
+                </p>
+              </div>
+            ) : (
+              <>
             <Abas
               nome={t.playVsFriendTitle}
               valor={tab}
@@ -301,6 +359,8 @@ export const LobbyPage: React.FC = () => {
                 </motion.p>
               )}
             </AnimatePresence>
+              </>
+            )}
           </div>
         </Painel>
       </motion.div>

@@ -143,6 +143,16 @@ const en = {
   roomCodeDesc: 'Send this code to your friend. The match starts automatically when they join.',
   createRoomDesc: 'Create a private room and send the generated code to your friend. The match starts automatically when they join.',
 
+  // Por que o PvP não está disponível. Um texto por MOTIVO
+  // (`firebase/diagnosticoPvp.ts`): "try again" era mentira em três dos
+  // quatro casos, porque tentar de novo nunca ia resolver.
+  pvpIndisponivel: 'Online play is unavailable',
+  pvpSemConfiguracao: 'This build has no Firebase credentials, so there is no server to host the room. Solo play and the War Simulator work normally. To enable online play, fill in client/.env from client/.env.example.',
+  pvpSessaoLocal: 'Firebase is configured, but this session could not sign in — so the server does not know who you are and refuses every write. Usually the Anonymous provider is turned off in the Firebase console (Authentication → Sign-in method).',
+  pvpPermissao: 'The server refused the request. Either the session is not signed in or the security rules do not allow it.',
+  pvpRede: 'Could not reach the server. Check the connection and try again.',
+  pvpDesconhecido: 'Something failed on the way to the server. The browser console has the original error.',
+
   // LoginPage
   enterBattle: 'Enter the Battle',
   joinCombat: 'Join the Combat',
@@ -334,6 +344,13 @@ const pt: Dicionario = {
   errorJoinRoom: 'Erro ao entrar na sala. Verifique o código.',
   roomCodeDesc: 'Envie este código para seu amigo. A partida começa automaticamente quando ele entrar.',
   createRoomDesc: 'Crie uma sala privada e envie o código gerado para seu amigo. A partida começa automaticamente quando ele entrar.',
+
+  pvpIndisponivel: 'O jogo online está indisponível',
+  pvpSemConfiguracao: 'Esta versão não tem as credenciais do Firebase, então não existe servidor para hospedar a sala. Jogar sozinho e o Simulador funcionam normalmente. Para habilitar o online, preencha client/.env a partir de client/.env.example.',
+  pvpSessaoLocal: 'O Firebase está configurado, mas esta sessão não conseguiu entrar — então o servidor não sabe quem você é e recusa toda escrita. Quase sempre é o provedor Anônimo desligado no console do Firebase (Authentication → Sign-in method).',
+  pvpPermissao: 'O servidor recusou o pedido. Ou a sessão não está autenticada, ou as regras de segurança não permitem.',
+  pvpRede: 'Não foi possível chegar ao servidor. Verifique a conexão e tente de novo.',
+  pvpDesconhecido: 'Algo falhou no caminho até o servidor. O erro original está no console do navegador.',
 
   // LoginPage
   enterBattle: 'Entrar na Batalha',

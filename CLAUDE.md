@@ -290,6 +290,16 @@ metade destes defeitos de volta uma segunda vez.
   dentro, e a proporção fica sem dono — foi assim que o construtor chegou a
   242×201, uma carta DEITADA. `esticar` é só para contêiner que MANDA na
   largura (a barra de detalhe do celular).
+- **O PVP DIZ POR QUE NÃO DÁ, E O MOTIVO É DADO** (`firebase/diagnosticoPvp.ts`).
+  "Erro ao criar sala. Tente novamente." era mentira em dois dos quatro casos:
+  sem credenciais do Firebase, ou com o login anônimo desligado no console,
+  tentar de novo nunca ia resolver. `useAuth` cai no convidado LOCAL nesses
+  dois casos e devolve um `user` verdadeiro, então o menu e a sala ofereciam o
+  botão. Hoje `disponibilidadeDoPvp` responde ANTES do clique (e o formulário
+  vira aviso), `motivoDaFalha` classifica o que falhou DEPOIS, e
+  `CHAVE_DO_MOTIVO` amarra motivo → frase num `Record` exaustivo: motivo novo
+  não compila sem o seu texto nos dois idiomas. `catch {}` sem `err` aqui é
+  defeito — o motivo também vai para o console.
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
 - **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** — `GIRO_DO_TABULEIRO` em

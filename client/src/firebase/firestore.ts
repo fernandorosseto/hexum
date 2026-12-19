@@ -22,6 +22,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './firebaseConfig';
+import { ERRO_SEM_FIREBASE } from './diagnosticoPvp';
 import type { GameState } from 'shared';
 
 // ── Tipos ──────────────────────────────────────────────────
@@ -179,7 +180,7 @@ export async function createLobby(
   hostName: string,
   initialGameState: GameState
 ): Promise<{ lobbyId: string; code: string }> {
-  if (!db) throw new Error("Firebase não inicializado. Verifique a configuração.");
+  if (!db) throw new Error(ERRO_SEM_FIREBASE);
 
   const code = generateLobbyCode();
   const lobbyRef = doc(collection(db, 'lobbies'));
@@ -220,7 +221,10 @@ export async function joinLobbyByCode(
   guestId: string,
   guestName: string
 ): Promise<{ lobbyId: string; hostName: string } | null> {
-  if (!db) return null;
+  // `null` aqui quer dizer UMA coisa: a sala não existe (ou a vaga já foi
+  // tomada). Sem Firebase não é isso — e devolver `null` fazia a tela dizer
+  // "sala não encontrada" para quem nem tinha servidor para procurar nela.
+  if (!db) throw new Error(ERRO_SEM_FIREBASE);
   const database = db;
 
   const normalized = code.trim().toUpperCase();
