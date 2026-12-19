@@ -25,6 +25,7 @@ export const UnitLayer: React.FC = () => {
       ? efeito
       : null;
   const dyingUnits = useGameStore(state => state.dyingUnits);
+  const impactosVisuais = useGameStore(state => state.impactosVisuais);
   // A MARCHA. O vfx do lance diz de onde a peça saiu, e é a única coisa que
   // falta: a posição de chegada já está em `boardUnits` (o estado é final
   // quando o wrapper volta, §4). Sem a origem não dá para andar casa por casa,
@@ -82,6 +83,10 @@ export const UnitLayer: React.FC = () => {
             ? marchaDePeca(getLineOfSight(marcha.sourcePos!, marcha.targetPos!).map(hexToPixel))
             : null;
 
+        // O corpo só começa a tombar quando o golpe ou feitiço realmente toca a peça.
+        const impactoDaPeca = impactosVisuais?.[unit.id];
+        const caindo = Boolean(dyingUnits[unit.id]) && !(impactoDaPeca && !impactoDaPeca.atingido);
+
         return (
           <motion.g 
             key={`unit-group-${unit.id}`} 
@@ -128,8 +133,8 @@ export const UnitLayer: React.FC = () => {
               // o alvo direto no nó (no SVG, `opacity="0"` como ATRIBUTO) e o
               // corpo some no primeiro quadro, com o tombo rodando invisível.
               // Medido em quadro congelado no navegador — o atributo estava lá.
-              key={dyingUnits[unit.id] ? 'corpo' : 'vivo'}
-              {...(dyingUnits[unit.id] ? quedaDeCorpo : {})}
+              key={caindo ? 'corpo' : 'vivo'}
+              {...(caindo ? quedaDeCorpo : {})}
             >
               <UnitSprite 
                 unit={unit} 

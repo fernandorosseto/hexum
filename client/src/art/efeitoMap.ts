@@ -73,6 +73,7 @@ export const EFEITO_PADRAO: Desenho = { tipo: 'corte', variante: 'lamina' };
  * mesma coisa. Separar uma delas é trocar a variante nesta linha.
  */
 export const EFEITO_DE_CARTA: Record<string, Desenho> = {
+  spl_raio: { tipo: 'conjuracao', variante: 'raio' },
   spl_meteoro: { tipo: 'conjuracao', variante: 'queda' },
   spl_transfusao: { tipo: 'conjuracao', variante: 'elo' },
   spl_muralha: { tipo: 'conjuracao', variante: 'broto' },
@@ -82,6 +83,19 @@ export const EFEITO_DE_CARTA: Record<string, Desenho> = {
   spl_furia: { tipo: 'conjuracao', variante: 'bencao' },
   spl_nevoa: { tipo: 'conjuracao', variante: 'bencao' },
   spl_passos: { tipo: 'conjuracao', variante: 'bencao' },
+};
+
+/**
+ * Fração de `DURACAO.feitico` em que o efeito toca o alvo e dispara o impacto
+ * visual na peça (`Lampejo`, `Baque`, recuo, `-N`, troca de HP e queda de morte).
+ *
+ * Sem esse atraso, as peças piscavam e recuavam em `t = 0` enquanto o raio ou o
+ * meteoro ainda estavam descendo do alto da tela.
+ */
+export const ATRASO_IMPACTO_CONJURACAO: Partial<Record<VarianteDeConjuracao, number>> = {
+  raio: 0.35,
+  queda: 0.5,
+  elo: 0.15,
 };
 
 /** O traço de ataque de uma classe, com reserva para classe desconhecida. */

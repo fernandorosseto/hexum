@@ -13,7 +13,7 @@ import { jaViuTutorial } from './firstRun';
 import { carregarDeck, salvarDeck } from './deckStorage';
 import type { AnimationActor, AnimationType, EfeitoAtivo, ImpactoVisual } from './animationActions';
 import { agendarAtaque, agendarEfeitoDeCarta } from './animationActions';
-import { efeitoDeCarta } from '../art/efeitoMap';
+import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta } from '../art/efeitoMap';
 
 /** Orçamento de tempo de cada jogador, em ms. Reexportado do motor: é regra de jogo. */
 export const MATCH_TIME_MS = MATCH_TIME_MS_RULE;
@@ -584,17 +584,6 @@ export const useGameStore = create<GameStore>()(
           set({ animatingUnits: { [targetId]: 'healing' } });
           setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.cura));
         } else if (type === 'SPELL' && abilityId && targetPos) {
-          // O raio marca a PEÇA, não a casa: sai por `animatingUnits`, como o
-          // baque, e por isso não está no mapa de efeito de carta.
-          if (abilityId === 'spl_raio') {
-            set({ animatingUnits: { [targetId || '']: 'lightning' } });
-            setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.feitico));
-            return;
-          }
-          // E aqui estava a segunda cópia do mapeamento de feitiço — um
-          // `Record<string, string>` com NOMES DE CAMPO do store como texto,
-          // que virava `set({ [stateKey]: alvo })`. Errar uma letra não dava
-          // erro de tipo nem de execução: o feitiço só não desenhava nada.
           const desenho = efeitoDeCarta(abilityId);
           if (!desenho) return;
           const alvos = abilityId === 'spl_muralha'
@@ -604,7 +593,17 @@ export const useGameStore = create<GameStore>()(
           // conjurou, então ela precisa das duas pontas.
           const de = abilityId === 'spl_transfusao' ? targetPos : undefined;
           const chegada = abilityId === 'spl_transfusao' && sourcePos ? [sourcePos] : alvos;
-          agendarEfeitoDeCarta(set, desenho, chegada, { de });
+          const fracaoAtraso = desenho.tipo === 'conjuracao'
+            ? (ATRASO_IMPACTO_CONJURACAO[desenho.variante] ?? 0)
+            : 0;
+          const marcadas: Record<string, AnimationType> = targetId && fracaoAtraso > 0
+            ? { [targetId]: 'damaged' }
+            : {};
+          agendarEfeitoDeCarta(set, desenho, chegada, {
+            de,
+            marcadas,
+            atrasoDeImpactoMs: DURACAO.feitico * fracaoAtraso,
+          });
         }
       },
 
