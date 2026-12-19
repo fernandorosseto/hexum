@@ -40,18 +40,14 @@ describe('o traço de ataque', () => {
 
 describe('o efeito das cartas', () => {
   /**
-   * As duas cartas que NÃO desenham na casa, e por quê — escritas aqui para
-   * que "feitiço novo sem efeito nenhum" não passe despercebido.
-   *
-   * `spl_raio` marca a PEÇA e não a casa: sai por `animatingUnits`, como o
-   * baque, porque a cadeia acende duas peças ao mesmo tempo.
+   * A única carta que NÃO desenha na casa — escrita aqui para que "feitiço novo
+   * sem efeito nenhum" não passe despercebido.
    *
    * `spl_reforcos` não toca o tabuleiro: o handler põe `unit_lanceiro` na mão
    * e no baralho de quem conjurou. Não há casa para desenhar — o que muda é
-   * a MÃO, e hoje ela não tem efeito de entrada de carta. É assunto da
-   * revisão uma a uma, não desta rede.
+   * a MÃO, e hoje ela não tem efeito de entrada de carta.
    */
-  const SEM_DESENHO_NA_CASA = ['spl_raio', 'spl_reforcos'];
+  const SEM_DESENHO_NA_CASA = ['spl_reforcos'];
 
   it('todo feitiço do motor desenha alguma coisa', () => {
     const feiticos = Object.keys(SPELL_NAMES);

@@ -95,6 +95,7 @@ export const CamadaDeEfeitos: React.FC = () => {
           variante={desenho.variante}
           alvo={hex}
           origem={efeito.de}
+          duracaoMs={efeito.duracaoMs}
         />
       ))}
 

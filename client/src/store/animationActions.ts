@@ -57,6 +57,8 @@ export interface EfeitoAtivo {
   playerId?: string;
   /** Quem desferiu: a peça se inclina durante o golpe de haste. */
   autorId?: string;
+  /** Duração total da conjuração quando difere de `DURACAO.feitico` (ex.: ataque do Alquimista). */
+  duracaoMs?: number;
 }
 
 /**
@@ -130,17 +132,25 @@ export const agendarAtaque = (
 ) => {
   if (!ANIMACOES_LIGADAS) return semCoreografia(set, get, attacker, attackMsg);
 
+  const desenho = efeitoDeAtaque(attacker.unitClass);
+  // Quando um ataque usa `Conjuracao` (Alquimista/Mago), a queda toca o chão em
+  // 55% da duração: com `1.45 * DURACAO.golpe` (174ms) o toque cai em ~96ms —
+  // exatamente junto do impacto (`0.8 * DURACAO.golpe`) — e a onda termina sem
+  // cortar no meio do ar.
+  const duracaoDoEfeito = desenho.tipo === 'conjuracao' ? DURACAO.golpe * 1.45 : DURACAO.golpe;
+
   const impactoInicial: Record<string, ImpactoVisual> = impacto
     ? { [target.id]: { dano: impacto.dano, hpAntes: impacto.hpAntes, de, atingido: false } }
     : { [target.id]: { dano: 0, hpAntes: 0, de, atingido: false } };
 
   set({
     efeitoAtivo: {
-      desenho: efeitoDeAtaque(attacker.unitClass),
+      desenho,
       de,
       alvos: [target.position],
       playerId: attacker.playerId,
       autorId: attacker.id,
+      ...(desenho.tipo === 'conjuracao' ? { duracaoMs: duracaoDoEfeito } : {}),
     },
     impactosVisuais: impactoInicial,
   });
@@ -159,7 +169,7 @@ export const agendarAtaque = (
     setTimeout(() => set({ dyingUnits: {}, impactosVisuais: {} }), dur(DURACAO.morte));
   }, dur(DURACAO.golpe * 0.8));
 
-  setTimeout(() => set({ efeitoAtivo: null }), dur(DURACAO.golpe));
+  setTimeout(() => set({ efeitoAtivo: null }), dur(duracaoDoEfeito));
 };
 
 /**
@@ -174,15 +184,65 @@ export const agendarEfeitoDeCarta = (
   set: AnimationSet,
   desenho: Desenho,
   alvos: HexCoordinates[],
-  extras: { de?: HexCoordinates; playerId?: string } = {},
+  extras: {
+    de?: HexCoordinates;
+    playerId?: string;
+    marcadas?: Record<string, AnimationType>;
+    impactos?: Record<string, ImpactoVisual>;
+    /** Atraso (em ms base) até o feitiço tocar o alvo e disparar o dano visual. */
+    atrasoDeImpactoMs?: number;
+  } = {},
 ) => {
   if (!ANIMACOES_LIGADAS) {
-    set({ efeitoAtivo: null, dyingUnits: {}, impactosVisuais: {} });
+    set({ efeitoAtivo: null, animatingUnits: {}, dyingUnits: {}, impactosVisuais: {} });
     return;
   }
-  set({ efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId } });
+
+  const marcadas = extras.marcadas ?? {};
+  const impactos = extras.impactos ?? {};
+  const temMarcadas = Object.keys(marcadas).length > 0;
+  const temImpactos = Object.keys(impactos).length > 0;
+  const atraso = extras.atrasoDeImpactoMs ?? 0;
+
+  if (atraso > 0 && (temMarcadas || temImpactos)) {
+    // Fase 1: o feitiço chega (raio descendo / meteoro caindo). Peças vivas
+    // seguram o HP visual anterior e corpos esperam o toque antes de tombar.
+    const pendentes: Record<string, ImpactoVisual> = {};
+    for (const [id, imp] of Object.entries(impactos)) {
+      pendentes[id] = { ...imp, atingido: false };
+    }
+    set({
+      efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId },
+      animatingUnits: {},
+      impactosVisuais: pendentes,
+    });
+
+    // Fase 2: o feitiço toca a peça — agora disparam Lampejo, Baque, recuo,
+    // `-N`, atualização do HP no badge e a queda de morte.
+    setTimeout(() => {
+      const ativos: Record<string, ImpactoVisual> = {};
+      for (const [id, imp] of Object.entries(impactos)) {
+        ativos[id] = { ...imp, atingido: true };
+      }
+      set({
+        ...(temMarcadas ? { animatingUnits: marcadas } : {}),
+        ...(temImpactos ? { impactosVisuais: ativos } : {}),
+      });
+      if (temMarcadas) {
+        setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.impacto));
+      }
+    }, dur(atraso));
+  } else {
+    set({
+      efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId },
+      ...(temMarcadas ? { animatingUnits: marcadas } : {}),
+      ...(temImpactos ? { impactosVisuais: impactos } : {}),
+    });
+  }
+
+  setTimeout(() => set({ efeitoAtivo: null }), dur(DURACAO.feitico));
   setTimeout(
-    () => set({ efeitoAtivo: null, animatingUnits: {}, dyingUnits: {}, impactosVisuais: {} }),
-    dur(DURACAO.feitico),
+    () => set({ animatingUnits: {}, dyingUnits: {}, impactosVisuais: {} }),
+    dur(Math.max(DURACAO.feitico, atraso + DURACAO.morte)),
   );
 };

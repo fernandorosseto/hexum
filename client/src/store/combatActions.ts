@@ -3,7 +3,7 @@ import {
   moveTo, attack, heal, playCard, offerCard, getHexDistance, getHexNeighbors, 
   hasAnyValidAction, tryGetUnitCard, getClassDisplayName, ARTIFACT_NAMES, SPELL_NAMES, translateRuleError} from 'shared';
 import { agendarAtaque, agendarEfeitoDeCarta, AnimationType, type ImpactoVisual } from './animationActions';
-import { efeitoDeCarta } from '../art/efeitoMap';
+import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta } from '../art/efeitoMap';
 import { beginAction } from './actionGuard';
 import { ANIMACOES_LIGADAS, DURACAO, RITMO, dur } from '../art/motion';
 import type { GameStore } from './gameStore';
@@ -329,7 +329,8 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         });
 
         if (targetUnitId) {
-          marcadas[targetUnitId] = 'lightning';
+          alvos = [targetHex];
+          marcadas[targetUnitId] = 'damaged';
           temEfeito = true;
           // A cadeia salta para o vizinho mais fraco e, no empate, para o
           // mais perto do próprio Rei: é o alvo que o motor escolhe.
@@ -349,7 +350,8 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
               const distB = getHexDistance(b.position, myKing.position);
               return distA - distB;
             });
-            marcadas[neighborUnits[0].id] = 'lightning';
+            alvos.push(neighborUnits[0].position);
+            marcadas[neighborUnits[0].id] = 'damaged';
           }
         }
       } else if (cardId === 'spl_meteoro') {
@@ -424,6 +426,7 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         const dano = u.hp - (depois ? depois.hp : 0);
         if (dano > 0) {
           impactosDaCarta[id] = { dano, hpAntes: u.hp, atingido: true };
+          if (!marcadas[id]) marcadas[id] = 'damaged';
         }
       }
 
@@ -457,21 +460,26 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         // e os quinze campos existiam: esquecer um ao acrescentar feitiço
         // deixava o efeito preso na tela para sempre, sem erro de tipo e sem
         // erro de execução. Com um campo só, limpar é `efeitoAtivo: null`.
-        if (Object.keys(marcadas).length > 0 || Object.keys(impactosDaCarta).length > 0) {
+        const fracaoAtraso = desenhoDaCarta?.tipo === 'conjuracao'
+          ? (ATRASO_IMPACTO_CONJURACAO[desenhoDaCarta.variante] ?? 0)
+          : 0;
+        if (desenhoDaCarta) {
+          agendarEfeitoDeCarta(action.set, desenhoDaCarta, alvos, {
+            de: origem,
+            playerId: currentGameState.currentTurnPlayerId,
+            marcadas,
+            impactos: impactosDaCarta,
+            atrasoDeImpactoMs: DURACAO.feitico * fracaoAtraso,
+          });
+        } else if (Object.keys(marcadas).length > 0 || Object.keys(impactosDaCarta).length > 0) {
           action.set({
             ...(Object.keys(marcadas).length > 0 ? { animatingUnits: marcadas } : {}),
             ...(Object.keys(impactosDaCarta).length > 0 ? { impactosVisuais: impactosDaCarta } : {}),
           });
         }
-        if (desenhoDaCarta) {
-          agendarEfeitoDeCarta(action.set, desenhoDaCarta, alvos, {
-            de: origem,
-            playerId: currentGameState.currentTurnPlayerId,
-          });
-        }
 
         setTimeout(() => {
-          action.set({ isResolving: false, animatingUnits: {}, dyingUnits: {}, impactosVisuais: {} });
+          action.set({ isResolving: false });
           checkAutoPass();
         }, dur(SPELL_WINDOW_MS));
       } else {
