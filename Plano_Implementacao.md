@@ -663,5 +663,14 @@ Trinta testes novos (22 de movimento, 8 de fim de partida).
 
 - [ ] Só depois do visual: a trilha e os efeitos se desenham contra o ritmo das animações, que ainda não existe.
 
+### 7.18 Plano de Lançamento (C → A → B → D) · **FEITO**
+
+Os quatro bloqueios catalogados em `Plano_Lancamento.md`:
+
+- [x] **Tarefa C — `ErrorBoundary` (`ui/RedeDeSeguranca.tsx`):** captura exceções na raiz dentro de `MotionConfig`, registra erro + `componentStack` no console e oferece 3 saídas (Recarregar, `/status`, Recomeçar apagando `CHAVE_DO_ESTADO_PERSISTIDO` exportada de `gameStore.ts`).
+- [x] **Tarefa A — Abandono no PvP:** sinal explícito único no `pagehide` (`saiu` em `LobbyDoc` + `sinalizarSaida`/`limparSaida`), vigia local sem heartbeat (`RITMO.abandonoSuspeito` 45s / `RITMO.abandonoConfirmado` 120s), regra pura (`hooks/abandonoDoAdversario.ts`), faixa no rodapé (`ui/AvisoDeAbandono.tsx` com `data-abandono`), `WinReason` estendido com `'abandon'` + sincronização de `winReason` e texto em `GameOverUI`.
+- [x] **Tarefa B — Sobreviver a F5 / aba morta no celular:** `lobbyId`, `lobbyCode`, `myRole` e `isPvP` no `persist` (mantendo `currentView` fora), verificação única no arranque (`obterSala` + `hooks/retomadaDePvp.ts`), adoção única do estado remoto (`retomarEstadoPvpRemoto`) sem afrouxar `pvpSync.ts`, limpeza de `saiu: null` na volta, reconstrução no Turno 1 por semente e metade secreta do host em `hexum-semente-<lobbyId>` (`firebase/sementeLocal.ts`).
+- [x] **Tarefa D — `index.html`, SEO e ativos públicos:** meta description + Open Graph + Twitter cards em pt-BR, `public/og.png` (1200×630), `public/apple-touch-icon.png` (180×180) e `public/manifest.webmanifest` gerados do mesmo vetor via `npm run marca`, `theme-color` sincronizado com `PEDRA[900]`, `public/robots.txt` bloqueando `/status` e `aplicarIdioma` centralizado em `art/tema.ts`.
+
 > **Meta da Fase 7:** um print do jogo é reconhecível como Hexum sem o logo
 > aparecer.
