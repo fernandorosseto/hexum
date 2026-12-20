@@ -200,6 +200,14 @@ const en = {
   abandonoEsperar: 'Wait',
   abandonoEncerrar: 'End match',
 
+  // Retomada de PvP (F5 / recarregamento)
+  retomadaSemSessao: 'No saved online match to resume.',
+  retomadaSalaNaoExiste: 'The previous online room no longer exists.',
+  retomadaSalaEncerrada: 'The previous online match has already ended.',
+  retomadaNaoSouParticipante: 'This session is no longer part of the previous room.',
+  retomadaAcordoIrrecuperavel: 'The previous room could not finish shuffling after reload. Please create a new room.',
+  retomadaPartidaNaoComecou: 'The previous online match had not started yet.',
+
   // LoginPage
   enterBattle: 'Enter the Battle',
   joinCombat: 'Join the Combat',
@@ -443,6 +451,14 @@ const pt: Dicionario = {
   abandonoSaiuDesc: 'O adversário fechou o jogo. Você pode esperar caso ele volte, ou encerrar a partida agora.',
   abandonoEsperar: 'Esperar',
   abandonoEncerrar: 'Encerrar partida',
+
+  // Retomada de PvP (F5 / recarregamento)
+  retomadaSemSessao: 'Nenhuma partida online salva para retomar.',
+  retomadaSalaNaoExiste: 'A sala online anterior não existe mais.',
+  retomadaSalaEncerrada: 'A partida online anterior já foi encerrada.',
+  retomadaNaoSouParticipante: 'Esta sessão não faz mais parte da sala anterior.',
+  retomadaAcordoIrrecuperavel: 'A sala anterior não conseguiu concluir o sorteio após recarregar. Crie uma sala nova.',
+  retomadaPartidaNaoComecou: 'A partida online anterior ainda não tinha começado.',
 
   // LoginPage
   enterBattle: 'Entrar na Batalha',

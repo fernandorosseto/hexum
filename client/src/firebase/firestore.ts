@@ -347,6 +347,18 @@ export async function testarEscritaDeSala(
 }
 
 /**
+ * Busca única do documento da sala (`getDoc`, 1 leitura) para decidir a
+ * retomada após F5 ou recarregamento da aba em segundo plano. Não abre
+ * `onSnapshot`.
+ */
+export async function obterSala(lobbyId: string): Promise<LobbyDoc | null> {
+  if (!db) return null;
+  const snap = await getDoc(doc(db, 'lobbies', lobbyId));
+  if (!snap.exists()) return null;
+  return snap.data() as LobbyDoc;
+}
+
+/**
  * Escuta mudanças em tempo real no documento da sala.
  * Retorna a função para cancelar o listener (unsubscribe).
  */

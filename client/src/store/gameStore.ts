@@ -15,6 +15,7 @@ import type { AnimationActor, AnimationType, EfeitoAtivo, ImpactoVisual } from '
 import { agendarAtaque, agendarEfeitoDeCarta } from './animationActions';
 import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta } from '../art/efeitoMap';
 import type { SituacaoDoAdversario } from '../hooks/abandonoDoAdversario';
+import type { MotivoDeDescarte } from '../hooks/retomadaDePvp';
 
 /**
  * Chave única do `persist` no `localStorage`. Exportada para que a rede de
@@ -120,6 +121,17 @@ export interface GameStore extends GameState {
   esperarAdversario: () => void;
   /** Encerra a partida PvP dando vitória local por abandono (ação explícita do jogador). */
   encerrarPorAbandono: () => void;
+  /** Estado de VISTA: motivo exibido no menu quando uma sessão PvP salva não pôde ser retomada. */
+  avisoRetomadaPvp: MotivoDeDescarte | null;
+  setAvisoRetomadaPvp: (motivo: MotivoDeDescarte | null) => void;
+  /** Estado de VISTA: sinaliza ao LobbyPage para retomar a sala de espera/revelação sem limpá-la. */
+  retomandoAcordo: boolean;
+  /**
+   * Adoção ÚNICA e deliberada do `gameState` remoto na retomada pós-F5 (Plano B4).
+   * Fura `shouldAcceptRemoteState` apenas aqui no arranque; depois o `onSnapshot`
+   * normal assume com o guarda inteiro.
+   */
+  retomarEstadoPvpRemoto: (estadoRemoto: GameState) => void;
   setLobbySession: (lobbyId: string, lobbyCode: string, myRole: 'p1' | 'p2') => void;
   setPlayerNames: (p1: string, p2: string) => void;
   setMatchStarted: (started: boolean) => void;
@@ -312,6 +324,38 @@ export const useGameStore = create<GameStore>()(
           isResolving: false,
         });
       },
+      avisoRetomadaPvp: null,
+      setAvisoRetomadaPvp: (avisoRetomadaPvp) => set({ avisoRetomadaPvp }),
+      retomandoAcordo: false,
+      retomarEstadoPvpRemoto: (estadoRemoto) => set(state => ({
+        matchId: estadoRemoto.matchId,
+        turnNumber: estadoRemoto.turnNumber,
+        currentPhase: estadoRemoto.currentPhase,
+        currentTurnPlayerId: estadoRemoto.currentTurnPlayerId,
+        players: estadoRemoto.players,
+        boardUnits: estadoRemoto.boardUnits,
+        combatLogs: estadoRemoto.combatLogs ?? [],
+        winner: estadoRemoto.winner,
+        winReason: estadoRemoto.winReason,
+        lastActionVfx: estadoRemoto.lastActionVfx,
+        language: state.language,
+        isPvP: true,
+        isMatchStarted: true,
+        retomandoAcordo: false,
+        avisoRetomadaPvp: null,
+        currentView: 'PVP',
+        sandboxMode: false,
+        isVsAI: false,
+        isAutoPlay: false,
+        clockSince: null,
+        isTimerRunning: true,
+        situacaoAdversario: 'presente',
+        esperaDeAbandonoEm: 0,
+        selectedHex: null,
+        selectedCard: null,
+        targetHex: null,
+        ultimoDetalhe: null,
+      })),
       setLobbySession: (lobbyId, lobbyCode, myRole) => set({
         lobbyId, lobbyCode, myRole, isPvP: true, isMatchStarted: false,
         situacaoAdversario: 'presente', esperaDeAbandonoEm: 0,
@@ -345,6 +389,7 @@ export const useGameStore = create<GameStore>()(
           myRole: null, 
           isPvP: false,
           isMatchStarted: false,
+          retomandoAcordo: false,
           situacaoAdversario: 'presente',
           esperaDeAbandonoEm: 0,
           logs: [],
@@ -874,9 +919,12 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: CHAVE_DO_ESTADO_PERSISTIDO,
-      // Persistimos só a partida em si. Estado de navegação, sessão de lobby,
-      // cronômetro e flags efêmeras voltavam do localStorage e reabriam telas
-      // de PvP mortas depois de um reload.
+      // Persistimos a partida e os metadados mínimos da sessão PvP (`lobbyId`,
+      // `lobbyCode`, `myRole`, `isPvP`) para sobreviver a F5 / aba morta no
+      // celular (Plano B1). `currentView` e `isMatchStarted` continuam FORA de
+      // propósito: a tela de volta é decidida pela verificação contra o
+      // documento real no arranque (`retomadaDePvp.ts`), nunca pelo que estava
+      // aberto antes.
       partialize: (state) => ({
         matchId: state.matchId,
         turnNumber: state.turnNumber,
@@ -890,6 +938,10 @@ export const useGameStore = create<GameStore>()(
         isVsAI: state.isVsAI,
         difficulty: state.difficulty,
         sandboxMode: state.sandboxMode,
+        lobbyId: state.lobbyId,
+        lobbyCode: state.lobbyCode,
+        myRole: state.myRole,
+        isPvP: state.isPvP,
       }),
     }
   )
