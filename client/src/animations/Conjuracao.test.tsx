@@ -50,7 +50,7 @@ describe('BrilhoDeBorda (clarão elétrico no perímetro da tela)', () => {
     expect(parado.querySelector('[data-efeito="brilho-de-borda"]')).toBeNull();
 
     useGameStore.setState({
-      efeitoAtivo: { desenho: { tipo: 'conjuracao', variante: 'queda' }, alvos: [hex(0, 0)] },
+      efeitoAtivo: { desenho: { tipo: 'conjuracao', variante: 'meteoro' }, alvos: [hex(0, 0)] },
     });
     const { container: meteoro } = render(<BrilhoDeBorda />);
     expect(meteoro.querySelector('[data-efeito="brilho-de-borda"]')).toBeNull();
@@ -63,5 +63,31 @@ describe('BrilhoDeBorda (clarão elétrico no perímetro da tela)', () => {
     expect(camada).toBeTruthy();
     expect(camada?.className).toContain('pointer-events-none');
     expect(camada?.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('Conjuracao variante="meteoro" (Chuva de Meteoros clássica em tokens)', () => {
+  it('desenha 4 meteoros no epicentro + 6 nos vizinhos no centro do tabuleiro', () => {
+    const { container } = render(
+      <svg>
+        <Conjuracao variante="meteoro" alvo={hex(0, 0)} />
+      </svg>,
+    );
+    const grupo = container.querySelector('[data-efeito="conjuracao"][data-variante="meteoro"]');
+    expect(grupo).toBeTruthy();
+    expect(grupo?.querySelectorAll('[data-meteoro="epicentro"]')).toHaveLength(4);
+    expect(grupo?.querySelectorAll('[data-meteoro="vizinho"]')).toHaveLength(6);
+  });
+
+  it('filtra vizinhos fora do tabuleiro quando o epicentro cai na borda', () => {
+    const { container } = render(
+      <svg>
+        <Conjuracao variante="meteoro" alvo={hex(3, 0)} />
+      </svg>,
+    );
+    const grupo = container.querySelector('[data-efeito="conjuracao"][data-variante="meteoro"]');
+    expect(grupo?.querySelectorAll('[data-meteoro="epicentro"]')).toHaveLength(4);
+    // Casa (3, 0) na ponta do tabuleiro de raio 3 tem só 3 vizinhos válidos.
+    expect(grupo?.querySelectorAll('[data-meteoro="vizinho"]')).toHaveLength(3);
   });
 });

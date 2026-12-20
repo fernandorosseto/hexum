@@ -596,13 +596,17 @@ export const useGameStore = create<GameStore>()(
           const fracaoAtraso = desenho.tipo === 'conjuracao'
             ? (ATRASO_IMPACTO_CONJURACAO[desenho.variante] ?? 0)
             : 0;
+          const duracaoDaCarta = desenho.tipo === 'conjuracao' && desenho.variante === 'meteoro'
+            ? DURACAO.feitico * 1.5
+            : DURACAO.feitico;
           const marcadas: Record<string, AnimationType> = targetId && fracaoAtraso > 0
             ? { [targetId]: 'damaged' }
             : {};
           agendarEfeitoDeCarta(set, desenho, chegada, {
             de,
             marcadas,
-            atrasoDeImpactoMs: DURACAO.feitico * fracaoAtraso,
+            atrasoDeImpactoMs: duracaoDaCarta * fracaoAtraso,
+            duracaoMs: duracaoDaCarta,
           });
         }
       },

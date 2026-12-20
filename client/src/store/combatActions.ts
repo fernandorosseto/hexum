@@ -3,7 +3,7 @@ import {
   moveTo, attack, heal, playCard, offerCard, getHexDistance, getHexNeighbors, 
   hasAnyValidAction, tryGetUnitCard, getClassDisplayName, ARTIFACT_NAMES, SPELL_NAMES, translateRuleError} from 'shared';
 import { agendarAtaque, agendarEfeitoDeCarta, AnimationType, type ImpactoVisual } from './animationActions';
-import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta } from '../art/efeitoMap';
+import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta, fracaoImpactoMeteoroNaCasa } from '../art/efeitoMap';
 import { beginAction } from './actionGuard';
 import { ANIMACOES_LIGADAS, DURACAO, RITMO, dur } from '../art/motion';
 import type { GameStore } from './gameStore';
@@ -463,13 +463,33 @@ export const createCombatActions = (set: StoreSet, get: StoreGet) => {
         const fracaoAtraso = desenhoDaCarta?.tipo === 'conjuracao'
           ? (ATRASO_IMPACTO_CONJURACAO[desenhoDaCarta.variante] ?? 0)
           : 0;
+        // A Chuva de Meteoros tem 10 quedas escalonadas nas 7 casas: recebe
+        // 1,5× `DURACAO.feitico` (~780ms em 1×) para cada meteoro se ler no céu
+        // e detonar sem corte, mantendo `isResolving` no orçamento normal.
+        const duracaoDaCarta = desenhoDaCarta?.tipo === 'conjuracao' && desenhoDaCarta.variante === 'meteoro'
+          ? DURACAO.feitico * 1.5
+          : DURACAO.feitico;
+        // Na Chuva de Meteoros cada casa recebe seu meteoro num instante próprio:
+        // calcula o atraso exato de cada peça pela mesma função que o desenho usa.
+        let atrasosPorPecaMs: Record<string, number> | undefined;
+        if (desenhoDaCarta?.tipo === 'conjuracao' && desenhoDaCarta.variante === 'meteoro') {
+          atrasosPorPecaMs = {};
+          for (const id of new Set([...Object.keys(marcadas), ...Object.keys(impactosDaCarta)])) {
+            const u = currentGameState.boardUnits[id];
+            if (u) {
+              atrasosPorPecaMs[id] = duracaoDaCarta * fracaoImpactoMeteoroNaCasa(targetHex, u.position);
+            }
+          }
+        }
         if (desenhoDaCarta) {
           agendarEfeitoDeCarta(action.set, desenhoDaCarta, alvos, {
             de: origem,
             playerId: currentGameState.currentTurnPlayerId,
             marcadas,
             impactos: impactosDaCarta,
-            atrasoDeImpactoMs: DURACAO.feitico * fracaoAtraso,
+            atrasoDeImpactoMs: duracaoDaCarta * fracaoAtraso,
+            atrasosPorPecaMs,
+            duracaoMs: duracaoDaCarta,
           });
         } else if (Object.keys(marcadas).length > 0 || Object.keys(impactosDaCarta).length > 0) {
           action.set({

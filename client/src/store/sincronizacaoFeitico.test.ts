@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { makeState, makeUnit, hex } from 'shared/src/testUtils';
 import { setRng, resetRng } from 'shared/src/rng';
 import { DURACAO } from '../art/motion';
-import { ATRASO_IMPACTO_CONJURACAO } from '../art/efeitoMap';
+import { ATRASO_IMPACTO_CONJURACAO, fracaoImpactoMeteoroNaCasa } from '../art/efeitoMap';
 import { useGameStore } from './gameStore';
 
 vi.mock('../art/motion', async (original) => ({
@@ -75,24 +75,37 @@ describe('sincronização: o feitiço chega ANTES da animação de dano na peça
     expect(fim.isResolving).toBe(false);
   });
 
-  it('Meteoro: cai primeiro e só dispara o dano visual quando toca o chão', () => {
+  it('Meteoro: cada peça só dispara o dano visual quando o SEU meteoro toca a casa', () => {
     useGameStore.getState().attemptPlayCard('spl_meteoro', hex(1, 0));
 
+    const duracaoMeteoro = DURACAO.feitico * 1.5;
+    const tEpicentro = duracaoMeteoro * fracaoImpactoMeteoroNaCasa(hex(1, 0), hex(1, 0));
+    const tVizinho = duracaoMeteoro * fracaoImpactoMeteoroNaCasa(hex(1, 0), hex(2, 0));
+    expect(tVizinho).toBeGreaterThan(tEpicentro);
+
     const t0 = useGameStore.getState();
-    expect(t0.efeitoAtivo?.desenho).toEqual({ tipo: 'conjuracao', variante: 'queda' });
+    expect(t0.efeitoAtivo?.desenho).toEqual({ tipo: 'conjuracao', variante: 'meteoro' });
     expect(t0.animatingUnits).toEqual({});
     expect(t0.impactosVisuais['alvo1']?.atingido).toBe(false);
+    expect(t0.impactosVisuais['alvo2']?.atingido).toBe(false);
 
-    const atraso = DURACAO.feitico * ATRASO_IMPACTO_CONJURACAO.queda!;
-    vi.advanceTimersByTime(atraso - 10);
-    expect(useGameStore.getState().animatingUnits).toEqual({});
+    // Quando o meteoro do epicentro cai: só alvo1 acende; alvo2 (vizinho) ainda espera o seu.
+    vi.advanceTimersByTime(tEpicentro + 5);
+    const aposEpicentro = useGameStore.getState();
+    expect(aposEpicentro.animatingUnits['alvo1']).toBe('damaged');
+    expect(aposEpicentro.impactosVisuais['alvo1']?.atingido).toBe(true);
+    expect(aposEpicentro.animatingUnits['alvo2']).toBeUndefined();
+    expect(aposEpicentro.impactosVisuais['alvo2']?.atingido).toBe(false);
 
-    vi.advanceTimersByTime(15);
-    expect(useGameStore.getState().animatingUnits['alvo1']).toBe('damaged');
-    expect(useGameStore.getState().impactosVisuais['alvo1']?.atingido).toBe(true);
+    // Quando o meteoro do vizinho (2, 0) cai: agora sim alvo2 dispara o dano visual.
+    vi.advanceTimersByTime(tVizinho - tEpicentro + 5);
+    const aposVizinho = useGameStore.getState();
+    expect(aposVizinho.animatingUnits['alvo2']).toBe('damaged');
+    expect(aposVizinho.impactosVisuais['alvo2']?.atingido).toBe(true);
 
     vi.runAllTimers();
     expect(useGameStore.getState().efeitoAtivo).toBeNull();
+    expect(useGameStore.getState().animatingUnits).toEqual({});
     expect(useGameStore.getState().impactosVisuais).toEqual({});
   });
 
