@@ -334,7 +334,10 @@ try {
       // Recarrega a aba do guest no meio da partida: o `persist` devolve a
       // sessão da sala, o arranque lê o documento no Firestore e readota o
       // tabuleiro remoto, além de limpar `saiu: null` para o aviso sumir no host.
-      await guest.page.reload({ waitUntil: 'networkidle' });
+      // `load` e não `networkidle`: assim que a retomada abre o `onSnapshot`
+      // do Firestore, o canal de long-polling mantém a rede ativa e
+      // `networkidle` nunca dispara (a prova de que reconectou é `esperarTabuleiro`).
+      await guest.page.reload({ waitUntil: 'load' });
       let guestVoltou = true;
       try {
         await esperarTabuleiro(guest);
