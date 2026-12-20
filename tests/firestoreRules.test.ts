@@ -304,6 +304,14 @@ describe('lobbies — o acordo de semente (commit-reveal)', () => {
       gameState: { turnNumber: 2 }, updatedBy: GUEST,
     }));
   });
+
+  it('participante pode sinalizar e limpar saída (`saiu`), estranho não', async () => {
+    const id = await seedMatch();
+    await assertSucceeds(updateDoc(doc(asGuest(), 'lobbies', id), { saiu: 'p2' }));
+    await assertSucceeds(updateDoc(doc(asGuest(), 'lobbies', id), { saiu: null }));
+    await assertSucceeds(updateDoc(doc(asHost(), 'lobbies', id), { saiu: 'p1' }));
+    await assertFails(updateDoc(doc(asStranger(), 'lobbies', id), { saiu: 'p2' }));
+  });
 });
 
 describe('users', () => {

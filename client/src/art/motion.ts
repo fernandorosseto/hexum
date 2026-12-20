@@ -157,6 +157,12 @@ export const RITMO = {
   saidaDaSala: 500,
   /** Quanto a tela de resultado espera antes de voltar ao menu sozinha. */
   saidaAutomatica: 60_000,
+  /** Quanto o adversário pode sumir antes de a gente avisar (sem heartbeat). */
+  abandonoSuspeito: 45_000,
+  /** E antes de a gente OFERECER o encerramento ao jogador que ficou. */
+  abandonoConfirmado: 120_000,
+  /** De quanto em quanto o cliente local checa o tempo sem notícia do outro. */
+  vigiaDeAbandono: 1_000,
 } as const;
 
 /**

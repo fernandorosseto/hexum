@@ -90,6 +90,8 @@ const en = {
   youRanOutOfTime: 'Your clock ran out',
   enemySurrendered: 'The enemy surrendered',
   youSurrendered: 'You surrendered',
+  enemyAbandoned: 'The opponent left the match',
+  youAbandoned: 'You left the match',
   newBattle: 'New Battle',
   reviewBoard: 'Review Board',
   backToMenu: 'Back to Menu',
@@ -187,6 +189,16 @@ const en = {
   erroAbrirStatus: 'Open /status',
   erroRecomecar: 'Reset saved state',
   erroRecomecarDica: 'Clears the match saved in this browser and reloads. Use this if reloading keeps landing here.',
+
+  // AvisoDeAbandono (PvP)
+  abandonoSuspeitoTitulo: 'Opponent seems inactive',
+  abandonoSuspeitoDesc: 'No response for a while. They may have lost connection.',
+  abandonoConfirmadoTitulo: 'Opponent has not responded',
+  abandonoConfirmadoDesc: 'Two minutes without any move. You can keep waiting or end the match.',
+  abandonoSaiuTitulo: 'Opponent left the match',
+  abandonoSaiuDesc: 'The opponent closed the game. You can wait in case they come back, or end the match now.',
+  abandonoEsperar: 'Wait',
+  abandonoEncerrar: 'End match',
 
   // LoginPage
   enterBattle: 'Enter the Battle',
@@ -327,6 +339,8 @@ const pt: Dicionario = {
   youRanOutOfTime: 'Seu tempo acabou',
   enemySurrendered: 'O inimigo se rendeu',
   youSurrendered: 'Você se rendeu',
+  enemyAbandoned: 'O adversário abandonou a partida',
+  youAbandoned: 'Você abandonou a partida',
   newBattle: 'Nova Batalha',
   reviewBoard: 'Revisar Campo',
   backToMenu: 'Voltar ao Menu',
@@ -419,6 +433,16 @@ const pt: Dicionario = {
   erroAbrirStatus: 'Abrir /status',
   erroRecomecar: 'Recomeçar do zero',
   erroRecomecarDica: 'Apaga a partida guardada neste navegador e recarrega. Use se recarregar continuar caindo aqui.',
+
+  // AvisoDeAbandono (PvP)
+  abandonoSuspeitoTitulo: 'O adversário parece inativo',
+  abandonoSuspeitoDesc: 'Sem resposta há algum tempo. Pode ter perdido a conexão.',
+  abandonoConfirmadoTitulo: 'Sem resposta do adversário',
+  abandonoConfirmadoDesc: 'Dois minutos sem jogada. Você pode continuar esperando ou encerrar a partida.',
+  abandonoSaiuTitulo: 'O adversário saiu da partida',
+  abandonoSaiuDesc: 'O adversário fechou o jogo. Você pode esperar caso ele volte, ou encerrar a partida agora.',
+  abandonoEsperar: 'Esperar',
+  abandonoEncerrar: 'Encerrar partida',
 
   // LoginPage
   enterBattle: 'Entrar na Batalha',

@@ -160,6 +160,12 @@ export interface LobbyDoc {
   sementeGuest: string | null;
   /** Passo 3: a revelação do host, conferida contra `compromissoHost`. */
   sementeHost: string | null;
+  /**
+   * Papel que sinalizou saída definitiva (`pagehide` com `persisted === false`),
+   * ou `null`. Custa uma escrita no encerramento e zero escritas durante a
+   * partida — nunca heartbeat.
+   */
+  saiu: 'p1' | 'p2' | null;
   /** uid de quem escreveu o último gameState (checado na recepção). */
   updatedBy?: string;
 }
@@ -217,6 +223,7 @@ export async function createLobby(
     compromissoHost,
     sementeGuest: null,
     sementeHost: null,
+    saiu: null,
   });
   batch.set(doc(db, 'lobbyCodes', code), {
     lobbyId: lobbyRef.id,
@@ -331,6 +338,7 @@ export async function testarEscritaDeSala(
     compromissoHost,
     sementeGuest: null,
     sementeHost: null,
+    saiu: null,
   });
 
   // A sala só é apagável pelo host (`firestore.rules`), então este `delete`
@@ -374,4 +382,23 @@ export async function closeLobby(lobbyId: string, code?: string): Promise<void> 
   batch.update(doc(db, 'lobbies', lobbyId), { status: 'finished' as LobbyStatus });
   if (code) batch.update(doc(db, 'lobbyCodes', code.toUpperCase()), { status: 'finished' as LobbyStatus });
   await batch.commit();
+}
+
+/**
+ * Sinaliza uma única vez que este participante saiu definitivamente da sala
+ * (aba fechada ou navegação definitiva no `pagehide`). Custa 1 escrita e não
+ * usa heartbeat periódico.
+ */
+export async function sinalizarSaida(lobbyId: string, papel: 'p1' | 'p2'): Promise<void> {
+  if (!db) return;
+  await updateDoc(doc(db, 'lobbies', lobbyId), { saiu: papel });
+}
+
+/**
+ * Limpa o sinal de saída quando o participante volta à sala (ex.: F5 / reload).
+ * Sem isto o aviso de abandono ficaria preso na tela do adversário após a volta.
+ */
+export async function limparSaida(lobbyId: string): Promise<void> {
+  if (!db) return;
+  await updateDoc(doc(db, 'lobbies', lobbyId), { saiu: null });
 }

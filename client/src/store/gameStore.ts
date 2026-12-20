@@ -14,6 +14,7 @@ import { carregarDeck, salvarDeck } from './deckStorage';
 import type { AnimationActor, AnimationType, EfeitoAtivo, ImpactoVisual } from './animationActions';
 import { agendarAtaque, agendarEfeitoDeCarta } from './animationActions';
 import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta } from '../art/efeitoMap';
+import type { SituacaoDoAdversario } from '../hooks/abandonoDoAdversario';
 
 /**
  * Chave única do `persist` no `localStorage`. Exportada para que a rede de
@@ -111,6 +112,14 @@ export interface GameStore extends GameState {
   myRole: 'p1' | 'p2' | null;
   isPvP: boolean;
   isMatchStarted: boolean;
+  /** Estado de VISTA: aviso quando o adversário some no PvP. Fora do `persist`. */
+  situacaoAdversario: SituacaoDoAdversario;
+  /** Timestamp local de quando o jogador clicou em "Esperar" no aviso de abandono. */
+  esperaDeAbandonoEm: number;
+  setSituacaoAdversario: (situacao: SituacaoDoAdversario) => void;
+  esperarAdversario: () => void;
+  /** Encerra a partida PvP dando vitória local por abandono (ação explícita do jogador). */
+  encerrarPorAbandono: () => void;
   setLobbySession: (lobbyId: string, lobbyCode: string, myRole: 'p1' | 'p2') => void;
   setPlayerNames: (p1: string, p2: string) => void;
   setMatchStarted: (started: boolean) => void;
@@ -283,7 +292,30 @@ export const useGameStore = create<GameStore>()(
       myRole: null,
       isPvP: false,
       isMatchStarted: false,
-      setLobbySession: (lobbyId, lobbyCode, myRole) => set({ lobbyId, lobbyCode, myRole, isPvP: true, isMatchStarted: false }),
+      situacaoAdversario: 'presente',
+      esperaDeAbandonoEm: 0,
+      setSituacaoAdversario: (situacaoAdversario) => set({ situacaoAdversario }),
+      esperarAdversario: () => set({
+        situacaoAdversario: 'presente',
+        esperaDeAbandonoEm: Date.now(),
+      }),
+      encerrarPorAbandono: () => {
+        const state = get();
+        if (!state.isPvP || state.currentPhase === 'GAME_OVER' || !state.myRole) return;
+        set({
+          currentPhase: 'GAME_OVER',
+          winner: state.myRole,
+          winReason: 'abandon',
+          isTimerRunning: false,
+          situacaoAdversario: 'presente',
+          actionSeq: state.actionSeq + 1,
+          isResolving: false,
+        });
+      },
+      setLobbySession: (lobbyId, lobbyCode, myRole) => set({
+        lobbyId, lobbyCode, myRole, isPvP: true, isMatchStarted: false,
+        situacaoAdversario: 'presente', esperaDeAbandonoEm: 0,
+      }),
       setPlayerNames: (p1, p2) => set({ p1Name: p1, p2Name: p2 }),
       setMatchStarted: (started) => set({ isMatchStarted: started }),
       iniciarPartidaPvp: (semente) => set(state => ({
@@ -293,6 +325,8 @@ export const useGameStore = create<GameStore>()(
         sandboxMode: false,
         isVsAI: false,
         isAutoPlay: false,
+        situacaoAdversario: 'presente',
+        esperaDeAbandonoEm: 0,
         selectedHex: null,
         selectedCard: null,
         targetHex: null,
@@ -311,6 +345,8 @@ export const useGameStore = create<GameStore>()(
           myRole: null, 
           isPvP: false,
           isMatchStarted: false,
+          situacaoAdversario: 'presente',
+          esperaDeAbandonoEm: 0,
           logs: [],
           selectedHex: null,
           selectedCard: null,
@@ -893,6 +929,10 @@ const MOTIVO_DO_FIM: Record<WinReason, { en: string; pt: string }> = {
   surrender: {
     en: 'Surrendered.',
     pt: 'Rendição.',
+  },
+  abandon: {
+    en: 'The opponent left the match.',
+    pt: 'O adversário abandonou a partida.',
   },
 };
 

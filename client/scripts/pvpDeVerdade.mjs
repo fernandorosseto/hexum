@@ -329,6 +329,17 @@ try {
         'depois da ida e da volta, o tabuleiro é o MESMO nos dois clientes',
         `turno ${fimHost.turnNumber}/${fimGuest.turnNumber}`,
       );
+
+      // ── saída do adversário (Plano A) ──
+      // Fecha a aba do guest no meio do turno dele: o `pagehide` escreve
+      // `saiu: 'p2'` uma vez, e o host precisa enxergar `[data-abandono="saiu"]`.
+      await guest.page.screenshot({ path: 'client/arte/pvp-guest.png' }).catch(() => {});
+      await guest.page.close();
+      let hostViuSaida = true;
+      try {
+        await host.page.waitForSelector('[data-abandono="saiu"]', { timeout: TEMPO_LIMITE });
+      } catch { hostViuSaida = false; }
+      conta(hostViuSaida, 'ao fechar a aba do guest, o host vê o aviso de saída (`data-abandono="saiu"`)');
     }
   }
 
@@ -338,7 +349,9 @@ try {
     todosOsErros.slice(0, 4).join(' | ') || 'limpo');
 
   await host.page.screenshot({ path: 'client/arte/pvp-host.png' }).catch(() => {});
-  await guest.page.screenshot({ path: 'client/arte/pvp-guest.png' }).catch(() => {});
+  if (!guest.page.isClosed()) {
+    await guest.page.screenshot({ path: 'client/arte/pvp-guest.png' }).catch(() => {});
+  }
 } finally {
   await browser.close();
   preview.kill();

@@ -9,6 +9,7 @@ import { HowToPlay } from './ui/HowToPlay';
 import { SandboxUI } from './ui/SandboxUI';
 import { MainMenu } from './ui/MainMenu';
 import { GameOverUI } from './ui/GameOverUI';
+import { AvisoDeAbandono } from './ui/AvisoDeAbandono';
 import { LobbyPage } from './ui/LobbyPage';
 import { useBot } from './hooks/useBot';
 import { useMultiplayer } from './hooks/useMultiplayer';
@@ -201,6 +202,7 @@ function App() {
 
 
 
+      <AvisoDeAbandono />
       {phase === 'GAME_OVER' && <GameOverUI />}
 
       {/* CAMADA 6: FABs Mobile — Stack vertical no canto direito.
