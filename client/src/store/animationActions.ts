@@ -189,8 +189,12 @@ export const agendarEfeitoDeCarta = (
     playerId?: string;
     marcadas?: Record<string, AnimationType>;
     impactos?: Record<string, ImpactoVisual>;
-    /** Atraso (em ms base) até o feitiço tocar o alvo e disparar o dano visual. */
+    /** Atraso padrão (em ms base) até o feitiço tocar o alvo e disparar o dano visual. */
     atrasoDeImpactoMs?: number;
+    /** Atraso individual por peça (ex.: Chuva de Meteoros atingindo cada casa em tempos distintos). */
+    atrasosPorPecaMs?: Record<string, number>;
+    /** Duração total da apresentação visual (padrão: `DURACAO.feitico`). */
+    duracaoMs?: number;
   } = {},
 ) => {
   if (!ANIMACOES_LIGADAS) {
@@ -200,49 +204,82 @@ export const agendarEfeitoDeCarta = (
 
   const marcadas = extras.marcadas ?? {};
   const impactos = extras.impactos ?? {};
-  const temMarcadas = Object.keys(marcadas).length > 0;
-  const temImpactos = Object.keys(impactos).length > 0;
-  const atraso = extras.atrasoDeImpactoMs ?? 0;
+  const atrasosPorPeca = extras.atrasosPorPecaMs;
+  const idsAfetados = Array.from(new Set([...Object.keys(marcadas), ...Object.keys(impactos)]));
+  const atrasoPadrao = extras.atrasoDeImpactoMs ?? 0;
+  const duracaoVisual = extras.duracaoMs ?? DURACAO.feitico;
+  const efeitoBase: EfeitoAtivo = {
+    desenho,
+    alvos,
+    de: extras.de,
+    playerId: extras.playerId,
+    ...(extras.duracaoMs ? { duracaoMs: extras.duracaoMs } : {}),
+  };
 
-  if (atraso > 0 && (temMarcadas || temImpactos)) {
-    // Fase 1: o feitiço chega (raio descendo / meteoro caindo). Peças vivas
-    // seguram o HP visual anterior e corpos esperam o toque antes de tombar.
+  let maiorAtraso = atrasoPadrao;
+  const temAtraso = idsAfetados.some(id => (atrasosPorPeca?.[id] ?? atrasoPadrao) > 0);
+
+  if (temAtraso && idsAfetados.length > 0) {
+    // Fase 1: o feitiço começa a chegar. Cada peça segura seu HP visual anterior
+    // e espera o próprio instante de toque antes de piscar, recuar ou tombar.
     const pendentes: Record<string, ImpactoVisual> = {};
     for (const [id, imp] of Object.entries(impactos)) {
       pendentes[id] = { ...imp, atingido: false };
     }
     set({
-      efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId },
+      efeitoAtivo: efeitoBase,
       animatingUnits: {},
       impactosVisuais: pendentes,
     });
 
-    // Fase 2: o feitiço toca a peça — agora disparam Lampejo, Baque, recuo,
-    // `-N`, atualização do HP no badge e a queda de morte.
-    setTimeout(() => {
-      const ativos: Record<string, ImpactoVisual> = {};
-      for (const [id, imp] of Object.entries(impactos)) {
-        ativos[id] = { ...imp, atingido: true };
-      }
-      set({
-        ...(temMarcadas ? { animatingUnits: marcadas } : {}),
-        ...(temImpactos ? { impactosVisuais: ativos } : {}),
-      });
-      if (temMarcadas) {
-        setTimeout(() => set({ animatingUnits: {} }), dur(DURACAO.impacto));
-      }
-    }, dur(atraso));
+    // Agrupa peças que compartilham o mesmo atraso (ex.: Cadeia de Relâmpagos)
+    // ou agenda individualmente (ex.: Chuva de Meteoros, uma casa por vez).
+    const porAtraso = new Map<number, string[]>();
+    for (const id of idsAfetados) {
+      const atraso = atrasosPorPeca?.[id] ?? atrasoPadrao;
+      if (atraso > maiorAtraso) maiorAtraso = atraso;
+      const lista = porAtraso.get(atraso);
+      if (lista) lista.push(id);
+      else porAtraso.set(atraso, [id]);
+    }
+
+    // Fase 2: no instante exato em que o efeito toca cada peça (ou grupo),
+    // dispara Lampejo, Baque, recuo, `-N`, troca de HP e queda de morte só nela.
+    for (const [atraso, ids] of porAtraso.entries()) {
+      setTimeout(() => {
+        set((s) => {
+          const proxAnim = { ...s.animatingUnits };
+          const proxImp = { ...s.impactosVisuais };
+          for (const id of ids) {
+            if (marcadas[id]) proxAnim[id] = marcadas[id];
+            if (impactos[id]) proxImp[id] = { ...impactos[id], atingido: true };
+          }
+          return { animatingUnits: proxAnim, impactosVisuais: proxImp };
+        });
+
+        const idsMarcados = ids.filter(id => marcadas[id]);
+        if (idsMarcados.length > 0) {
+          setTimeout(() => {
+            set((s) => {
+              const proxAnim = { ...s.animatingUnits };
+              for (const id of idsMarcados) delete proxAnim[id];
+              return { animatingUnits: proxAnim };
+            });
+          }, dur(DURACAO.impacto));
+        }
+      }, dur(atraso));
+    }
   } else {
     set({
-      efeitoAtivo: { desenho, alvos, de: extras.de, playerId: extras.playerId },
-      ...(temMarcadas ? { animatingUnits: marcadas } : {}),
-      ...(temImpactos ? { impactosVisuais: impactos } : {}),
+      efeitoAtivo: efeitoBase,
+      ...(Object.keys(marcadas).length > 0 ? { animatingUnits: marcadas } : {}),
+      ...(Object.keys(impactos).length > 0 ? { impactosVisuais: impactos } : {}),
     });
   }
 
-  setTimeout(() => set({ efeitoAtivo: null }), dur(DURACAO.feitico));
+  setTimeout(() => set({ efeitoAtivo: null }), dur(duracaoVisual));
   setTimeout(
     () => set({ animatingUnits: {}, dyingUnits: {}, impactosVisuais: {} }),
-    dur(Math.max(DURACAO.feitico, atraso + DURACAO.morte)),
+    dur(Math.max(duracaoVisual, maiorAtraso + DURACAO.morte)),
   );
 };

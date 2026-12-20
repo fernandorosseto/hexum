@@ -12,4 +12,6 @@ export { DanoFlutuante } from './DanoFlutuante';
 export { Corte } from './Corte';
 export { Projetil } from './Projetil';
 export { Conjuracao } from './Conjuracao';
+export { ChuvaDeMeteoros } from './ChuvaDeMeteoros';
+export { BrilhoDeBorda } from './BrilhoDeBorda';
 export { VeuDeNevoa } from './VeuDeNevoa';

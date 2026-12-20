@@ -63,9 +63,13 @@ export const UnitSprite: React.FC<Props> = ({
   }
 
   const sofrendoDano = animation === 'damaged' || animation === 'lightning';
-  // Segura o número antigo no badge durante o voo do golpe (só em peças vivas:
-  // corpos já mostram 0 na camada de morte) para o HP cair junto com o impacto.
-  const hpExibido = impacto && !impacto.atingido && unit.hp > 0 ? impacto.hpAntes : unit.hp;
+  // Segura o HP antigo no badge até o instante em que o golpe/feitiço toca a
+  // peça — inclusive em golpes letais (em que `dyingUnits` já entra com `hp: 0`
+  // no store), evitando que o coração zere antes de o raio/corte encostar.
+  // A guarda `impacto.hpAntes > 0` (em vez de `unit.hp > 0`) protege o PvP
+  // remoto (`triggerRemoteVfx`), onde `hpAntes` vem como 0 por já chegarmos com
+  // o snapshot final e uma peça viva não deve piscar 0 durante o golpe.
+  const hpExibido = impacto && !impacto.atingido && impacto.hpAntes > 0 ? impacto.hpAntes : unit.hp;
   const recuoStyle = sofrendoDano && ANIMACOES_LIGADAS ? estiloDeRecuo(impacto?.de, unit.position) : undefined;
 
   if (unit.unitClass === 'Estrutura') {
