@@ -591,6 +591,11 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 - **Regras e cartas:** [`GDD_Mecanicas.md`](./GDD_Mecanicas.md).
 - **Arquitetura:** [`TDD_Arquitetura.md`](./TDD_Arquitetura.md).
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
+- **O que falta para LANÇAR:** [`Plano_Lancamento.md`](./Plano_Lancamento.md)
+  — as quatro tarefas que um desconhecido encontra na primeira partida
+  (adversário que some, atualizar a página, tela branca, o `index.html` de sete
+  linhas), cada uma com o arquivo, a linha e o porquê. Autossuficiente de
+  propósito: foi escrito para ser executado por quem chega sem contexto.
 - **Como pôr o PvP no ar:** [`PvP.md`](./PvP.md) — o passo a passo operacional
   (projeto no Firebase, login anônimo, publicar as regras, variáveis no deploy)
   e a tabela sintoma → causa → onde consertar.
