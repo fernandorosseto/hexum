@@ -45,19 +45,46 @@ function conta(ok, texto, detalhe = '') {
 
 // ── o servidor ────────────────────────────────────────────
 async function subirPreview() {
-  const proc = spawn('npm', ['run', 'preview', '--workspace', 'client', '--', '--port', '4173'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const ate = Date.now() + 30_000;
+  // `--host 127.0.0.1` não é zelo: sem ele o Vite escuta em `localhost`, e
+  // `localhost` NÃO quer dizer a mesma coisa em toda máquina. Onde há IPv6 (o
+  // runner do GitHub) ele resolve para `::1`; onde não há (o contêiner em que
+  // isto foi escrito) resolve para `127.0.0.1`. O `fetch` abaixo bate num
+  // endereço fixo, então numa das duas máquinas os dois lados falavam de
+  // lugares diferentes — e o teste passava aqui e estourava lá. Com o endereço
+  // CRAVADO, quem sobe e quem procura concordam em qualquer lugar.
+  const proc = spawn(
+    'npm',
+    ['run', 'preview', '--workspace', 'client', '--', '--port', '4173', '--host', '127.0.0.1'],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+
+  // E a saída do filho é GUARDADA. Ela era canalizada e jogada fora, então
+  // "o preview não subiu" era tudo o que se sabia: foi preciso baixar o log do
+  // CI para descobrir que a mensagem que explicava o caso nunca tinha sido
+  // impressa. Ler os canos também impede o filho de travar quando o buffer do
+  // sistema enche, que é a outra metade do mesmo descuido.
+  let saida = '';
+  proc.stdout.on('data', pedaco => { saida += pedaco; });
+  proc.stderr.on('data', pedaco => { saida += pedaco; });
+
+  // 60s e não 30: um runner frio é mais lento que esta máquina, e espera curta
+  // demais vira falha intermitente — que é pior que falha, porque não ensina.
+  const ate = Date.now() + 60_000;
   while (Date.now() < ate) {
+    // Morreu? Não adianta esperar os 60s para contar a mesma história.
+    if (proc.exitCode !== null) break;
     try {
       const r = await fetch(URL_BASE);
       if (r.ok) return proc;
     } catch { /* ainda subindo */ }
     await espera(300);
   }
+
   proc.kill();
-  throw new Error('o preview não subiu em 30s');
+  throw new Error(
+    `o preview não respondeu em ${URL_BASE} (saiu com ${proc.exitCode ?? 'nada'})\n`
+    + `--- saída do preview ---\n${saida.trim() || '(silêncio)'}`,
+  );
 }
 
 // ── um jogador ────────────────────────────────────────────

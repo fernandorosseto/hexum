@@ -397,6 +397,16 @@ metade destes defeitos de volta uma segunda vez.
   deriva do original sem ninguém notar. E ela não escreve no índice de
   códigos: a regra de `lobbyCodes` proíbe `delete`, então uma sonda que o
   criasse deixaria lixo a cada clique.
+- **`LOCALHOST` NÃO QUER DIZER A MESMA COISA EM TODA MÁQUINA**, e **cano
+  canalizado tem que ser LIDO**. Sem `--host`, o Vite escuta em `localhost` e
+  quem resolve o nome é o sistema: `::1` onde há IPv6 (o runner do GitHub),
+  `127.0.0.1` onde não há (este contêiner). O `pvpDeVerdade.mjs` procurava num
+  endereço cravado, então o teste passava aqui e estourava no CI — e a
+  mensagem era "o preview não subiu em 30s", porque a saída do filho era
+  canalizada e descartada: **zero** linhas do preview em 517 de log. Quem sobe
+  um processo DIZ o endereço (`--host 127.0.0.1`) e LÊ o que ele fala, pondo
+  isso na mensagem de erro. Cano não lido também trava o filho quando o buffer
+  enche. Teste que só roda numa máquina está testando a máquina junto.
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
 - **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** — `GIRO_DO_TABULEIRO` em
