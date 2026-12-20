@@ -1460,3 +1460,60 @@ ficou invisível não por ser silencioso, mas por ser silencioso *para quem
 precisava saber*. Quem jogava via um `console.error`; quem esperava a jogada não
 via nada. Hoje a sala diz o motivo em palavras (§4, "o PvP diz por que não dá"),
 e o motivo também vai para o console — nessa ordem.
+
+---
+
+## O `localhost` que não é o mesmo em toda máquina (Fase 7.17)
+
+O `npm run pvp` entrou no CI e **falhou na primeira execução**, com uma frase
+que não ensinava nada: *"o preview não subiu em 30s"*.
+
+A montagem toda tinha dado certo — `npm ci`, o Playwright instalado fora da
+árvore, o Chromium baixado, o build de emulador pronto em 348 ms. O que não
+subiu foi o servidor de pré-visualização. E ele subia aqui, todas as vezes.
+
+O `subirPreview` fazia duas coisas e errava as duas:
+
+```js
+spawn('npm', ['run','preview','--workspace','client','--','--port','4173'], {
+  stdio: ['ignore', 'pipe', 'pipe'],   // canalizado, e NUNCA lido
+});
+// ...
+const r = await fetch('http://127.0.0.1:4173/');
+```
+
+**Primeiro: `localhost` não quer dizer a mesma coisa em toda máquina.** Sem
+`--host`, o Vite escuta em `localhost`, e quem resolve esse nome é o sistema.
+No runner do GitHub, que tem IPv6, ele vira `::1`; no contêiner em que o script
+foi escrito, que **não** tem (o emulador do Firestore avisa isso toda vez:
+`EAFNOSUPPORT ::1:8080`), vira `127.0.0.1`. O `fetch` procurava num endereço
+cravado. Numa das duas máquinas, quem sobe e quem procura falavam de lugares
+diferentes — e o teste passava aqui exatamente porque aqui o IPv6 não existe.
+
+É a mesma família de erro do giro do tabuleiro (Fase 7.10): a letra não mudou,
+mudou o que ela significa na outra máquina.
+
+**Segundo, e pior: a saída do filho era canalizada e jogada fora.** `stdio:
+'pipe'` sem ninguém lendo o cano. O Vite imprime o endereço em que escuta na
+primeira linha — a resposta estava sendo escrita e descartada no mesmo
+instante. Foi preciso baixar o log do CI para descobrir que no log do CI não
+havia nada: **zero** linhas do preview em 517. Diagnóstico que depende de
+adivinhar não é diagnóstico.
+
+Cano canalizado e não lido tem ainda um terceiro defeito, latente: quando o
+buffer do sistema enche (64 kB), o filho **trava** escrevendo. Não foi o caso
+aqui, mas é o mesmo descuido esperando um processo mais falante.
+
+Consertado nos três pontos:
+
+- `--host 127.0.0.1` no `spawn`: o endereço passa a ser dito, não inferido, e
+  os dois lados concordam em qualquer máquina;
+- `stdout` e `stderr` acumulados e **impressos na mensagem de erro**, que agora
+  diz onde procurou, com que código o filho saiu e o que ele chegou a falar;
+- a espera sai de 30s para 60s e **desiste cedo se o processo morreu** — runner
+  frio é mais lento que esta máquina, e espera curta demais vira falha
+  intermitente, que é pior que falha porque não ensina.
+
+A lição que fica: **teste que só roda numa máquina está testando a máquina
+junto.** Foi para isso que ele entrou no CI — e ele provou o próprio valor na
+primeira execução, encontrando um defeito do próprio teste.

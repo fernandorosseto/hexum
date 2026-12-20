@@ -128,6 +128,25 @@ export const IconePergaminho: React.FC<IconeProps> = (p) => (
   </Casca>
 );
 
+/**
+ * Confere e Recusa — os dois sinais de estado da página `/status`.
+ *
+ * São FORMA, não cor: um V e um X sobrevivem a `grayscale(1)` e a quem não
+ * separa verde de vermelho, que é a regra do projeto para todo sinal. A cor
+ * vem junto por cima, mas não é ela que carrega a informação.
+ */
+export const IconeConfere: React.FC<IconeProps> = (p) => (
+  <Casca {...p} nome="confere">
+    <path d="M4 12.5 9.5 18 20 6" />
+  </Casca>
+);
+
+export const IconeRecusa: React.FC<IconeProps> = (p) => (
+  <Casca {...p} nome="recusa">
+    <path d="M6 6 18 18M18 6 6 18" />
+  </Casca>
+);
+
 /** Alerta — erro de formulário. É a FORMA que diz "algo deu errado". */
 export const IconeAlerta: React.FC<IconeProps> = (p) => (
   <Casca {...p} nome="alerta">

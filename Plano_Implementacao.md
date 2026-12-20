@@ -478,6 +478,36 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.17 A rede que não guardava nada, e a tela que diz o porquê — **FEITO**
+
+Duas lacunas de diagnóstico, nenhuma delas de regra de jogo.
+
+- **`npm run pvp` não estava no CI.** O teste que percorre o PvP inteiro — dois
+  navegadores, dois logins anônimos, acordo de semente, jogada de ida e volta —
+  existia desde a 7.16 e só rodava quando alguém lembrava de chamá-lo na mão.
+  Ou seja: o único caminho que exercita a REDE continuava sem rede. Agora é o
+  job `pvp-ponta-a-ponta`, a cada push. O Playwright é instalado fora da árvore
+  e achado por `NODE_PATH`, como no ambiente de desenvolvimento — ele não é
+  dependência daqui.
+- **`/status`** (`ui/StatusPage.tsx`). Os motivos já eram dado desde a 7.15,
+  mas só apareciam depois do clique, para quem estava jogando. Quem não
+  conseguia entrar tirava foto da tela. Agora a pessoa pergunta sozinha: as
+  credenciais estão no build, **com qual projeto do Firebase ele fala**, o
+  login anônimo entrou, e — atrás de um botão, porque escreve — se dá para
+  criar e apagar uma sala. O id do projeto é a linha que mais paga: apontar
+  para o projeto errado tem o mesmo sintoma de regra errada, e era o único
+  item que só se verificava abrindo o painel do deploy.
+
+A situação de cada linha é regra pura (`ui/statusDoSistema.ts`), como o
+`pvpSync.ts`; a tela é só desenho. A sonda de escrita mora em `firestore.ts`,
+ao lado de `createLobby`, e foi verificada contra o `firestore.rules`
+versionado: cria a sala e apaga.
+
+Dezenove testes novos. O **canário em produção foi recusado por ora**: dois
+Chromium num runner do GitHub também não são rede de verdade, e o que ele
+conferiria — credencial e regra publicada — é configuração, que não deriva
+sozinha. Volta à mesa quando houver jogadores que o dono não acompanha.
+
 ### 7.16 O PvP que nunca funcionou — **FEITO**
 
 O PvP tinha sala, código, tela de espera, `onSnapshot`, validação de snapshot e
