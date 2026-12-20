@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { StatusPage } from './ui/StatusPage.tsx'
+import { RedeDeSeguranca } from './ui/RedeDeSeguranca.tsx'
 import { ehRotaDeStatus } from './ui/rotaDeStatus.ts'
 import { aplicarModoDeAnimacao } from './art/motion.ts'
 import { aplicarTema } from './art/tema.ts'
@@ -53,7 +54,9 @@ if (import.meta.env.VITE_FIREBASE_EMULADOR === '1') {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      {ehRotaDeStatus(window.location.pathname) ? <StatusPage /> : <App />}
+      <RedeDeSeguranca>
+        {ehRotaDeStatus(window.location.pathname) ? <StatusPage /> : <App />}
+      </RedeDeSeguranca>
     </MotionConfig>
   </StrictMode>,
 )

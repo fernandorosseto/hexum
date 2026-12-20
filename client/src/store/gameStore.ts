@@ -15,6 +15,13 @@ import type { AnimationActor, AnimationType, EfeitoAtivo, ImpactoVisual } from '
 import { agendarAtaque, agendarEfeitoDeCarta } from './animationActions';
 import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta } from '../art/efeitoMap';
 
+/**
+ * Chave única do `persist` no `localStorage`. Exportada para que a rede de
+ * segurança (`RedeDeSeguranca`) apague a MESMA chave sem repetir o literal em
+ * dois lugares que sairiam de sincronia (§3.2 do CLAUDE.md).
+ */
+export const CHAVE_DO_ESTADO_PERSISTIDO = 'hexum-game-state-v2';
+
 /** Orçamento de tempo de cada jogador, em ms. Reexportado do motor: é regra de jogo. */
 export const MATCH_TIME_MS = MATCH_TIME_MS_RULE;
 
@@ -830,7 +837,7 @@ export const useGameStore = create<GameStore>()(
       }
     }),
     {
-      name: 'hexum-game-state-v2',
+      name: CHAVE_DO_ESTADO_PERSISTIDO,
       // Persistimos só a partida em si. Estado de navegação, sessão de lobby,
       // cronômetro e flags efêmeras voltavam do localStorage e reabriam telas
       // de PvP mortas depois de um reload.

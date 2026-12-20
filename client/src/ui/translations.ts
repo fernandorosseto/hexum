@@ -179,6 +179,15 @@ const en = {
   statusVoltar: 'Back to the game',
   statusTudoCerto: 'Everything checked out.',
 
+  // RedeDeSeguranca (ErrorBoundary)
+  erroInesperadoTitulo: 'Something went wrong',
+  erroInesperadoSubtitulo: 'The game hit an unexpected error and stopped rendering so it would not stay broken.',
+  erroDetalheRotulo: 'Technical detail',
+  erroRecarregar: 'Reload',
+  erroAbrirStatus: 'Open /status',
+  erroRecomecar: 'Reset saved state',
+  erroRecomecarDica: 'Clears the match saved in this browser and reloads. Use this if reloading keeps landing here.',
+
   // LoginPage
   enterBattle: 'Enter the Battle',
   joinCombat: 'Join the Combat',
@@ -401,6 +410,15 @@ const pt: Dicionario = {
   statusTestando: 'Testando…',
   statusVoltar: 'Voltar ao jogo',
   statusTudoCerto: 'Passou em tudo.',
+
+  // RedeDeSeguranca (ErrorBoundary)
+  erroInesperadoTitulo: 'Algo deu errado',
+  erroInesperadoSubtitulo: 'O jogo encontrou um erro inesperado e parou de desenhar a tela para não continuar quebrado.',
+  erroDetalheRotulo: 'Detalhe técnico',
+  erroRecarregar: 'Recarregar',
+  erroAbrirStatus: 'Abrir /status',
+  erroRecomecar: 'Recomeçar do zero',
+  erroRecomecarDica: 'Apaga a partida guardada neste navegador e recarrega. Use se recarregar continuar caindo aqui.',
 
   // LoginPage
   enterBattle: 'Entrar na Batalha',
