@@ -1,4 +1,4 @@
-import type { UnitClass } from 'shared';
+import { getHexNeighbors, isInsideBoard, type HexCoordinates, type UnitClass } from 'shared';
 // Import só de TIPO: este módulo é dado, não desenha nada e não carrega
 // componente nenhum. As variantes vivem com o componente que as desenha.
 import type { VarianteDeCorte } from '../animations/Corte';
@@ -74,7 +74,7 @@ export const EFEITO_PADRAO: Desenho = { tipo: 'corte', variante: 'lamina' };
  */
 export const EFEITO_DE_CARTA: Record<string, Desenho> = {
   spl_raio: { tipo: 'conjuracao', variante: 'raio' },
-  spl_meteoro: { tipo: 'conjuracao', variante: 'queda' },
+  spl_meteoro: { tipo: 'conjuracao', variante: 'meteoro' },
   spl_transfusao: { tipo: 'conjuracao', variante: 'elo' },
   spl_muralha: { tipo: 'conjuracao', variante: 'broto' },
   spl_raizes: { tipo: 'conjuracao', variante: 'broto' },
@@ -94,9 +94,38 @@ export const EFEITO_DE_CARTA: Record<string, Desenho> = {
  */
 export const ATRASO_IMPACTO_CONJURACAO: Partial<Record<VarianteDeConjuracao, number>> = {
   raio: 0.35,
+  meteoro: 0.38,
   queda: 0.5,
   elo: 0.15,
 };
+
+/** Fração de `duracaoMs` que cada meteoro leva cruzando o céu até tocar o solo. */
+export const METEORO_QUEDA_F = 0.38;
+
+/** Atraso (fração de `duracaoMs`) até o meteoro do vizinho `i` iniciar a queda. */
+export function atrasoInicioVizinhoMeteoro(indice: number): number {
+  return 0.1 + indice * 0.048;
+}
+
+/**
+ * Fração de `duracaoMs` em que o meteoro da casa `casa` toca o solo.
+ *
+ * Fonte única lida tanto por `ChuvaDeMeteoros` quanto por `combatActions`:
+ * garante que cada peça (epicentro e cada um dos vizinhos) só dispare
+ * `Lampejo`, `Baque`, recuo, `-N` e queda de HP no instante exato em que o
+ * SEU meteoro atinge aquela casa.
+ */
+export function fracaoImpactoMeteoroNaCasa(
+  epicentro: HexCoordinates,
+  casa: HexCoordinates,
+): number {
+  if (casa.q === epicentro.q && casa.r === epicentro.r) {
+    return METEORO_QUEDA_F;
+  }
+  const vizinhos = getHexNeighbors(epicentro).filter(isInsideBoard);
+  const idx = vizinhos.findIndex(v => v.q === casa.q && v.r === casa.r);
+  return idx >= 0 ? atrasoInicioVizinhoMeteoro(idx) + METEORO_QUEDA_F : METEORO_QUEDA_F;
+}
 
 /** O traço de ataque de uma classe, com reserva para classe desconhecida. */
 export function efeitoDeAtaque(classe: UnitClass | undefined): Desenho {

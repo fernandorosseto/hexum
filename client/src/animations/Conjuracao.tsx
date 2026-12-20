@@ -4,6 +4,7 @@ import type { HexCoordinates } from 'shared';
 import { hexToPixel, HEX_SIZE, GIRO_DO_TABULEIRO } from '../board/HexUtils';
 import { DURACAO, SUAVIZACAO, tempo } from '../art/motion';
 import { ESMALTE, LATAO, PEDRA, ANGULOS, pontosHexagono } from '../art/tokens';
+import { ChuvaDeMeteoros } from './ChuvaDeMeteoros';
 
 /**
  * A CONJURAÇÃO: cinco maneiras de um feitiço acontecer numa casa.
@@ -23,7 +24,7 @@ import { ESMALTE, LATAO, PEDRA, ANGULOS, pontosHexagono } from '../art/tokens';
  * explosão, ciano de gelo e verde de cura eram cinco paletas extras rodando
  * dentro de uma arte que tem duas tintas.
  */
-export type VarianteDeConjuracao = 'queda' | 'raio' | 'broto' | 'bencao' | 'elo';
+export type VarianteDeConjuracao = 'queda' | 'meteoro' | 'raio' | 'broto' | 'bencao' | 'elo';
 
 const RAIO_CASA = HEX_SIZE * 0.52;
 
@@ -46,6 +47,10 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem, duracaoMs 
   const centro = hexToPixel(alvo);
   // O hexágono do efeito é o da CASA, não o da marca: ele é desenhado em
   // cima dela e tem que assentar.
+
+  if (variante === 'meteoro') {
+    return <ChuvaDeMeteoros epicentro={alvo} duracaoMs={duracaoMs} />;
+  }
 
   if (variante === 'elo') {
     const de = hexToPixel(origem ?? alvo);
