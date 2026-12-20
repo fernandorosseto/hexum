@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
+import { StatusPage } from './ui/StatusPage.tsx'
+import { ehRotaDeStatus } from './ui/rotaDeStatus.ts'
 import { aplicarModoDeAnimacao } from './art/motion.ts'
 import { aplicarTema } from './art/tema.ts'
 import { aplicarCursores } from './art/cursores.ts'
@@ -43,10 +45,15 @@ if (import.meta.env.VITE_FIREBASE_EMULADOR === '1') {
 // `reducedMotion="user"` é o outro lado do mesmo interruptor: a biblioteca
 // corta transform e layout por conta própria e deixa a opacidade, então quem
 // pede menos movimento vê o efeito aparecer e sumir, sem o voo.
+// `/status` é diagnóstico, não jogo: ele responde POR QUE o online não está
+// dando, para a pessoa ler sozinha em vez de mandar print. Entra aqui, e não
+// no `App`, porque não tem nada a ver com `currentView` — e fica DENTRO do
+// mesmo `MotionConfig`, senão quem pede menos movimento veria a única tela do
+// jogo que ignora o pedido.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      <App />
+      {ehRotaDeStatus(window.location.pathname) ? <StatusPage /> : <App />}
     </MotionConfig>
   </StrictMode>,
 )

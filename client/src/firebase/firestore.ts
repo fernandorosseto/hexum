@@ -7,6 +7,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  deleteDoc,
   updateDoc,
   increment,
   collection,
@@ -294,6 +295,47 @@ export async function joinLobbyByCode(
 export async function revelarSemente(lobbyId: string, sementeHost: string): Promise<void> {
   if (!db) throw new Error(ERRO_SEM_FIREBASE);
   await updateDoc(doc(db, 'lobbies', lobbyId), { sementeHost });
+}
+
+/**
+ * A sonda da página `/status`: dá para criar e apagar uma sala?
+ *
+ * Mora AQUI, ao lado de `createLobby`, e não na página: o que ela precisa
+ * provar é que o documento que `createLobby` escreve passa pelas regras, e um
+ * molde copiado para outro arquivo deriva do original sem ninguém notar.
+ *
+ * Escreve só em `lobbies`, de propósito, e NÃO no índice de códigos. A regra
+ * de `lobbyCodes` proíbe `delete` — código apagado é código que pode ser
+ * reusado apontando para outra sala —, então uma sonda que criasse o índice
+ * deixaria lixo a cada clique. E `lobbies` é a mais restritiva das duas
+ * (`lobbyCodes` só pede estar autenticado), então é ela que vale testar: um
+ * código sem índice não deixa ninguém entrar, e some junto no `delete`.
+ */
+export async function testarEscritaDeSala(
+  hostId: string,
+  compromissoHost: string,
+): Promise<void> {
+  if (!db) throw new Error(ERRO_SEM_FIREBASE);
+
+  const ref = doc(collection(db, 'lobbies'));
+  await setDoc(ref, {
+    code: generateLobbyCode(),
+    hostId,
+    hostName: 'status',
+    guestId: null,
+    guestName: null,
+    status: 'waiting' as LobbyStatus,
+    createdAt: serverTimestamp(),
+    gameState: null,
+    updatedBy: hostId,
+    compromissoHost,
+    sementeGuest: null,
+    sementeHost: null,
+  });
+
+  // A sala só é apagável pelo host (`firestore.rules`), então este `delete`
+  // também prova que o `hostId` gravado é mesmo o desta sessão.
+  await deleteDoc(ref);
 }
 
 /**

@@ -54,3 +54,52 @@ jobs:
       # project id "demo-" e roda inteiramente offline.
       - name: Testar firestore.rules no emulador
         run: npm run test:rules
+
+  # ── O PvP inteiro, contra os emuladores ───────────────────
+  #
+  #  Este é o único job que percorre o caminho de REDE do PvP: dois navegadores
+  #  de verdade, dois logins anônimos diferentes, sala criada, código ditado,
+  #  acordo de semente, jogada de ida, turno passado, jogada de volta, e os dois
+  #  tabuleiros conferidos. `verify` roda o cliente sem rede e `regras-firestore`
+  #  roda o emulador sem cliente — no vão entre os dois morava o defeito que
+  #  deixou o PvP quebrado desde sempre (`undefined` em `gameState.winner`).
+  #
+  #  O teste já existia e só rodava quando alguém lembrava de chamá-lo na mão,
+  #  ou seja, não guardava nada.
+  pvp-ponta-a-ponta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # O emulador do Firestore roda sobre a JVM, igual ao job de regras.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # O Playwright fica FORA do projeto, de propósito, e é por isso que
+      # `pvpDeVerdade.mjs` o resolve com `createRequire` em vez de `import`:
+      # ele não é dependência daqui, e ninguém que só vai rodar teste de
+      # unidade precisa baixar um navegador. O ambiente de desenvolvimento faz
+      # exatamente isto — instalação fora da árvore, achada por NODE_PATH.
+      - name: Instalar o Playwright fora do projeto
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+
+      - name: Baixar o Chromium
+        run: |
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+
+      # Sobe Firestore + Auth com project id "demo-" e aplica o
+      # `firestore.rules` versionado — as MESMAS regras que vão para produção.
+      - name: Uma partida PvP inteira
+        run: npm run pvp

@@ -123,7 +123,26 @@ começa nos dois ao mesmo tempo.
 
 ## Quando não funcionar
 
-A sala **diz o motivo**. Cada frase corresponde a uma causa, e só uma:
+### Abra `/status` primeiro
+
+`https://<seu-site>/status` responde, linha por linha, onde está o problema —
+sem abrir o console e sem mandar print:
+
+- **Credenciais do Firebase** — estão neste build? Se faltam, ela lista quais.
+- **Projeto do Firebase** — mostra **com qual projeto este build fala**. Tem
+  que ser o mesmo onde você publicou as regras (passo 5) e ligou o login
+  anônimo (passo 2). Apontar para outro projeto tem exatamente o mesmo
+  sintoma de regra errada, e é o engano mais difícil de ver de fora.
+- **Login anônimo** — a sessão entrou de verdade?
+- **Criar e apagar uma sala** — atrás de um botão, porque escreve no banco.
+  Passou aqui, o PvP funciona.
+
+É também o que mandar para quem estiver com problema: "abre /status e me diz
+o que aparece" vale mais que uma foto da tela.
+
+### A sala também diz o motivo
+
+Cada frase corresponde a uma causa, e só uma:
 
 | O que a tela diz | O que é | Onde consertar |
 | --- | --- | --- |

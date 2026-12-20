@@ -27,6 +27,29 @@ const missing = REQUIRED_KEYS.filter(key => !firebaseConfig[key]);
 
 export const isFirebaseConfigured = missing.length === 0;
 
+/** `projectId` -> `VITE_FIREBASE_PROJECT_ID`. Era literal dentro do aviso. */
+function nomeDaVariavel(chave: string): string {
+  return `VITE_FIREBASE_${chave.replace(/[A-Z]/g, c => '_' + c).toUpperCase()}`;
+}
+
+/**
+ * As variáveis obrigatórias que faltam, com o nome que a pessoa digita no
+ * painel do deploy. A página `/status` lista isto; o aviso do console usa a
+ * mesma fonte, para não haver duas listas discordando.
+ */
+export const credenciaisFaltando: readonly string[] = missing.map(nomeDaVariavel);
+
+/**
+ * O projeto do Firebase com que ESTE build fala.
+ *
+ * É informação pública — vai dentro do bundle de qualquer jeito, e quem
+ * protege o banco são as regras, não ela. Mostrar na tela responde a pergunta
+ * que só se respondia abrindo o painel do deploy: "as variáveis apontam para o
+ * projeto onde eu publiquei as regras?". Apontar para outro projeto é
+ * indistinguível de regra errada pelo sintoma.
+ */
+export const projectIdConfigurado: string | null = firebaseConfig.projectId ?? null;
+
 /**
  * Falar com os EMULADORES locais em vez da nuvem.
  *
@@ -41,7 +64,7 @@ export const isFirebaseConfigured = missing.length === 0;
  * build de produção que caísse aqui falaria com `127.0.0.1` e pareceria
  * simplesmente "offline".
  */
-const usarEmulador = import.meta.env.VITE_FIREBASE_EMULADOR === '1';
+export const usarEmulador = import.meta.env.VITE_FIREBASE_EMULADOR === '1';
 
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
@@ -65,7 +88,7 @@ if (isFirebaseConfigured) {
   }
 } else {
   console.warn(
-    `⚠️ Firebase desativado — faltam as variáveis: ${missing.map(k => `VITE_FIREBASE_${k.replace(/[A-Z]/g, c => '_' + c).toUpperCase()}`).join(', ')}. ` +
+    `⚠️ Firebase desativado — faltam as variáveis: ${credenciaisFaltando.join(', ')}. ` +
     'O jogo roda normalmente offline (solo e sandbox); o PvP fica indisponível.'
   );
 }

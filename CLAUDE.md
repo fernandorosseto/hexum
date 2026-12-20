@@ -69,6 +69,19 @@ exatamente nesse vão. Precisa de Java e do Chromium do Playwright.
 e uma anônima, senão as duas pegam o mesmo login. O passo a passo de produção
 está em [`PvP.md`](./PvP.md).
 
+**O `npm run pvp` roda no CI, a cada push** (job `pvp-ponta-a-ponta`). Antes
+ele só rodava quando alguém lembrava de chamá-lo na mão, ou seja, não guardava
+nada: o teste que percorre o caminho inteiro existia e o caminho inteiro
+continuava sem rede. O Playwright é instalado FORA da árvore e achado por
+`NODE_PATH`, como no ambiente de desenvolvimento — ele não é dependência daqui,
+e quem só vai rodar teste de unidade não precisa baixar navegador.
+
+`/status` é a página de diagnóstico: abra `<url>/status` e ela responde, linha
+por linha, se as credenciais estão no build, COM QUAL projeto do Firebase ele
+fala, se o login anônimo entrou e — atrás de um botão — se dá para criar e
+apagar uma sala. É o que troca "manda um print" por "abre /status e me diz o
+que aparece".
+
 `npm run test:rules` sobe o emulador do Firestore (precisa de Java) com um
 project id `demo-`, aplica `firestore.rules` e verifica quem pode ler e escrever
 o quê. Roda offline e entra no CI.
@@ -131,6 +144,10 @@ client/src/
   ui/BotaoFlutuante.tsx    FAB do celular e barra do desktop
   ui/Tipografia.tsx        Titulo e Rotulo — ONDE a Cinzel pode aparecer
   ui/Girando.tsx           "carregando", em hexágono e não em círculo
+  ui/StatusPage.tsx        a rota `/status`: POR QUE o online não dá, para a
+                           pessoa ler sozinha em vez de mandar print
+  ui/statusDoSistema.ts    a situação de cada linha do /status, como regra pura
+  ui/rotaDeStatus.ts       o predicado da única rota — sem router
   assets/fontes/           Inter + Cinzel no repositório (OFL 1.1)
   scripts/folhaDeContato.mjs  `npm run arte` — a folha de contato, o olho
                            oficial do projeto (lê os glifos do código)
@@ -369,6 +386,17 @@ metade destes defeitos de volta uma segunda vez.
   `CHAVE_DO_MOTIVO` amarra motivo → frase num `Record` exaustivo: motivo novo
   não compila sem o seu texto nos dois idiomas. `catch {}` sem `err` aqui é
   defeito — o motivo também vai para o console.
+  **E a pessoa pode perguntar sozinha**, em `/status` (`ui/StatusPage.tsx`):
+  as duas primeiras linhas são de graça (leem configuração e sessão), e a
+  terceira ESCREVE no banco, então fica atrás de BOTÃO — um link de `/status`
+  passado para meia dúzia de pessoas não pode queimar cota a cada visita. A
+  situação de cada linha é regra pura (`ui/statusDoSistema.ts`), como o
+  `pvpSync.ts`; a tela é só desenho. A sonda de escrita mora em
+  `firestore.ts`, ao lado de `createLobby`, porque o que ela prova é que
+  AQUELE documento passa pelas regras — molde copiado para outro arquivo
+  deriva do original sem ninguém notar. E ela não escreve no índice de
+  códigos: a regra de `lobbyCodes` proíbe `delete`, então uma sonda que o
+  criasse deixaria lixo a cada clique.
 - **A MARCA SAI DE UM VETOR SÓ** (`art/marcaCaminhos.ts`). Não desenhe o
   favicon à mão: `npm run marca` o gera, e há teste comparando.
 - **O TABULEIRO É DE TOPO CHATO, EM TODA TELA** — `GIRO_DO_TABULEIRO` em
@@ -499,7 +527,8 @@ metade destes defeitos de volta uma segunda vez.
   enquanto o elemento se dimensiona pelo conteúdo — ele só transborda.
 - **O nó tem que poder ser lido pelo navegador**: `data-casa`, `data-dono`,
   `data-classe`, `data-carta`, `data-realce`, `data-efeito`, `data-variante`,
-  `data-corpo`, `data-detalhe`, `data-painel`. Atributo novo de estado entra nessa lista.
+  `data-corpo`, `data-detalhe`, `data-painel`, `data-verificacao`,
+  `data-situacao`. Atributo novo de estado entra nessa lista.
 - **Toda seleção precisa de saída.** Carta escolhida esconde a mão no celular,
   então o toque fora das casas larga a seleção, e carta sem nenhuma casa válida
   é largada depois da recusa — a recusa continua sendo dita (§3.5).
