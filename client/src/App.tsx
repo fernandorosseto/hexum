@@ -19,6 +19,7 @@ import { LoginPage } from './ui/LoginPage';
 import { useEffect } from 'react';
 import './index.css';
 import { Fundo } from './art/Fundo';
+import { BrilhoDeBorda } from './animations';
 import { LATAO, TIPO, ESPACO, VEU } from './art/tokens';
 import { varTema } from './art/tema';
 import { Rotulo } from './ui/Tipografia';
@@ -129,6 +130,7 @@ function App() {
 
       {/* CAMADA 0: Tabuleiro fullscreen (ocupa TODA a tela) */}
       <HexMap />
+      <BrilhoDeBorda />
       <ShortcutHelp />
       <HowToPlay />
 
