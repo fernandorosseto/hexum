@@ -1,10 +1,9 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { motion } from 'framer-motion';
 import type { HexCoordinates } from 'shared';
-import { hexToPixel, HEX_SIZE } from '../board/HexUtils';
+import { hexToPixel, HEX_SIZE, GIRO_DO_TABULEIRO } from '../board/HexUtils';
 import { DURACAO, SUAVIZACAO, tempo } from '../art/motion';
-import { LATAO, ANGULOS, pontosHexagono } from '../art/tokens';
-import { GIRO_DO_TABULEIRO } from '../board/HexUtils';
+import { ESMALTE, LATAO, PEDRA, ANGULOS, pontosHexagono } from '../art/tokens';
 
 /**
  * A CONJURAÇÃO: cinco maneiras de um feitiço acontecer numa casa.
@@ -28,8 +27,8 @@ export type VarianteDeConjuracao = 'queda' | 'raio' | 'broto' | 'bencao' | 'elo'
 
 const RAIO_CASA = HEX_SIZE * 0.52;
 
-/** O risco do relâmpago, do alto da tela até a casa. */
-const RISCO = `M 18,${-HEX_SIZE * 5} L -22,${-HEX_SIZE * 2.2} L 16,${-HEX_SIZE * 1.4} L -12,0`;
+/** Traçado principal do relâmpago clássico (cai do alto até o centro da peça). */
+const RAIO_PRINCIPAL = '0,-400 -8,-330 18,-270 -18,-200 10,-140 -28,-70 0,0';
 
 interface Props {
   variante: VarianteDeConjuracao;
@@ -41,6 +40,9 @@ interface Props {
 }
 
 export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem, duracaoMs = DURACAO.feitico }) => {
+  // ID único por instância: a Cadeia de Relâmpagos pode desenhar dois raios ao
+  // mesmo tempo no mesmo SVG sem colidir o `<filter>` do brilho.
+  const brilhoRaioId = useId();
   const centro = hexToPixel(alvo);
   // O hexágono do efeito é o da CASA, não o da marca: ele é desenhado em
   // cima dela e tem que assentar.
@@ -90,15 +92,130 @@ export const Conjuracao: React.FC<Props> = ({ variante, alvo, origem, duracaoMs 
       )}
 
       {variante === 'raio' && (
-        // O raio desce do topo até a peça nos primeiros 35% (onde dispara o
-        // impacto visual na peça) e estala no contato antes de apagar.
-        <motion.path
-          d={RISCO} fill="none" stroke={LATAO.claro} strokeWidth={9}
-          strokeLinecap="round" strokeLinejoin="round"
-          initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: [0, 1, 1, 1, 1], opacity: [0, 1, 0.25, 1, 0] }}
-          transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.queda, times: [0, 0.35, 0.5, 0.65, 1] }}
-        />
+        // Modelo clássico da Cadeia de Relâmpagos (pré-7.7) adaptado aos tokens
+        // oficiais (`ESMALTE.p1` + `PEDRA[50]`), `useId()` e `tempo(duracaoMs)`:
+        // o tronco desce nos primeiros 35% (onde dispara o impacto na peça) e
+        // libera ramos, halos e faíscas sincronizados com `?lento=N`.
+        <motion.g
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 0.2, 0.95, 0] }}
+          transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.golpe, times: [0, 0.16, 0.32, 0.46, 1] }}
+        >
+          <defs>
+            <filter id={brilhoRaioId} x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="5" result="blur" />
+              <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            </filter>
+          </defs>
+
+          {/* 1. Brilho externo azul elétrico */}
+          <motion.polyline
+            points={RAIO_PRINCIPAL}
+            fill="none"
+            stroke={ESMALTE.p1.base}
+            strokeWidth={14}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ filter: `url(#${brilhoRaioId})` }}
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: [0, 1, 1, 1, 1], opacity: [0, 0.72, 0.25, 0.65, 0] }}
+            transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.queda, times: [0, 0.35, 0.5, 0.65, 1] }}
+          />
+
+          {/* 2. Núcleo branco de alta intensidade */}
+          <motion.polyline
+            points={RAIO_PRINCIPAL}
+            fill="none"
+            stroke={PEDRA[50]}
+            strokeWidth={4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: [0, 1, 1, 1, 1], opacity: [0, 1, 0.7, 1, 0] }}
+            transition={{ duration: tempo(duracaoMs), ease: SUAVIZACAO.queda, times: [0, 0.36, 0.5, 0.68, 1] }}
+          />
+
+          {/* 3. Ramificações elétricas secundárias */}
+          <motion.polyline
+            points="18,-270 38,-240 28,-210 45,-185"
+            fill="none"
+            stroke={ESMALTE.p1.claro}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ filter: `url(#${brilhoRaioId})` }}
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: [0, 0.85, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.12), duration: tempo(duracaoMs * 0.36) }}
+          />
+          <motion.polyline
+            points="-18,-200 -40,-170 -30,-140 -48,-115"
+            fill="none"
+            stroke={ESMALTE.p1.claro}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ filter: `url(#${brilhoRaioId})` }}
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: [0, 0.85, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.16), duration: tempo(duracaoMs * 0.36) }}
+          />
+          <motion.polyline
+            points="-28,-70 -48,-45 -38,-20"
+            fill="none"
+            stroke={ESMALTE.p1.claro}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: [0, 0.75, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.2), duration: tempo(duracaoMs * 0.3) }}
+          />
+
+          {/* 4. Halos de impacto no chão (abrem no contato, 33% da duração) */}
+          <motion.circle
+            cx={0} cy={0} r={30}
+            fill="none"
+            stroke={ESMALTE.p1.claro}
+            strokeWidth={4}
+            style={{ filter: `url(#${brilhoRaioId})` }}
+            initial={{ scale: 0.1, opacity: 0 }}
+            animate={{ scale: [0.1, 1.6], opacity: [0.95, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.33), duration: tempo(duracaoMs * 0.58), ease: SUAVIZACAO.sopro }}
+          />
+          <motion.circle
+            cx={0} cy={0} r={18}
+            fill="none"
+            stroke={PEDRA[50]}
+            strokeWidth={2}
+            initial={{ scale: 0.1, opacity: 0 }}
+            animate={{ scale: [0.1, 1.3], opacity: [1, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.33), duration: tempo(duracaoMs * 0.48), ease: SUAVIZACAO.sopro }}
+          />
+
+          {/* 5. Faíscas de impacto */}
+          <motion.line
+            x1={0} y1={0} x2={-30} y2={-25}
+            stroke={ESMALTE.p1.claro} strokeWidth={2.5} strokeLinecap="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: [1, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.34), duration: tempo(duracaoMs * 0.42) }}
+          />
+          <motion.line
+            x1={0} y1={0} x2={30} y2={-25}
+            stroke={PEDRA[50]} strokeWidth={2.5} strokeLinecap="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: [1, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.33), duration: tempo(duracaoMs * 0.45) }}
+          />
+          <motion.line
+            x1={0} y1={0} x2={0} y2={-45}
+            stroke={ESMALTE.p1.claro} strokeWidth={3} strokeLinecap="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: [1, 0] }}
+            transition={{ delay: tempo(duracaoMs * 0.35), duration: tempo(duracaoMs * 0.38) }}
+          />
+        </motion.g>
       )}
 
       {variante === 'broto' && (
