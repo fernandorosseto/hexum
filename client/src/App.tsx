@@ -26,7 +26,7 @@ import './index.css';
 import { Fundo } from './art/Fundo';
 import { BrilhoDeBorda } from './animations';
 import { LATAO, TIPO, ESPACO, VEU } from './art/tokens';
-import { varTema } from './art/tema';
+import { varTema, aplicarIdioma } from './art/tema';
 import { Rotulo } from './ui/Tipografia';
 import { BotaoFlutuante } from './ui/BotaoFlutuante';
 import { IconeTeclado } from './art/Icone';
@@ -197,7 +197,7 @@ function App() {
   }, [currentView, sandboxMode]);
 
   useEffect(() => {
-    document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en';
+    aplicarIdioma(language);
   }, [language]);
 
   if (loading) {

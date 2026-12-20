@@ -140,3 +140,35 @@ export function faviconSvg(pedra: string, latao: { claro: string; escuro: string
 </svg>
 `;
 }
+
+/**
+ * O MANIFESTO PWA (`client/public/manifest.webmanifest`), gerado da mesma
+ * fonte de tokens (`PEDRA[900]`). Aparência em dois lugares é aparência que
+ * diverge: `npm run marca` escreve este arquivo e `art/marca.test.ts` cobra
+ * que ele bata com o token.
+ */
+export function manifestoDaMarca(corDeFundo: string): string {
+  const manifesto = {
+    name: 'Hexum',
+    short_name: 'Hexum',
+    description: 'Jogo de estratégia tática por turnos em tabuleiro hexagonal de 37 casas.',
+    start_url: '/',
+    display: 'standalone',
+    background_color: corDeFundo,
+    theme_color: corDeFundo,
+    icons: [
+      {
+        src: '/favicon.svg',
+        sizes: 'any',
+        type: 'image/svg+xml',
+        purpose: 'any',
+      },
+      {
+        src: '/apple-touch-icon.png',
+        sizes: '180x180',
+        type: 'image/png',
+      },
+    ],
+  };
+  return `${JSON.stringify(manifesto, null, 2)}\n`;
+}
