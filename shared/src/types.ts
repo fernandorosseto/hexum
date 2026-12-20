@@ -107,7 +107,7 @@ export interface Unit {
 export type Phase = 'DRAW_PHASE' | 'MAIN_PHASE' | 'END_PHASE' | 'GAME_OVER';
 
 /** Motivo do fim da partida. */
-export type WinReason = 'king' | 'deckout' | 'surrender' | 'timeout';
+export type WinReason = 'king' | 'deckout' | 'surrender' | 'timeout' | 'abandon';
 
 export interface PlayerState {
   id: string;

@@ -42,6 +42,17 @@ export function aplicarTema(nome: NomeDeTema = TEMA, doc: Document = document): 
   raiz.setProperty('--corte-altura', `${(PERNA_DO_CORTE * CORTE_TAN).toFixed(2)}px`);
 }
 
+/**
+ * Sincroniza `<html lang>` com o idioma ativo do jogo.
+ *
+ * O `index.html` permanece com `lang="en"` (o idioma-fonte do dicionário), e
+ * este ponto único ajusta o documento em tempo de execução tanto no arranque
+ * quanto ao trocar o idioma no menu (Plano D4).
+ */
+export function aplicarIdioma(idioma: 'en' | 'pt', doc: Document = document): void {
+  doc.documentElement.lang = idioma === 'pt' ? 'pt-BR' : 'en';
+}
+
 /** A perna horizontal padrão do corte, em px. */
 export const PERNA_DO_CORTE = 16;
 

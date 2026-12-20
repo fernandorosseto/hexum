@@ -16,6 +16,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
 import { useGameStore } from '../store/gameStore';
 import { createLobby, joinLobbyByCode, subscribeToLobby, revelarSemente } from '../firebase/firestore';
+import { guardarSementeHost, lerSementeHost, apagarSementeHost } from '../firebase/sementeLocal';
 import { situacaoDoAcordo, type MotivoDeQuebra } from '../firebase/acordoDeSala';
 import { isFirebaseConfigured } from '../firebase/firebaseConfig';
 import { disponibilidadeDoPvp, motivoDaFalha, CHAVE_DO_MOTIVO } from '../firebase/diagnosticoPvp';
@@ -70,8 +71,23 @@ export const LobbyPage: React.FC = () => {
   // havia o que tentar de novo.
   const indisponivel = disponibilidadeDoPvp(isFirebaseConfigured, sessaoReal);
 
-  // Limpa qualquer sessão PvP anterior no início para evitar estados residuais
+  // Limpa qualquer sessão PvP anterior no início para evitar estados residuais,
+  // EXCETO quando viemos de uma retomada pós-F5 de uma sala ainda em acordo
+  // (`retomandoAcordo === true` — Plano B3).
   useEffect(() => {
+    const estado = useGameStore.getState();
+    if (estado.retomandoAcordo && estado.lobbyId && estado.myRole) {
+      if (estado.myRole === 'p1') {
+        sementeHostRef.current = lerSementeHost(estado.lobbyId);
+      }
+      jaRevelou.current = false;
+      compromissoFixado.current = null;
+      setRoomCode(estado.lobbyCode ?? '');
+      setPapelNaEspera(estado.myRole);
+      setWaitingLobbyId(estado.lobbyId);
+      useGameStore.setState({ retomandoAcordo: false });
+      return;
+    }
     clearLobbySession();
   }, [clearLobbySession]);
 
@@ -88,6 +104,9 @@ export const LobbyPage: React.FC = () => {
       const compromisso = await compromissoDe(semente);
       compromissoFixado.current = compromisso;
       const { lobbyId, code } = await createLobby(user.uid, displayName, compromisso);
+      // Guarda a metade do host no `localStorage` para sobreviver a um F5 antes
+      // de o guest entrar / de o host revelar (Plano B3). Apagada ao iniciar.
+      guardarSementeHost(lobbyId, semente);
 
       setRoomCode(code);
       setPapelNaEspera('p1');
@@ -145,6 +164,7 @@ export const LobbyPage: React.FC = () => {
 
         // Pronto: os dois lados montam a MESMA partida da mesma semente, e
         // nada de estado de jogo precisou atravessar a rede.
+        apagarSementeHost(waitingLobbyId);
         setPlayerNames(lobby.hostName, lobby.guestName || 'Player 2');
         iniciarPartidaPvp(passo.semente);
         unsub();
@@ -189,6 +209,7 @@ export const LobbyPage: React.FC = () => {
   };
 
   const handleBack = () => {
+    if (waitingLobbyId) apagarSementeHost(waitingLobbyId);
     clearLobbySession();
     setCurrentView('MENU');
   };

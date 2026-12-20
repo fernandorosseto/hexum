@@ -19,7 +19,8 @@
 // ============================================================
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useGameStore, type Difficulty } from '../store/gameStore';
+import { useGameStore, CHAVE_DO_ESTADO_PERSISTIDO, type Difficulty } from '../store/gameStore';
+import { CHAVE_DO_DESCARTE } from '../hooks/retomadaDePvp';
 import { useAuth } from '../hooks/useAuth';
 import { isFirebaseConfigured } from '../firebase/firebaseConfig';
 import { disponibilidadeDoPvp } from '../firebase/diagnosticoPvp';
@@ -32,7 +33,7 @@ import { Abas } from './Abas';
 import { Rotulo } from './Tipografia';
 import { MarcaAtaque } from '../art/Marca';
 import {
-  IconeOficina, IconeDupla, IconeBaralho, IconeLivro, IconeCarta, IconeSair,
+  IconeOficina, IconeDupla, IconeBaralho, IconeLivro, IconeCarta, IconeSair, IconeAlerta, IconeRecusa,
 } from '../art/Icone';
 import { corteCss, LATAO, PEDRA, TIPO, ESPACO, ELEVACAO, RAIO } from '../art/tokens';
 import { varTema } from '../art/tema';
@@ -150,7 +151,7 @@ const UserAvatar: React.FC<{ user: ReturnType<typeof useAuth>['user'] }> = ({ us
                   onClick={async () => {
                     useGameStore.getState().resetGame();
                     useGameStore.getState().setCurrentView('MENU');
-                    localStorage.removeItem('hexum-game-state-v2');
+                    localStorage.removeItem(CHAVE_DO_ESTADO_PERSISTIDO);
                     await logout();
                     setOpen(false);
                   }}
@@ -224,7 +225,7 @@ const DifficultyPicker: React.FC = () => {
 };
 
 export const MainMenu: React.FC = () => {
-  const { setCurrentView, language, setLanguage } = useGameStore();
+  const { setCurrentView, language, setLanguage, avisoRetomadaPvp, setAvisoRetomadaPvp } = useGameStore();
   const { user, sessaoReal } = useAuth();
   const t = translations[language];
 
@@ -326,6 +327,46 @@ export const MainMenu: React.FC = () => {
               {t.battlefield}
             </Rotulo>
           </div>
+
+          {avisoRetomadaPvp && (
+            <div data-retomada-descarte={avisoRetomadaPvp}>
+              <Painel perna={8} elevacao="baixa">
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: ESPACO.sm,
+                  padding: `${ESPACO.sm}px ${ESPACO.md}px`,
+                }}>
+                  <IconeAlerta size={16} style={{ flexShrink: 0, marginTop: 2, color: LATAO.base }} />
+                  <p style={{
+                    margin: 0,
+                    flex: 1,
+                    fontFamily: TIPO.familia.texto,
+                    fontSize: TIPO.micro,
+                    lineHeight: 1.4,
+                    color: varTema('molduraTextoFraco'),
+                  }}>
+                    {t[CHAVE_DO_DESCARTE[avisoRetomadaPvp]]}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAvisoRetomadaPvp(null)}
+                    aria-label={t.close}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 2,
+                      cursor: 'pointer',
+                      color: varTema('molduraTextoFraco'),
+                      display: 'flex',
+                    }}
+                  >
+                    <IconeRecusa size={14} />
+                  </button>
+                </div>
+              </Painel>
+            </div>
+          )}
 
           <ItemDeMenu
             principal

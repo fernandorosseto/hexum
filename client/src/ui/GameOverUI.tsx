@@ -115,6 +115,7 @@ export const GameOverUI: React.FC = () => {
     winReason === 'deckout'   ? (isVictory ? t.enemyDeckedOut : t.youDeckedOut)
     : winReason === 'timeout'   ? (isVictory ? t.enemyRanOutOfTime : t.youRanOutOfTime)
     : winReason === 'surrender' ? (isVictory ? t.enemySurrendered : t.youSurrendered)
+    : winReason === 'abandon'   ? (isVictory ? t.enemyAbandoned : t.youAbandoned)
     : (isVictory ? t.enemyKingDefeated : t.kingFell);
 
   // Versão minimizada do modal para revisão do campo
