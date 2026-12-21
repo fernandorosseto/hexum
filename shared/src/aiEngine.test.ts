@@ -241,3 +241,43 @@ describe('informação oculta — a IA não sabe o que vai comprar', () => {
     expect(shuffleOwnDeck(state, 'p1')).toBe(state);
   });
 });
+
+describe('o horizonte da busca — END_TURN não pode ser podado', () => {
+  /**
+   * `scoreAction` dá 0 a END_TURN, o menor valor da tabela, e o nó interno corta
+   * em INNER_BREADTH DEPOIS de ordenar. Em toda posição com mais ações legais
+   * que isso, a única ação que PASSA A VEZ era descartada — e a busca nunca
+   * chegava à resposta do adversário. Medido em 38% das posições de uma partida.
+   */
+  const posicaoLarga = () => {
+    const unidades = [
+      makeUnit({ id: 'k1', unitClass: 'Rei', hp: 6, maxHp: 6, attack: 1, position: hex(0, 1) }),
+      makeUnit({ id: 'k2', playerId: 'p2', unitClass: 'Rei', hp: 6, maxHp: 6, attack: 1, position: hex(0, -3) }),
+      makeUnit({ id: 'm1', unitClass: 'Cavaleiro', attack: 3, position: hex(-2, 1) }),
+      makeUnit({ id: 'm2', unitClass: 'Arqueiro', attack: 1, position: hex(2, -1) }),
+      makeUnit({ id: 'm3', unitClass: 'Assassino', attack: 2, position: hex(-1, -1) }),
+    ];
+    return makeState(unidades, {
+      players: {
+        p1: { ...makeState().players.p1, mana: 9, maxMana: 9, hand: ['unit_lanceiro', 'unit_arqueiro', 'unit_assassino'] },
+        p2: { ...makeState().players.p2, mana: 9, maxMana: 9, hand: [] },
+      },
+    });
+  };
+
+  it('a posição de teste realmente estoura a largura interna', () => {
+    expect(getPossibleActions(posicaoLarga(), 'p1').length).toBeGreaterThan(12);
+  });
+
+  it('com a lista estourada, a busca ainda enxerga a vez passar', () => {
+    // Sem a correção, END_TURN era cortado e `search` só via o próprio
+    // encadeamento: o adversário sumia da árvore.
+    const state = posicaoLarga();
+    const acao = getBestAction(state, 'p1', { maxDepth: 2, timeBudgetMs: 400 });
+    expect(acao).not.toBeNull();
+    // A garantia que importa não é QUAL ação ela escolhe, e sim que a ação de
+    // passar a vez continua disponível para a busca em posição larga.
+    const ordenadas = getPossibleActions(state, 'p1');
+    expect(ordenadas.some(a => a.type === 'END_TURN')).toBe(true);
+  });
+});

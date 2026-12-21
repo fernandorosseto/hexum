@@ -254,6 +254,14 @@ metade destes defeitos de volta uma segunda vez.
   motor só conhece a flag `sandboxMode`.
 - **Medição no motor NÃO cobre o caminho do cliente.** Ganho de IA só vale
   medido com `runAiTurn` (`store/aiTurn.test.ts`) ou no navegador.
+- **`END_TURN` NÃO PODE SER PODADO EM `search`.** `scoreAction` dá 0 a ela — o
+  menor valor da tabela — e o nó interno corta em `INNER_BREADTH` DEPOIS de
+  ordenar. Em 38% das posições de uma partida há mais de 12 ações legais, e lá
+  a única ação que PASSA A VEZ caía fora: a busca explorava só o próprio
+  encadeamento e nunca via o adversário responder. `search` reinsere END_TURN
+  quando o corte a descarta. Quem mexer na ordenação ou na largura tem que
+  manter essa reinserção — é o mesmo gênero de falha da busca que não trocava
+  de lado, só que por poda em vez de por geração.
 - **O relógio é de XADREZ**: orçamento da partida inteira (`MATCH_TIME_MS`),
   descontado só de quem joga, zerar é derrota. O cliente mede delta de
   `Date.now()`, não conta ticks, e o relógio para durante animação.

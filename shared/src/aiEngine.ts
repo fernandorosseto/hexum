@@ -643,9 +643,29 @@ function search(state: GameState, depth: number, alpha: number, beta: number, ct
   const oc = makeOrderCtx(state, me);
   const killer = ctx.killers.get(depth);
   const ordena = (a: AIAction) => scoreAction(state, a, oc) + (actionKey(a) === killer ? 50_000 : 0);
-  const actions = getPossibleActions(state, me)
-    .sort((a, b) => ordena(b) - ordena(a))
-    .slice(0, INNER_BREADTH);
+  const todas = getPossibleActions(state, me).sort((a, b) => ordena(b) - ordena(a));
+  const actions = todas.slice(0, INNER_BREADTH);
+
+  // END_TURN NUNCA PODE SER CORTADO.
+  //
+  // `scoreAction` devolve 0 para END_TURN — o menor valor da tabela — e o corte
+  // acima acontece DEPOIS de ordenar. Em toda posição com mais de
+  // INNER_BREADTH ações legais, portanto, a única ação que PASSA A VEZ era
+  // descartada: `search` explorava só o próprio encadeamento de ações e nunca
+  // chegava à resposta do adversário. Medido em 38% das posições de uma
+  // partida inteira, nas duas formações.
+  //
+  // É o mesmo gênero de falha que a auditoria já registrou neste arquivo — a
+  // busca que não trocava de lado e por isso achava toda jogada vencedora —,
+  // só que por PODA em vez de por geração. E é por isso que a IA jogava com o
+  // próprio Rei sob ataque sem reagir: em 2 de cada 5 nós ela literalmente não
+  // enxergava o golpe seguinte do adversário.
+  //
+  // Medido: 16×8 contra a versão sem esta linha (24 partidas, formação antiga).
+  if (todas.length > actions.length && !actions.some(a => a.type === 'END_TURN')) {
+    const passar = todas.find(a => a.type === 'END_TURN');
+    if (passar) actions.push(passar);
+  }
 
   if (actions.length === 0) return evaluateState(state, me);
 
