@@ -48,12 +48,13 @@ câmera lenta, para olhar no jogo um efeito de 120ms — o quadro congelado mede
 a lente deixa julgar. Multiplica `dur()`, nunca `DURACAO`: o orçamento continua
 cobrando os valores de verdade.
 
-`npm run marca` regrava `client/public/favicon.svg` a partir da geometria da
-marca (`client/src/art/marcaCaminhos.ts`), pelo mesmo pipeline do app — favicon
-é arquivo solto que não pode importar componente, e sem isto a marca passa a
-existir em dois lugares. `-- --olho` escreve também a folha da marca (tamanhos,
-silhueta, lockup) e `-- --loja` rasteriza os ícones de loja em `client/arte/`,
-que está fora do git. `art/marca.test.ts` falha se o SVG versionado divergir.
+`npm run marca` regrava `client/public/favicon.svg`, `client/public/manifest.webmanifest`,
+`client/public/og.png` (1200×630) e `client/public/apple-touch-icon.png` (180×180)
+a partir da geometria da marca (`client/src/art/marcaCaminhos.ts`) e dos tokens,
+além de manter `<meta name="theme-color">` em `client/index.html` sincronizado com
+`PEDRA[900]`. `-- --olho` escreve também a folha da marca e `-- --loja` rasteriza
+os ícones de loja em `client/arte/`, fora do git. `art/marca.test.ts` falha se os
+arquivos versionados divergirem.
 
 `npm run pvp` joga uma partida PvP INTEIRA contra os emuladores do Firebase
 (Firestore + Auth), com dois navegadores de verdade e dois logins anônimos
@@ -118,7 +119,7 @@ tests/
 client/src/
   art/tokens.ts            paleta, o corte de 30°, a grade, tipografia, espaço,
                            elevação e os dois TEMAS — FONTE ÚNICA da aparência
-  art/tema.ts              aplica o tema no <html>; `varTema` leva a reserva junto
+  art/tema.ts              aplica o tema e o `<html lang>` (`aplicarIdioma`); `varTema` leva a reserva junto
   art/Fundo.tsx            o fundo: gradiente + vinheta + trama vetorial
   art/UnitGlyph.tsx        os glifos das unidades (vetor, recolorível)
   art/glyphMap.ts          classe → glifo, como dado
@@ -148,6 +149,8 @@ client/src/
                            pessoa ler sozinha em vez de mandar print
   ui/statusDoSistema.ts    a situação de cada linha do /status, como regra pura
   ui/rotaDeStatus.ts       o predicado da única rota — sem router
+  ui/RedeDeSeguranca.tsx   ErrorBoundary da raiz (recarregar, /status, limpar persist)
+  ui/AvisoDeAbandono.tsx   faixa no rodapé quando o adversário sai ou silencia no PvP
   assets/fontes/           Inter + Cinzel no repositório (OFL 1.1)
   scripts/folhaDeContato.mjs  `npm run arte` — a folha de contato, o olho
                            oficial do projeto (lê os glifos do código)
@@ -171,12 +174,15 @@ client/src/
   board/HexUtils.ts        a projeção casa->pixel — UMA, de topo chato
   board/CamadaDeMira.tsx   a mira do alvo, ACIMA das peças — ver §4
   hooks/useBot.ts          gatilho do turno da IA
-  hooks/useMultiplayer.ts  sincronização PvP
+  hooks/useMultiplayer.ts  sincronização PvP, sinal de saída (`pagehide`) e vigia local
   hooks/pvpSync.ts         regra pura de aceitação de snapshot remoto
+  hooks/abandonoDoAdversario.ts  regra pura de abandono no PvP (sem heartbeat)
+  hooks/retomadaDePvp.ts   regra pura de retomada pós-F5 / aba morta no celular
   hooks/useAuth.ts         convidado (anônimo) ou Firebase, via VITE_AUTH_MODE
   firebase/*               config, auth, firestore
   firebase/diagnosticoPvp.ts  POR QUE o PvP não dá — como dado
   firebase/acordoDeSala.ts    em que passo do commit-reveal a sala está
+  firebase/sementeLocal.ts    guarda a metade do host no `localStorage` durante o acordo
   firebase/paraFirestore.ts   tira os `undefined` — o Firestore recusa a
                            escrita INTEIRA por causa de um só
   scripts/pvpDeVerdade.mjs `npm run pvp` — uma partida PvP inteira contra os
@@ -544,7 +550,23 @@ metade destes defeitos de volta uma segunda vez.
 - **O nó tem que poder ser lido pelo navegador**: `data-casa`, `data-dono`,
   `data-classe`, `data-carta`, `data-realce`, `data-efeito`, `data-variante`,
   `data-corpo`, `data-detalhe`, `data-painel`, `data-verificacao`,
-  `data-situacao`. Atributo novo de estado entra nessa lista.
+  `data-situacao`, `data-abandono`, `data-retomada-descarte`. Atributo novo
+  de estado entra nessa lista.
+- **Abandono no PvP NÃO usa heartbeat nem timeout automático do relógio alheio.**
+  Heartbeat dobraria o custo do plano grátis; timeout automático diverge porque
+  `pvpSync.ts` barra escrita fora de turno. O sinal usa uma escrita única no
+  `pagehide` (`persisted === false`) + vigia local de inatividade (`RITMO.abandono*`),
+  e quem encerra é o jogador (`encerrarPorAbandono`). Ao reconectar pós-F5,
+  quem volta limpa `saiu: null` (`limparSaida`) para o aviso sumir no outro.
+- **Retomada pós-F5 no PvP adota o estado remoto UMA única vez no arranque**
+  (`retomarEstadoPvpRemoto`), sem afrouxar `shouldAcceptRemoteState`. `lobbyId`,
+  `lobbyCode`, `myRole` e `isPvP` entram no `persist`, mas `currentView` fica
+  FORA: a verificação única (`obterSala` + `retomadaDePvp.ts`) decide se volta
+  ao tabuleiro, ao acordo ou ao menu. A metade secreta do host vai para
+  `hexum-semente-<lobbyId>` até a partida começar.
+- **`RedeDeSeguranca` (`ErrorBoundary`) não depende do store nem do Firebase**
+  e apaga a chave exportada `CHAVE_DO_ESTADO_PERSISTIDO` do `gameStore.ts`,
+  nunca um literal repetido.
 - **Toda seleção precisa de saída.** Carta escolhida esconde a mão no celular,
   então o toque fora das casas larga a seleção, e carta sem nenhuma casa válida
   é largada depois da recusa — a recusa continua sendo dita (§3.5).
@@ -597,6 +619,11 @@ O código é a especificação. Os documentos foram alinhados a ele nesta audito
 - **Regras e cartas:** [`GDD_Mecanicas.md`](./GDD_Mecanicas.md).
 - **Arquitetura:** [`TDD_Arquitetura.md`](./TDD_Arquitetura.md).
 - **O que falta:** [`Plano_Implementacao.md`](./Plano_Implementacao.md).
+- **O que falta para LANÇAR:** [`Plano_Lancamento.md`](./Plano_Lancamento.md)
+  — as quatro tarefas que um desconhecido encontra na primeira partida
+  (adversário que some, atualizar a página, tela branca, o `index.html` de sete
+  linhas), cada uma com o arquivo, a linha e o porquê. Autossuficiente de
+  propósito: foi escrito para ser executado por quem chega sem contexto.
 - **Como pôr o PvP no ar:** [`PvP.md`](./PvP.md) — o passo a passo operacional
   (projeto no Firebase, login anônimo, publicar as regras, variáveis no deploy)
   e a tabela sintoma → causa → onde consertar.

@@ -14,6 +14,15 @@ import { carregarDeck, salvarDeck } from './deckStorage';
 import type { AnimationActor, AnimationType, EfeitoAtivo, ImpactoVisual } from './animationActions';
 import { agendarAtaque, agendarEfeitoDeCarta } from './animationActions';
 import { ATRASO_IMPACTO_CONJURACAO, efeitoDeCarta } from '../art/efeitoMap';
+import type { SituacaoDoAdversario } from '../hooks/abandonoDoAdversario';
+import type { MotivoDeDescarte } from '../hooks/retomadaDePvp';
+
+/**
+ * Chave única do `persist` no `localStorage`. Exportada para que a rede de
+ * segurança (`RedeDeSeguranca`) apague a MESMA chave sem repetir o literal em
+ * dois lugares que sairiam de sincronia (§3.2 do CLAUDE.md).
+ */
+export const CHAVE_DO_ESTADO_PERSISTIDO = 'hexum-game-state-v2';
 
 /** Orçamento de tempo de cada jogador, em ms. Reexportado do motor: é regra de jogo. */
 export const MATCH_TIME_MS = MATCH_TIME_MS_RULE;
@@ -104,6 +113,25 @@ export interface GameStore extends GameState {
   myRole: 'p1' | 'p2' | null;
   isPvP: boolean;
   isMatchStarted: boolean;
+  /** Estado de VISTA: aviso quando o adversário some no PvP. Fora do `persist`. */
+  situacaoAdversario: SituacaoDoAdversario;
+  /** Timestamp local de quando o jogador clicou em "Esperar" no aviso de abandono. */
+  esperaDeAbandonoEm: number;
+  setSituacaoAdversario: (situacao: SituacaoDoAdversario) => void;
+  esperarAdversario: () => void;
+  /** Encerra a partida PvP dando vitória local por abandono (ação explícita do jogador). */
+  encerrarPorAbandono: () => void;
+  /** Estado de VISTA: motivo exibido no menu quando uma sessão PvP salva não pôde ser retomada. */
+  avisoRetomadaPvp: MotivoDeDescarte | null;
+  setAvisoRetomadaPvp: (motivo: MotivoDeDescarte | null) => void;
+  /** Estado de VISTA: sinaliza ao LobbyPage para retomar a sala de espera/revelação sem limpá-la. */
+  retomandoAcordo: boolean;
+  /**
+   * Adoção ÚNICA e deliberada do `gameState` remoto na retomada pós-F5 (Plano B4).
+   * Fura `shouldAcceptRemoteState` apenas aqui no arranque; depois o `onSnapshot`
+   * normal assume com o guarda inteiro.
+   */
+  retomarEstadoPvpRemoto: (estadoRemoto: GameState) => void;
   setLobbySession: (lobbyId: string, lobbyCode: string, myRole: 'p1' | 'p2') => void;
   setPlayerNames: (p1: string, p2: string) => void;
   setMatchStarted: (started: boolean) => void;
@@ -276,7 +304,62 @@ export const useGameStore = create<GameStore>()(
       myRole: null,
       isPvP: false,
       isMatchStarted: false,
-      setLobbySession: (lobbyId, lobbyCode, myRole) => set({ lobbyId, lobbyCode, myRole, isPvP: true, isMatchStarted: false }),
+      situacaoAdversario: 'presente',
+      esperaDeAbandonoEm: 0,
+      setSituacaoAdversario: (situacaoAdversario) => set({ situacaoAdversario }),
+      esperarAdversario: () => set({
+        situacaoAdversario: 'presente',
+        esperaDeAbandonoEm: Date.now(),
+      }),
+      encerrarPorAbandono: () => {
+        const state = get();
+        if (!state.isPvP || state.currentPhase === 'GAME_OVER' || !state.myRole) return;
+        set({
+          currentPhase: 'GAME_OVER',
+          winner: state.myRole,
+          winReason: 'abandon',
+          isTimerRunning: false,
+          situacaoAdversario: 'presente',
+          actionSeq: state.actionSeq + 1,
+          isResolving: false,
+        });
+      },
+      avisoRetomadaPvp: null,
+      setAvisoRetomadaPvp: (avisoRetomadaPvp) => set({ avisoRetomadaPvp }),
+      retomandoAcordo: false,
+      retomarEstadoPvpRemoto: (estadoRemoto) => set(state => ({
+        matchId: estadoRemoto.matchId,
+        turnNumber: estadoRemoto.turnNumber,
+        currentPhase: estadoRemoto.currentPhase,
+        currentTurnPlayerId: estadoRemoto.currentTurnPlayerId,
+        players: estadoRemoto.players,
+        boardUnits: estadoRemoto.boardUnits,
+        combatLogs: estadoRemoto.combatLogs ?? [],
+        winner: estadoRemoto.winner,
+        winReason: estadoRemoto.winReason,
+        lastActionVfx: estadoRemoto.lastActionVfx,
+        language: state.language,
+        isPvP: true,
+        isMatchStarted: true,
+        retomandoAcordo: false,
+        avisoRetomadaPvp: null,
+        currentView: 'PVP',
+        sandboxMode: false,
+        isVsAI: false,
+        isAutoPlay: false,
+        clockSince: null,
+        isTimerRunning: true,
+        situacaoAdversario: 'presente',
+        esperaDeAbandonoEm: 0,
+        selectedHex: null,
+        selectedCard: null,
+        targetHex: null,
+        ultimoDetalhe: null,
+      })),
+      setLobbySession: (lobbyId, lobbyCode, myRole) => set({
+        lobbyId, lobbyCode, myRole, isPvP: true, isMatchStarted: false,
+        situacaoAdversario: 'presente', esperaDeAbandonoEm: 0,
+      }),
       setPlayerNames: (p1, p2) => set({ p1Name: p1, p2Name: p2 }),
       setMatchStarted: (started) => set({ isMatchStarted: started }),
       iniciarPartidaPvp: (semente) => set(state => ({
@@ -286,6 +369,8 @@ export const useGameStore = create<GameStore>()(
         sandboxMode: false,
         isVsAI: false,
         isAutoPlay: false,
+        situacaoAdversario: 'presente',
+        esperaDeAbandonoEm: 0,
         selectedHex: null,
         selectedCard: null,
         targetHex: null,
@@ -304,6 +389,9 @@ export const useGameStore = create<GameStore>()(
           myRole: null, 
           isPvP: false,
           isMatchStarted: false,
+          retomandoAcordo: false,
+          situacaoAdversario: 'presente',
+          esperaDeAbandonoEm: 0,
           logs: [],
           selectedHex: null,
           selectedCard: null,
@@ -830,10 +918,13 @@ export const useGameStore = create<GameStore>()(
       }
     }),
     {
-      name: 'hexum-game-state-v2',
-      // Persistimos só a partida em si. Estado de navegação, sessão de lobby,
-      // cronômetro e flags efêmeras voltavam do localStorage e reabriam telas
-      // de PvP mortas depois de um reload.
+      name: CHAVE_DO_ESTADO_PERSISTIDO,
+      // Persistimos a partida e os metadados mínimos da sessão PvP (`lobbyId`,
+      // `lobbyCode`, `myRole`, `isPvP`) para sobreviver a F5 / aba morta no
+      // celular (Plano B1). `currentView` e `isMatchStarted` continuam FORA de
+      // propósito: a tela de volta é decidida pela verificação contra o
+      // documento real no arranque (`retomadaDePvp.ts`), nunca pelo que estava
+      // aberto antes.
       partialize: (state) => ({
         matchId: state.matchId,
         turnNumber: state.turnNumber,
@@ -847,6 +938,10 @@ export const useGameStore = create<GameStore>()(
         isVsAI: state.isVsAI,
         difficulty: state.difficulty,
         sandboxMode: state.sandboxMode,
+        lobbyId: state.lobbyId,
+        lobbyCode: state.lobbyCode,
+        myRole: state.myRole,
+        isPvP: state.isPvP,
       }),
     }
   )
@@ -886,6 +981,10 @@ const MOTIVO_DO_FIM: Record<WinReason, { en: string; pt: string }> = {
   surrender: {
     en: 'Surrendered.',
     pt: 'Rendição.',
+  },
+  abandon: {
+    en: 'The opponent left the match.',
+    pt: 'O adversário abandonou a partida.',
   },
 };
 

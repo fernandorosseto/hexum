@@ -90,6 +90,8 @@ const en = {
   youRanOutOfTime: 'Your clock ran out',
   enemySurrendered: 'The enemy surrendered',
   youSurrendered: 'You surrendered',
+  enemyAbandoned: 'The opponent left the match',
+  youAbandoned: 'You left the match',
   newBattle: 'New Battle',
   reviewBoard: 'Review Board',
   backToMenu: 'Back to Menu',
@@ -178,6 +180,33 @@ const en = {
   statusTestando: 'Testing…',
   statusVoltar: 'Back to the game',
   statusTudoCerto: 'Everything checked out.',
+
+  // RedeDeSeguranca (ErrorBoundary)
+  erroInesperadoTitulo: 'Something went wrong',
+  erroInesperadoSubtitulo: 'The game hit an unexpected error and stopped rendering so it would not stay broken.',
+  erroDetalheRotulo: 'Technical detail',
+  erroRecarregar: 'Reload',
+  erroAbrirStatus: 'Open /status',
+  erroRecomecar: 'Reset saved state',
+  erroRecomecarDica: 'Clears the match saved in this browser and reloads. Use this if reloading keeps landing here.',
+
+  // AvisoDeAbandono (PvP)
+  abandonoSuspeitoTitulo: 'Opponent seems inactive',
+  abandonoSuspeitoDesc: 'No response for a while. They may have lost connection.',
+  abandonoConfirmadoTitulo: 'Opponent has not responded',
+  abandonoConfirmadoDesc: 'Two minutes without any move. You can keep waiting or end the match.',
+  abandonoSaiuTitulo: 'Opponent left the match',
+  abandonoSaiuDesc: 'The opponent closed the game. You can wait in case they come back, or end the match now.',
+  abandonoEsperar: 'Wait',
+  abandonoEncerrar: 'End match',
+
+  // Retomada de PvP (F5 / recarregamento)
+  retomadaSemSessao: 'No saved online match to resume.',
+  retomadaSalaNaoExiste: 'The previous online room no longer exists.',
+  retomadaSalaEncerrada: 'The previous online match has already ended.',
+  retomadaNaoSouParticipante: 'This session is no longer part of the previous room.',
+  retomadaAcordoIrrecuperavel: 'The previous room could not finish shuffling after reload. Please create a new room.',
+  retomadaPartidaNaoComecou: 'The previous online match had not started yet.',
 
   // LoginPage
   enterBattle: 'Enter the Battle',
@@ -318,6 +347,8 @@ const pt: Dicionario = {
   youRanOutOfTime: 'Seu tempo acabou',
   enemySurrendered: 'O inimigo se rendeu',
   youSurrendered: 'Você se rendeu',
+  enemyAbandoned: 'O adversário abandonou a partida',
+  youAbandoned: 'Você abandonou a partida',
   newBattle: 'Nova Batalha',
   reviewBoard: 'Revisar Campo',
   backToMenu: 'Voltar ao Menu',
@@ -401,6 +432,33 @@ const pt: Dicionario = {
   statusTestando: 'Testando…',
   statusVoltar: 'Voltar ao jogo',
   statusTudoCerto: 'Passou em tudo.',
+
+  // RedeDeSeguranca (ErrorBoundary)
+  erroInesperadoTitulo: 'Algo deu errado',
+  erroInesperadoSubtitulo: 'O jogo encontrou um erro inesperado e parou de desenhar a tela para não continuar quebrado.',
+  erroDetalheRotulo: 'Detalhe técnico',
+  erroRecarregar: 'Recarregar',
+  erroAbrirStatus: 'Abrir /status',
+  erroRecomecar: 'Recomeçar do zero',
+  erroRecomecarDica: 'Apaga a partida guardada neste navegador e recarrega. Use se recarregar continuar caindo aqui.',
+
+  // AvisoDeAbandono (PvP)
+  abandonoSuspeitoTitulo: 'O adversário parece inativo',
+  abandonoSuspeitoDesc: 'Sem resposta há algum tempo. Pode ter perdido a conexão.',
+  abandonoConfirmadoTitulo: 'Sem resposta do adversário',
+  abandonoConfirmadoDesc: 'Dois minutos sem jogada. Você pode continuar esperando ou encerrar a partida.',
+  abandonoSaiuTitulo: 'O adversário saiu da partida',
+  abandonoSaiuDesc: 'O adversário fechou o jogo. Você pode esperar caso ele volte, ou encerrar a partida agora.',
+  abandonoEsperar: 'Esperar',
+  abandonoEncerrar: 'Encerrar partida',
+
+  // Retomada de PvP (F5 / recarregamento)
+  retomadaSemSessao: 'Nenhuma partida online salva para retomar.',
+  retomadaSalaNaoExiste: 'A sala online anterior não existe mais.',
+  retomadaSalaEncerrada: 'A partida online anterior já foi encerrada.',
+  retomadaNaoSouParticipante: 'Esta sessão não faz mais parte da sala anterior.',
+  retomadaAcordoIrrecuperavel: 'A sala anterior não conseguiu concluir o sorteio após recarregar. Crie uma sala nova.',
+  retomadaPartidaNaoComecou: 'A partida online anterior ainda não tinha começado.',
 
   // LoginPage
   enterBattle: 'Entrar na Batalha',

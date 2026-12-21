@@ -9,6 +9,7 @@ import { HowToPlay } from './ui/HowToPlay';
 import { SandboxUI } from './ui/SandboxUI';
 import { MainMenu } from './ui/MainMenu';
 import { GameOverUI } from './ui/GameOverUI';
+import { AvisoDeAbandono } from './ui/AvisoDeAbandono';
 import { LobbyPage } from './ui/LobbyPage';
 import { useBot } from './hooks/useBot';
 import { useMultiplayer } from './hooks/useMultiplayer';
@@ -16,12 +17,16 @@ import { useGameStore } from './store/gameStore';
 import { translations } from './ui/translations';
 import { useAuth } from './hooks/useAuth';
 import { LoginPage } from './ui/LoginPage';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { obterSala, limparSaida, closeLobby } from './firebase/firestore';
+import { situacaoDoAcordo } from './firebase/acordoDeSala';
+import { lerSementeHost, apagarSementeHost } from './firebase/sementeLocal';
+import { decidirRetomadaDePvp } from './hooks/retomadaDePvp';
 import './index.css';
 import { Fundo } from './art/Fundo';
 import { BrilhoDeBorda } from './animations';
 import { LATAO, TIPO, ESPACO, VEU } from './art/tokens';
-import { varTema } from './art/tema';
+import { varTema, aplicarIdioma } from './art/tema';
 import { Rotulo } from './ui/Tipografia';
 import { BotaoFlutuante } from './ui/BotaoFlutuante';
 import { IconeTeclado } from './art/Icone';
@@ -71,6 +76,116 @@ function App() {
   const isMatchStarted = useGameStore(s => s.isMatchStarted);
   const language = useGameStore(s => s.language);
 
+  // ── Retomada automática de PvP no arranque (Plano B2–B4) ──
+  // Roda uma vez por `uid` autenticado: se havia uma sala PvP salva no
+  // `persist` antes de um F5 ou recarregamento em segundo plano no celular,
+  // faz UMA leitura (`getDoc`) e decide se retoma ou descarta.
+  const retomadaVerificadaParaUid = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || !user) return;
+    if (retomadaVerificadaParaUid.current === user.uid) return;
+    retomadaVerificadaParaUid.current = user.uid;
+
+    const estado = useGameStore.getState();
+    // Se já estamos dentro de uma partida em andamento, nada a retomar.
+    if (!estado.isPvP || !estado.lobbyId || !estado.myRole || estado.isMatchStarted) return;
+
+    const idDaSala = estado.lobbyId;
+    const codigoDaSala = estado.lobbyCode;
+    const papelGuardado = estado.myRole;
+    let cancelado = false;
+
+    void (async () => {
+      try {
+        const sala = await obterSala(idDaSala);
+        if (cancelado) return;
+
+        const decisao = decidirRetomadaDePvp({
+          sessao: {
+            lobbyId: idDaSala,
+            lobbyCode: codigoDaSala,
+            myRole: papelGuardado,
+            isPvP: true,
+          },
+          uid: user.uid,
+          sala,
+          sementeHostLocal: lerSementeHost(idDaSala),
+        });
+
+        const store = useGameStore.getState();
+
+        if (decisao.acao === 'retomar') {
+          if (decisao.limparSaiu) {
+            limparSaida(idDaSala).catch(err =>
+              console.warn('PvP: falha ao limpar sinal de saída na retomada:', err),
+            );
+          }
+          apagarSementeHost(idDaSala);
+          store.setLobbySession(idDaSala, sala?.code || codigoDaSala || '', decisao.papel);
+          store.setPlayerNames(sala?.hostName || 'Jogador 1', sala?.guestName || 'Jogador 2');
+          // Adoção ÚNICA e deliberada do `gameState` remoto fora de
+          // `shouldAcceptRemoteState` (Plano B4): na retomada pós-F5 o
+          // documento remoto é a verdade, mesmo que o turno local guardado
+          // esteja empatado. A partir daqui o `onSnapshot` assume com o guarda.
+          store.retomarEstadoPvpRemoto(decisao.gameState);
+          return;
+        }
+
+        if (decisao.acao === 'retomarPorAcordo' && sala) {
+          const passo = await situacaoDoAcordo(sala);
+          if (cancelado) return;
+          if (passo.situacao === 'pronto') {
+            if (decisao.limparSaiu) {
+              limparSaida(idDaSala).catch(err =>
+                console.warn('PvP: falha ao limpar sinal de saída na retomada:', err),
+              );
+            }
+            apagarSementeHost(idDaSala);
+            store.setLobbySession(idDaSala, sala.code || codigoDaSala || '', decisao.papel);
+            store.setPlayerNames(sala.hostName, sala.guestName || 'Jogador 2');
+            store.iniciarPartidaPvp(passo.semente);
+            store.setCurrentView('PVP');
+            return;
+          }
+          apagarSementeHost(idDaSala);
+          store.clearLobbySession();
+          store.setAvisoRetomadaPvp('acordoIrrecuperavel');
+          return;
+        }
+
+        if (decisao.acao === 'aguardarAcordo' && sala) {
+          if (decisao.limparSaiu) {
+            limparSaida(idDaSala).catch(err =>
+              console.warn('PvP: falha ao limpar sinal de saída na retomada:', err),
+            );
+          }
+          store.setLobbySession(idDaSala, decisao.codigo, decisao.papel);
+          store.setPlayerNames(sala.hostName, sala.guestName || 'Jogador 2');
+          useGameStore.setState({ retomandoAcordo: true });
+          store.setCurrentView('PVP');
+          return;
+        }
+
+        if (decisao.acao === 'descartar') {
+          if (decisao.fecharSala) {
+            closeLobby(idDaSala, codigoDaSala ?? undefined).catch(err =>
+              console.warn('PvP: falha ao fechar sala irrecuperável:', err),
+            );
+          }
+          apagarSementeHost(idDaSala);
+          store.clearLobbySession();
+          if (decisao.motivo !== 'semSessaoGuardada') {
+            store.setAvisoRetomadaPvp(decisao.motivo);
+          }
+        }
+      } catch (err) {
+        console.error('PvP: falha ao verificar retomada da sala —', err);
+      }
+    })();
+
+    return () => { cancelado = true; };
+  }, [loading, user]);
+
 
   // Relógio de xadrez. O tick é só uma amostragem: quem conta o tempo é o
   // delta de Date.now() dentro de `tickClock`, então um intervalo atrasado
@@ -82,7 +197,7 @@ function App() {
   }, [currentView, sandboxMode]);
 
   useEffect(() => {
-    document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en';
+    aplicarIdioma(language);
   }, [language]);
 
   if (loading) {
@@ -201,6 +316,7 @@ function App() {
 
 
 
+      <AvisoDeAbandono />
       {phase === 'GAME_OVER' && <GameOverUI />}
 
       {/* CAMADA 6: FABs Mobile — Stack vertical no canto direito.

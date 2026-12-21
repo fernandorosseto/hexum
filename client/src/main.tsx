@@ -4,9 +4,10 @@ import { MotionConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { StatusPage } from './ui/StatusPage.tsx'
+import { RedeDeSeguranca } from './ui/RedeDeSeguranca.tsx'
 import { ehRotaDeStatus } from './ui/rotaDeStatus.ts'
 import { aplicarModoDeAnimacao } from './art/motion.ts'
-import { aplicarTema } from './art/tema.ts'
+import { aplicarTema, aplicarIdioma } from './art/tema.ts'
 import { aplicarCursores } from './art/cursores.ts'
 import { useGameStore } from './store/gameStore.ts'
 
@@ -14,9 +15,10 @@ import { useGameStore } from './store/gameStore.ts'
 // zerar `animation` e `transition` no jogo inteiro. Ver `art/motion.ts`.
 aplicarModoDeAnimacao()
 
-// E o tema, pelo mesmo caminho: `data-tema` mais as variáveis `--tema-*`, que
-// é como o CSS e as classes utilitárias leem os tokens. Ver `art/tema.ts`.
+// E o tema + idioma, pelo mesmo caminho: `data-tema`, variáveis `--tema-*` e
+// `<html lang>` antes do primeiro render. Ver `art/tema.ts`.
 aplicarTema()
+aplicarIdioma(useGameStore.getState().language)
 
 // E os cursores do mouse: SVGs vetoriais gerados dos tokens, escritos em
 // `--cursor-*` para cobrir todas as telas sem mexer nos componentes.
@@ -53,7 +55,9 @@ if (import.meta.env.VITE_FIREBASE_EMULADOR === '1') {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
-      {ehRotaDeStatus(window.location.pathname) ? <StatusPage /> : <App />}
+      <RedeDeSeguranca>
+        {ehRotaDeStatus(window.location.pathname) ? <StatusPage /> : <App />}
+      </RedeDeSeguranca>
     </MotionConfig>
   </StrictMode>,
 )

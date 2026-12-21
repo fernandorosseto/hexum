@@ -20,6 +20,7 @@
     "test:rules": "firebase emulators:exec --project demo-hexum --only firestore \"vitest run --config vitest.rules.config.ts\"",
     "arte": "npm run arte --workspace client --",
     "cliques": "npm run cliques --workspace client --",
+    "marca": "npm run marca --workspace client --",
     "build:emulador": "npm run build:emulador --workspace client",
     "pvp": "npm run build:emulador && firebase emulators:exec --project demo-hexum --only firestore,auth \"node client/scripts/pvpDeVerdade.mjs\"",
     "pvp:mao": "npm run build:emulador && firebase emulators:exec --project demo-hexum --only firestore,auth \"npm run preview -- --host\""

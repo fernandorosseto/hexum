@@ -1518,6 +1518,41 @@ A lição que fica: **teste que só roda numa máquina está testando a máquina
 junto.** Foi para isso que ele entrou no CI — e ele provou o próprio valor na
 primeira execução, encontrando um defeito do próprio teste.
 
+---
+
+## Plano de Lançamento: saída no `pagehide` × retomada no F5, Turno 1 sem `gameState`, e `apple-touch-icon` em branco
+
+Quatro bloqueios de lançamento entraram juntos (`Plano_Lancamento.md`, tarefas C,
+A, B e D), e três armadilhas apareceram no cruzamento entre eles:
+
+1. **Dar F5 dispara `pagehide` com `persisted === false` — o mesmo evento de
+   fechar a aba.** Sem limpar `{ saiu: null }` quando o jogador reconecta na
+   mesma sala (`limparSaida` em `firebase/firestore.ts`), o aviso de *"o
+   adversário saiu"* ficava preso para sempre na tela do outro depois de um
+   simples recarregamento. A regra pura `decidirRetomadaDePvp` devolve
+   `limparSaiu: sala.saiu === papel` e o arranque limpa uma única vez.
+2. **No Turno 1 antes da primeira jogada, `lobby.gameState` ainda é `null`.**
+   Como os dois clientes montam o tabuleiro inicial localmente pela semente do
+   commit-reveal, o documento só recebe `gameState` na primeira ação do P1. Uma
+   retomada que só aceitasse `gameState != null` descartaria uma partida viva no
+   Turno 1 como *"partida não começou"*. A regra pura agora separa
+   `retomarPorAcordo` (ambas as metades presentes) e `aguardarAcordo` (host com
+   a própria metade salva em `hexum-semente-<lobbyId>` ou guest esperando a
+   revelação) — e o `LobbyPage` respeita a flag efêmera `retomandoAcordo` em vez
+   de chamar `clearLobbySession()` incondicionalmente ao montar.
+3. **`winReason` não era sincronizado no PvP.** `useMultiplayer.ts` enviava e
+   recebia `winner`, mas omitia `winReason`, e `GameOverUI.tsx` caía no texto
+   padrão (*"O Rei inimigo caiu"*) para qualquer motivo fora de
+   `deckout`/`timeout`/`surrender`. Sincronizar `winReason` (via `semIndefinidos`)
+   e cobrir `'abandon'` em `GameOverUI.tsx` fechou o ciclo.
+4. **Percentual em CSS Grid no Chrome headless colapsou o `apple-touch-icon`.**
+   Na geração de `public/apple-touch-icon.png` (180×180), `svg { width: 82%;
+   height: 82% }` dentro de `display: grid` sem dimensões em pixels produziu um
+   PNG 180×180 totalmente liso, sem a coroa — o teste de dimensão passaria sem
+   reclamar se não tivéssemos olhado a imagem gerada. Fixar largura/altura em
+   pixels (`Math.round(lado * 0.82)px`) no `htmlIconeQuadrado` de
+   `client/scripts/marca.mjs` resolveu de vez.
+
 ## A cunha na ponta era um corredor (Fase 7.19)
 
 ### O sintoma
