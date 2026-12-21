@@ -478,6 +478,32 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.19 A cunha sai da ponta — **FEITO**
+
+A formação da 7.11 estava certa na FORMA e tinha seis testes trancando cada
+parte dela. O que ninguém tinha olhado é onde ela morava: na PONTA, a casa que
+se sobressai na base do tabuleiro, com três vizinhas só.
+
+- **O Rei passa de `(0,3)` para `(0,2)`** (e de `(0,-3)` para `(0,-2)` no p2):
+  uma casa para dentro, com a ponta vazia às costas dele.
+- **Os Lanceiros acompanham**: `(-1,2)` e `(1,1)` no p1, `(1,-2)` e `(-1,-1)`
+  no p2. As mesmas diagonais, o mesmo desenho — a casa da coluna segue vazia
+  no meio dos dois, agora em `(0,1)`.
+- **Consequência de jogo, que é o motivo da mudança:** na ponta o Rei tinha
+  UMA casa de invocação. Uma casa só não é escolha, é corredor — toda partida
+  abria igual, o Rei não tinha para onde recuar, e bastava o adversário ocupar
+  aquela casa para ele abrir o turno sem poder invocar nada. Fora da ponta são
+  seis vizinhas, duas ocupadas e **quatro livres**: a coluna da frente, a
+  ponta atrás e as duas diagonais de trás.
+
+Dos seis testes da cunha, **quatro passaram sem tocar numa linha** — a prova de
+que a 7.11 estava travando a forma e não as coordenadas. Os dois que caíram são
+os dois que falavam do lugar, e agora cobram o lugar novo. Conferido no
+navegador, nos dois lados.
+
+**Não medido:** o efeito no equilíbrio. A formação é simétrica e o auto-jogo
+continua terminando, mas a tabela de vitórias antes/depois não foi rodada.
+
 ### 7.17 A rede que não guardava nada, e a tela que diz o porquê — **FEITO**
 
 Duas lacunas de diagnóstico, nenhuma delas de regra de jogo.
