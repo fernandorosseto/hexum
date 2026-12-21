@@ -478,6 +478,27 @@ deitada que ninguém escolheu.
 
 Nove testes novos.
 
+### 7.20 A busca via o adversário de novo — **FEITO**
+
+Relato: a IA pareceu mais fraca depois que a formação saiu da ponta. Medido, e
+a queda de força **não se confirmou** (profundidade 4 × 2: 7/10 na nova contra
+5/10 na antiga; contra um adversário que corre para o Rei: 8/10 × 9/10; nenhum
+turno cortado pelo teto do cliente). O que mudou foi o tipo de posição: o Rei
+fora da ponta joga sob ataque 1,58 vez por turno em vez de 0,89.
+
+A medição achou outro defeito, maior e independente da formação: `scoreAction`
+dá **0** a `END_TURN` e o nó interno corta em `INNER_BREADTH` depois de ordenar,
+então em **38% das posições** a única ação que passa a vez era podada e a busca
+nunca via o adversário responder. `search` passou a reinseri-la. Medido: 16 × 8
+contra a versão anterior na formação antiga, 19 × 21 (neutro) na nova.
+
+Uma segunda correção — reprecificar a ameaça ao próprio Rei na eval — foi
+implementada, testada, **medida e descartada**: piorou de 16 × 8 para 10 × 14.
+Registro completo em [`Armadilhas.md`](./Armadilhas.md).
+
+Em aberto: o apinhamento da abertura (4 casas de invocação geram 4 ações com a
+mesma nota, porque `scoreAction` não olha o destino da invocação).
+
 ### 7.19 A cunha sai da ponta — **FEITO**
 
 A formação da 7.11 estava certa na FORMA e tinha seis testes trancando cada

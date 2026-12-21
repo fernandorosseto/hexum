@@ -1635,3 +1635,100 @@ O efeito no equilíbrio. A formação é simétrica, então a vantagem residual 
 quem joga primeiro (§7.6 do `CLAUDE.md`) não deveria mudar, e as 60 partidas de
 auto-jogo da suíte continuam terminando — mas ninguém rodou a tabela de
 vitórias antes e depois. Quando rodar, ela vai para a `Auditoria.md`.
+
+## A busca cortava a própria troca de lado (Fase 7.20)
+
+O relato foi: *"depois que mudamos a posição dos hexágonos a IA que joga ficou
+mais fraca, me parece"*. A medição não confirmou a queda de força — e achou
+outra coisa, pior.
+
+### O que a medição disse, e o que ela NÃO disse
+
+Quatro comparações entre a formação antiga (Rei em `0,3`) e a nova (`0,2`), no
+mesmo motor, alternando quem começa:
+
+| medida | ANTIGA | NOVA |
+| --- | --- | --- |
+| profundidade 4 contra profundidade 2 | 5/10 | 7/10 |
+| IA contra um adversário que corre para o Rei | 9/10 | 8/10 |
+| turnos cortados pelo teto de 15s do cliente | 0% | 0% |
+| turnos por partida | 15,3 | 13,4 |
+| **decisões com o próprio Rei sob ataque** | **0,89/turno** | **1,58/turno** |
+| **ameaças resolvíveis que a IA ignorou** | **63%** | **74%** |
+
+Força de busca: igual ou melhor. Orçamento do cliente: nunca estourado. O que
+mudou de verdade foi o TIPO de posição — na ponta o Rei tinha 3 vizinhas e 1
+via de aproximação livre; fora dela tem 6 e 4. A partida ficou ~15% mais curta
+e a IA passou a jogar sob ataque quase o dobro das vezes. A sensação do jogador
+é real; a causa não é a busca ter piorado, é a geometria ter parado de esconder
+um defeito que já existia.
+
+### O defeito
+
+`scoreAction` devolve **0** para `END_TURN` — o menor valor da tabela inteira —
+e o nó interno de `search` corta em `INNER_BREADTH = 12` **depois** de ordenar.
+Então, em toda posição com 13 ou mais ações legais, a única ação que passa a vez
+era descartada: a busca explorava só o encadeamento de ações do próprio jogador
+e **nunca chegava à resposta do adversário**. Medido em **38% das posições** de
+uma partida inteira — e nas duas formações, 39% e 37%.
+
+É literalmente o mesmo gênero de falha que a auditoria já tinha registrado neste
+arquivo (a busca que não trocava de lado e por isso achava toda jogada
+vencedora), só que por **poda** em vez de por geração. E explica o número que
+mais salta acima: em 2 de cada 5 nós a IA não enxergava o golpe seguinte, então
+não tinha como reagir a ameaça nenhuma.
+
+### A correção, e o que ela rendeu
+
+`search` reinsere `END_TURN` quando o corte a descarta. Uma ação a mais na
+lista, nos nós em que ela foi podada.
+
+| | ANTIGA | NOVA |
+| --- | --- | --- |
+| corrigida × original (24 partidas) | **16 × 8** | 11 × 13 |
+| corrigida × original (40 partidas) | — | 19 × 21 |
+
+Ganho claro na formação antiga, neutro na nova, nunca prejudicial. Ela vale por
+corretude mesmo onde não aparece no placar: uma busca adversarial que não vê o
+adversário em 38% dos nós está errada, ganhando ou perdendo.
+
+### A correção que foi MEDIDA E DESCARTADA
+
+A hipótese seguinte era boa no papel e **errada na prática**. A eval cobrava
+`THREAT_WEIGHT * (3 - d)` pela ameaça ao próprio Rei — 640 para um inimigo
+encostado, e um Clérigo de ataque 0 custando o mesmo que um Cavaleiro de ataque
+3 —, enquanto dano no Rei inimigo vale `KING_DAMAGE_WEIGHT = 6000` por fração
+de HP. Pior: `countFreedom` ao redor do próprio Rei só SOMAVA, então sair da
+ponta (1 via) para o aberto (4 vias) **pontuava melhor**, ao contrário do que a
+medição mostra.
+
+Reprecificar a ameaça pela letalidade do vizinho e cobrar pelas vias abertas
+passou nos testes, parecia mais correto, e **piorou a IA**: de 16 × 8 para
+**10 × 14** na formação antiga. Provavelmente deixa a IA tímida — e as vias
+abertas ao redor do Rei são as mesmas casas de invocação dele, então tapá-las
+é se enterrar. Foi revertida.
+
+### A armadilha que fica
+
+**Ordenação de jogadas é corretude, e o que pontua ZERO pode ser a jogada mais
+importante da lista.** `END_TURN` não "vale" nada por si — ela é o que torna a
+busca adversarial. Qualquer corte por largura precisa de uma lista de ações
+inegociáveis, não só de uma boa ordenação.
+
+E: **teoria boa não é medição.** A mudança na eval era mais defensável que a
+reinserção do END_TURN, tinha teste, e teria entrado se o critério fosse
+"parece certo". O placar cara a cara é o que decide.
+
+### O que NÃO foi medido
+
+Por que o ganho some na formação nova. A taxa de poda do `END_TURN` é
+praticamente a mesma nas duas (39% × 37%), então não é isso. A hipótese não
+testada é que a partida mais curta e mais forçada dá menos espaço para a
+vantagem de busca se acumular.
+
+Também não foi medido o apinhamento da ABERTURA: na formação nova o Rei tem 4
+casas de invocação em vez de 1, então cada carta de unidade gera 4 ações em vez
+de 1, e todas com a MESMA nota em `scoreAction` (que não olha o destino). Na
+medição do primeiro turno isso derrubou de 10,3 para 6,2 os movimentos que
+sobrevivem ao corte interno. Ao longo da partida inteira o efeito não se
+sustentou, então não virou correção — mas é o próximo lugar para olhar.

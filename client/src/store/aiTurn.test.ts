@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { useGameStore } from './gameStore';
 import { makeState, makeUnit, hex } from 'shared/src/testUtils';
 import { setRng, resetRng } from 'shared/src/rng';
+import { getPossibleActions } from 'shared/src/aiEngine';
 
 /**
  * Regressão do bug que fazia a IA parecer passiva na partida de verdade.
@@ -57,5 +58,39 @@ describe('runAiTurn pelo caminho do cliente', () => {
     await useGameStore.getState().runAiTurn();
     expect(avisos.filter(a => a.includes('sem efeito'))).toEqual([]);
     expect(useGameStore.getState().currentTurnPlayerId).toBe('p1');
+  }, 30_000);
+
+  /**
+   * `search` passou a reinserir END_TURN quando o corte por INNER_BREADTH o
+   * descartava (sem isso a busca nunca via o adversário responder). A ação
+   * extra na lista é do motor, mas quem a executa é este laço: o teste cobra
+   * que uma posição LARGA — mais ações legais que a largura interna — continue
+   * dando um turno inteiro e devolvendo a vez, sem bater no guarda de limite.
+   */
+  it('posição larga: o turno fecha e a vez volta, sem bater no limite', async () => {
+    const larga = makeState([
+      makeUnit({ id: 'k2', playerId: 'p2', unitClass: 'Rei', position: hex(0, -2) }),
+      makeUnit({ id: 'r2', playerId: 'p2', unitClass: 'Arqueiro', position: hex(2, -1) }),
+      makeUnit({ id: 'l2', playerId: 'p2', unitClass: 'Lanceiro', position: hex(-2, 0) }),
+      makeUnit({ id: 'l3', playerId: 'p2', unitClass: 'Lanceiro', position: hex(-1, -1) }),
+      makeUnit({ id: 'k1', playerId: 'p1', unitClass: 'Rei', hp: 6, maxHp: 6, position: hex(0, 3) }),
+      makeUnit({ id: 'v1', playerId: 'p1', unitClass: 'Lanceiro', position: hex(1, 2) }),
+    ]);
+    larga.currentTurnPlayerId = 'p2';
+    larga.players.p2 = { ...larga.players.p2, mana: 9, maxMana: 9, hand: ['unit_lanceiro', 'unit_arqueiro'] };
+    useGameStore.setState({
+      ...larga, isPvP: false, myRole: null, isVsAI: true, sandboxMode: false,
+      actionSeq: 0, isResolving: false, isAiThinking: false, isAutoPlay: false,
+      difficulty: 'normal', isTimerRunning: false, clockSince: null,
+    });
+
+    // Sem isto o teste pode parar de testar o que diz: posição estreita passaria
+    // igual, com ou sem a reinserção de END_TURN.
+    expect(getPossibleActions(useGameStore.getState(), 'p2').length).toBeGreaterThan(12);
+
+    await useGameStore.getState().runAiTurn();
+
+    expect(useGameStore.getState().currentTurnPlayerId).toBe('p1');
+    expect(avisos.filter(a => a.includes('limite de ações'))).toEqual([]);
   }, 30_000);
 });
