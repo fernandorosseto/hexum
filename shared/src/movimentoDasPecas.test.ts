@@ -379,10 +379,14 @@ describe('helper e motor concordam, casa por casa', () => {
 // ============================================================
 //  A FORMAÇÃO INICIAL: A CUNHA
 //
-//  O Rei atrás e um Lanceiro em cada diagonal dele — a da esquerda e a da
+//  O Rei atrás e um Lanceiro em cada diagonal DA FRENTE — a da esquerda e a da
 //  direita —, com a casa da COLUNA vazia entre as duas. No topo chato cada
 //  casa tem três vizinhas de um lado (↖ ↑ ↗, ou ↙ ↓ ↘ do outro): os Lanceiros
 //  ficam nas de canto e a do meio fica livre.
+//
+//  E a cunha inteira mora UMA CASA PARA DENTRO da ponta (7.19), com a ponta
+//  vazia às costas do Rei. A forma é a mesma de antes; o que mudou é que ela
+//  deixou de ser um corredor — ver o teste das casas de invocação.
 //
 //  Mesma pergunta do resto desta suíte, aplicada a quem nasce onde: a forma se
 //  diz pela DIREÇÃO NA TELA, não pela letra do eixo. Por isso o teste não
@@ -401,16 +405,32 @@ describe('a formação inicial: a cunha, com o Rei atrás e a coluna livre', () 
     return { estado, de, rei, lanceiros, vazia };
   };
 
-  it('o Rei nasce na PONTA: o fim da coluna do meio, a casa que se sobressai', () => {
-    const { rei } = inicial();
+  it('o Rei nasce UMA CASA ANTES da ponta, com a ponta vazia às costas', () => {
+    const { rei, vazia } = inicial();
     for (const p of ['p1', 'p2']) {
       const r = rei(p).position;
-      // Coluna do meio (`q = 0`), no extremo do tabuleiro: é a única casa a
-      // essa distância do centro com `q` zerado — uma em cada ponta.
+      // Coluna do meio (`q = 0`), mas NÃO no extremo: a 2 do centro, não a 3.
+      // Até a 7.18 ele nascia a 3 — na ponta — e isso o afunilava (ver o teste
+      // das casas de invocação, logo abaixo).
       expect(r.q).toBe(0);
-      expect(getHexDistance(CENTRO, r)).toBe(3);
-      // E ela tem só três vizinhas dentro do tabuleiro: o tamanho da cunha.
-      expect(casas().filter((h) => getHexDistance(r, h) === 1)).toHaveLength(3);
+      expect(getHexDistance(CENTRO, r)).toBe(2);
+
+      // A PONTA continua existindo: é a vizinha da coluna que está mais LONGE
+      // do centro do que ele. Ela nasce VAZIA — é o chão atrás do Rei.
+      const atras = casas().filter(
+        (h) =>
+          getHexDistance(r, h) === 1 &&
+          ehColuna(r, h) &&
+          getHexDistance(CENTRO, h) > getHexDistance(CENTRO, r),
+      );
+      expect(atras).toHaveLength(1);
+      expect(getHexDistance(CENTRO, atras[0])).toBe(3);
+      expect(vazia(atras[0])).toBe(true);
+      // E é a ponta MESMO, a casa que se sobressai: só três vizinhas.
+      expect(casas().filter((h) => getHexDistance(atras[0], h) === 1)).toHaveLength(3);
+
+      // Fora da ponta, o Rei tem as SEIS vizinhas dentro do tabuleiro.
+      expect(casas().filter((h) => getHexDistance(r, h) === 1)).toHaveLength(6);
     }
   });
 
@@ -494,16 +514,27 @@ describe('a formação inicial: a cunha, com o Rei atrás e a coluna livre', () 
     expect(new Set(todas.map((u) => `${u.position.q},${u.position.r}`)).size).toBe(6);
   });
 
-  it('a casa de invocação do Rei é a da coluna — na ponta, é a única que sobra', () => {
+  it('o Rei abre com QUATRO casas de invocação, não com um corredor de uma', () => {
     const { rei, vazia } = inicial();
     for (const p of ['p1', 'p2']) {
       const r = rei(p).position;
       const livres = casas().filter((h) => getHexDistance(r, h) === 1 && vazia(h));
-      // A ponta tem três vizinhas e os Lanceiros ocupam duas: resta a do meio.
-      // Se um dia a formação sair da ponta isto vira ">= 1" — o que não pode
-      // é chegar a ZERO, porque aí o Rei abre a partida sem poder invocar.
-      expect(livres).toHaveLength(1);
-      expect(ehColuna(r, livres[0])).toBe(true);
+
+      // Seis vizinhas, dois Lanceiros: sobram QUATRO. Na ponta sobrava uma, e
+      // uma casa só não é escolha — é corredor: toda partida abria igual, o
+      // Rei não tinha para onde recuar, e bastava o adversário ocupar aquela
+      // casa para ele abrir o turno sem poder invocar nada.
+      expect(livres).toHaveLength(4);
+
+      // Duas das quatro são da COLUNA, e são as que dizem a direção da cunha:
+      // a da frente (por onde ela avança) e a ponta atrás (para onde ele
+      // recua). As outras duas são as diagonais de trás.
+      const naColuna = livres.filter((h) => ehColuna(r, h));
+      expect(naColuna).toHaveLength(2);
+      const perto = (h: { q: number; r: number; s: number }) =>
+        getHexDistance(CENTRO, h) < getHexDistance(CENTRO, r);
+      expect(naColuna.filter(perto)).toHaveLength(1);
+      expect(naColuna.filter((h) => !perto(h))).toHaveLength(1);
     }
   });
 });

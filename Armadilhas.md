@@ -1517,3 +1517,86 @@ Consertado nos três pontos:
 A lição que fica: **teste que só roda numa máquina está testando a máquina
 junto.** Foi para isso que ele entrou no CI — e ele provou o próprio valor na
 primeira execução, encontrando um defeito do próprio teste.
+
+## A cunha na ponta era um corredor (Fase 7.19)
+
+### O sintoma
+
+Nenhum. Nenhum erro, nenhum teste vermelho, nenhum log — e, desta vez, nem
+mesmo "não dá vontade de jogar". A formação da 7.11 estava **certa na forma** e
+tinha teste trancando cada parte dela: Rei atrás, um Lanceiro em cada diagonal,
+a casa da coluna vazia no meio, o p2 sendo o p1 girado. Seis testes, todos
+verdes.
+
+O que ninguém tinha olhado é onde a cunha morava.
+
+### O que a geometria dizia, e o teste anotava sem reclamar
+
+O Rei nascia em `(0,3)` — a PONTA, a casa que se sobressai na base do
+tabuleiro. Ela tem **três** vizinhas dentro do tabuleiro, e isso foi anunciado
+na 7.11 como a virtude do lugar: três vizinhas é exatamente o tamanho da cunha,
+duas de canto para os Lanceiros e a do meio livre.
+
+Só que "a do meio livre" é singular, e o teste dizia isso em voz alta:
+
+```ts
+// A ponta tem três vizinhas e os Lanceiros ocupam duas: resta a do meio.
+// Se um dia a formação sair da ponta isto vira ">= 1" — o que não pode
+// é chegar a ZERO, porque aí o Rei abre a partida sem poder invocar.
+expect(livres).toHaveLength(1);
+```
+
+Aquele comentário já sabia. Ele tratou o 1 como um detalhe de implementação a
+ser afrouxado um dia, quando o 1 **era a regra de abertura inteira**:
+
+- toda partida abria igual, porque só havia uma casa onde pôr a primeira peça;
+- o Rei não tinha para onde recuar — atrás dele era fora do tabuleiro;
+- e bastava o adversário ocupar aquela casa para o Rei abrir o turno **sem
+  poder invocar nada**, com mana no bolso e a mão cheia.
+
+Nada disso é bug no sentido de "o código faz o que não devia". O código fazia
+exatamente o que estava escrito. O defeito morava na escolha, e a escolha tinha
+sido documentada como acerto.
+
+### A correção
+
+A cunha inteira, uma casa para dentro. A FORMA não muda:
+
+```
+       0,1          ← a casa da COLUNA, vazia: por onde a cunha avança
+ -1,2       1,1     ← as duas diagonais da FRENTE
+       0,2          ← o Rei
+       0,3          ← a PONTA, vazia: o chão atrás dele
+```
+
+No p1 isso continua lendo ↖ e ↗; no p2, a coordenada negada (`0,-2` com `1,-2`
+e `-1,-1`), continua lendo ↙ e ↘. Dos seis testes da cunha, **quatro passaram
+sem tocar numa linha** — as diagonais, a coluna livre no meio, o giro de 180° e
+"tudo dentro do tabuleiro". Isso não é sorte: é a prova de que o teste estava
+travando a forma e não as coordenadas, que era justamente o que a 7.11 tinha se
+proposto a fazer.
+
+Os dois que caíram são os dois que falavam do LUGAR, e os dois agora cobram o
+lugar novo: o Rei a 2 do centro (não a 3), com a ponta existindo, vazia e com
+três vizinhas atrás dele; e **quatro** casas de invocação em vez de uma, das
+quais duas na coluna — a da frente, por onde a cunha avança, e a ponta, para
+onde o Rei recua.
+
+### A armadilha que fica
+
+**Comentário que prevê a própria mudança não é rede — é uma anotação.** Aquele
+`">= 1"` ficou escrito por oito fases e não fez nada acontecer, porque ninguém
+lê um comentário procurando trabalho. O que faz acontecer é o teste falhar, e o
+teste passava.
+
+A pergunta que teria pego isto em 2 minutos não é sobre código: **quantas
+escolhas o jogador tem no primeiro turno?** Nenhuma suíte responde a isso
+sozinha, porque não é uma asserção — é uma medida. Vale fazê-la em voz alta
+sempre que uma peça muda de casa.
+
+### O que NÃO foi medido
+
+O efeito no equilíbrio. A formação é simétrica, então a vantagem residual de
+quem joga primeiro (§7.6 do `CLAUDE.md`) não deveria mudar, e as 60 partidas de
+auto-jogo da suíte continuam terminando — mas ninguém rodou a tabela de
+vitórias antes e depois. Quando rodar, ela vai para a `Auditoria.md`.

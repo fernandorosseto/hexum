@@ -307,16 +307,22 @@ metade destes defeitos de volta uma segunda vez.
   na tela, e a peça mudou de caráter sem ninguém ter mexido nela.
   `movimentoDasPecas.test.ts` trava a forma pela DIREÇÃO NA TELA, não pela
   letra, para que o próximo giro falhe em vez de passar batido.
-- **A FORMAÇÃO INICIAL É UMA CUNHA NA PONTA, E MORA EM UM LUGAR SÓ**
-  (`createInitialState`). O Rei na casa que se sobressai — o fim da coluna do
-  meio, `(0,3)` e `(0,-3)` —, um Lanceiro em cada diagonal dele, e a casa da
-  COLUNA vazia entre os dois. A ponta tem só TRÊS vizinhas dentro do
-  tabuleiro, que é o tamanho exato da cunha, e por isso o Rei abre a partida
-  com UMA casa de invocação, não duas. Desde que o Lanceiro virou peão (7.10),
-  nascer na coluna do Rei era tapar justamente essa casa. O p2 é a coordenada
-  negada, então a mesma cunha lê ↖/↗ no p1 e ↙/↘ no p2: o teste trava a FORMA
-  (uma diagonal de cada lado, coluna livre no meio, apontando para dentro),
-  não as setas de um dos lados.
+- **A FORMAÇÃO INICIAL É UMA CUNHA, E ELA NÃO MORA NA PONTA**
+  (`createInitialState`). O Rei em `(0,2)` e `(0,-2)` — uma casa ANTES da
+  ponta, com a ponta vazia às costas dele —, um Lanceiro em cada diagonal da
+  FRENTE, e a casa da COLUNA vazia entre os dois. A forma é a mesma desde a
+  7.11; o que mudou na 7.19 foi o lugar. **Na ponta ela era um corredor:**
+  aquela casa tem só TRÊS vizinhas dentro do tabuleiro, os Lanceiros ocupavam
+  duas, e sobrava UMA — então toda partida abria igual, o Rei não tinha para
+  onde recuar, e bastava o adversário ocupar aquela casa para ele abrir o turno
+  sem poder invocar nada. Uma casa para dentro são seis vizinhas, duas
+  ocupadas, **quatro livres**: a coluna da frente, a ponta atrás e as duas
+  diagonais de trás. Desde que o Lanceiro virou peão (7.10), nascer na coluna
+  do Rei é tapar a casa por onde a cunha avança — isso continua valendo. O p2
+  é a coordenada negada, então a mesma cunha lê ↖/↗ no p1 e ↙/↘ no p2: o teste
+  trava a FORMA (uma diagonal de cada lado, coluna livre no meio, apontando
+  para dentro) e o LUGAR (a 2 do centro, com a ponta vazia atrás), não as setas
+  de um dos lados.
 - **`Mago` é apelido de `Alquimista`.** Não existe unidade `Mago` invocável.
 
 ### A regra mora em um lugar só
