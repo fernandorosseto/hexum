@@ -285,6 +285,14 @@ metade destes defeitos de volta uma segunda vez.
   não um `if` de classe no redutor. Quem ainda reparte o anel é o Assassino:
   as 6 casas a distância 2 FORA de linha são só do Salto, e as 12 em linha até
   2 são a marcha.
+- **O SALTO DO ASSASSINO TAMBÉM É O TURNO INTEIRO**, pela mesma razão e com a
+  mesma flag. Habilidade que anda E bate soma ao turno normal se ninguém a
+  barrar: sem `especialConsomeOTurno`, o Assassino andava 1 casa, saltava 2,
+  batia com +2 e ainda se reposicionava — 3 casas de deslocamento, 4 de dano e
+  um Sangramento numa rodada só, enquanto a Investida, que faz estritamente
+  menos, já pagava o turno. A regra é: **toda behavior cuja habilidade
+  desloca E ataca leva a flag.** É a pergunta a fazer quando entrar a próxima.
+  O texto da carta diz o preço nos dois idiomas, como o do Cavaleiro.
 - **ANDAR MAIS DE UMA CASA SE DESENHA CASA POR CASA** (`marchaDePeca`, em
   `art/motion.ts`). Interpolar de A a C passa pelo centro de B — a geometria
   é a mesma —, mas passa EM VELOCIDADE: a peça atravessa o meio no auge da

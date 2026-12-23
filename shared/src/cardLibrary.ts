@@ -19,8 +19,8 @@ export const UNIT_DESCRIPTIONS: Record<string, { en: string, pt: string }> = {
     pt: 'Anda 1 hexágono, só na diagonal.\nTiro Preciso — Ataque à distância (alcance 3). Chance de Atordoar o alvo.'
   },
   'Assassino': {
-    en: 'Lethal Touch — Every attack applies Bleed (1 dmg/turn, 2 turns).\nEthereal Shift (3 Mana) — Leaps 2 hexes and attacks with +2 Bonus Damage. (Cooldown: 2 Cycles)',
-    pt: 'Toque Letal — Todo ataque aplica Sangramento (1 dano/turno, 2 turnos).\nDeslocamento Etéreo (3 Mana) — Salta 2 hexágonos e ataca com +2 de Dano Bônus. (Recarga: 2 Ciclos)'
+    en: 'Lethal Touch — Every attack applies Bleed (1 dmg/turn, 2 turns).\nEthereal Shift (3 Mana) — Leaps 2 hexes and attacks with +2 Bonus Damage. Takes the whole turn: either move and attack, or leap. (Cooldown: 2 Cycles)',
+    pt: 'Toque Letal — Todo ataque aplica Sangramento (1 dano/turno, 2 turnos).\nDeslocamento Etéreo (3 Mana) — Salta 2 hexágonos e ataca com +2 de Dano Bônus. Custa o turno inteiro: ou anda e ataca, ou salta. (Recarga: 2 Ciclos)'
   },
   'Alquimista': {
     en: 'Arcane Cataclysm — AoE Damage on target and adjacent hexes (radius 1). Chance to apply Burn (1 dmg/turn, 2 turns).',

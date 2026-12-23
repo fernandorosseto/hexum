@@ -539,6 +539,15 @@ const ArqueiroBehavior: UnitBehavior = {
 // ══════════════════════════════════════════════
 
 const AssassinoBehavior: UnitBehavior = {
+  // O Deslocamento Etéreo é EXCLUSIVO, pela mesma razão que a Investida do
+  // Cavaleiro: ele é especial de MOVIMENTO e de ATAQUE ao mesmo tempo, e sem
+  // a flag ele SOMAVA ao turno normal. Medido antes da correção: o Assassino
+  // andava 1 casa, saltava 2 e ainda reposicionava — 3 casas de deslocamento,
+  // 4 de dano e um Sangramento, numa rodada só. A Investida, que faz
+  // estritamente menos, já custava o turno inteiro; as duas habilidades têm o
+  // mesmo desenho e passaram a ter o mesmo preço.
+  especialConsomeOTurno: true,
+
   validateMove(unit, target, dist, maxMoveDist, state, useSpecial) {
     if (useSpecial) {
       const isLeap = dist === 2 && isDiagonal(unit.position, target);
