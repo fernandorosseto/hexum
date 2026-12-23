@@ -355,6 +355,68 @@ describe('Investida: ou anda e ataca, ou investe', () => {
 });
 
 // ══════════════════════════════════════════════
+//  O Salto do Assassino é o turno inteiro
+// ══════════════════════════════════════════════
+
+describe('Deslocamento Etéreo: ou anda e ataca, ou salta', () => {
+  const comMana = (s: ReturnType<typeof makeState>) => {
+    s.players.p1.mana = 9;
+    return s;
+  };
+  const assassino = (over: Partial<Parameters<typeof makeUnit>[0]> = {}) =>
+    makeUnit({ id: 'ass', playerId: 'p1', unitClass: 'Assassino', position: CENTRO, attack: 2, ...over });
+
+  // O MESMO defeito da Investida, na outra peça que tem habilidade de andar E
+  // bater. Sem a flag o Assassino encadeava: anda 1 casa, salta 2, bate com
+  // +2 e AINDA se reposiciona — 3 casas de deslocamento e 4 de dano na mesma
+  // rodada. A Investida faz estritamente menos e já custava o turno.
+  it('quem já andou não salta mais', () => {
+    const s = comMana(makeState([
+      assassino(),
+      makeUnit({ id: 'd', playerId: 'p2', position: hex(2, 1), hp: 9, maxHp: 9 }),
+    ]));
+    const depois = moveTo(s, 'ass', hex(1, 0));
+    expect(depois.boardUnits['ass'].canAttack).toBe(true);
+    expect(() => attack(depois, 'ass', 'd', true)).toThrow(/whole turn|turno inteiro/);
+    // e a adaga normal continua valendo: o que acabou foi o Salto
+    const vizinho = comMana(makeState([
+      assassino({ position: hex(1, 0), canMove: false }),
+      makeUnit({ id: 'd', playerId: 'p2', position: hex(1, 1), hp: 9, maxHp: 9 }),
+    ]));
+    expect(() => attack(vizinho, 'ass', 'd')).not.toThrow();
+  });
+
+  it('quem já atacou também não salta', () => {
+    const s = comMana(makeState([assassino({ canAttack: false })]));
+    expect(() => moveTo(s, 'ass', hex(1, 1), true)).toThrow(/whole turn|turno inteiro/);
+    // sem o Salto, o passo de uma casa continua liberado
+    expect(() => moveTo(s, 'ass', hex(1, 0))).not.toThrow();
+  });
+
+  it('o Salto consome o movimento E o ataque', () => {
+    const s = comMana(makeState([assassino()]));
+    const depois = moveTo(s, 'ass', hex(1, 1), true);
+    expect(depois.boardUnits['ass'].canMove).toBe(false);
+    expect(depois.boardUnits['ass'].canAttack).toBe(false);
+  });
+
+  it('o Salto que ATACA também consome o movimento', () => {
+    const s = comMana(makeState([
+      assassino(),
+      makeUnit({ id: 'd', playerId: 'p2', position: hex(1, 1), hp: 9, maxHp: 9 }),
+    ]));
+    const depois = attack(s, 'ass', 'd', true);
+    expect(depois.boardUnits['ass'].canMove).toBe(false);
+    expect(depois.boardUnits['ass'].canAttack).toBe(false);
+  });
+
+  it('quem ainda não fez nada salta normalmente', () => {
+    const s = comMana(makeState([assassino()]));
+    expect(() => moveTo(s, 'ass', hex(1, 1), true)).not.toThrow();
+  });
+});
+
+// ══════════════════════════════════════════════
 //  §3.2: o realce obedece à regra inteira
 // ══════════════════════════════════════════════
 

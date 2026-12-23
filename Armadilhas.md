@@ -1732,3 +1732,85 @@ de 1, e todas com a MESMA nota em `scoreAction` (que não olha o destino). Na
 medição do primeiro turno isso derrubou de 10,3 para 6,2 os movimentos que
 sobrevivem ao corte interno. Ao longo da partida inteira o efeito não se
 sustentou, então não virou correção — mas é o próximo lugar para olhar.
+
+---
+
+## O Salto que somava com a marcha (Fase 7.21)
+
+**A regra na §4:** *O SALTO DO ASSASSINO TAMBÉM É O TURNO INTEIRO.*
+
+### O que estava errado
+
+A Investida do Cavaleiro já era exclusiva desde a 7.10, e a razão estava
+escrita no próprio redutor: *"Sem isto o Cavaleiro andava as duas casas do L e
+AINDA investia três, que é alcance 5 numa rodada."* O conserto da época foi
+feito certo — virou dado na behavior (`especialConsomeOTurno`), não um `if` de
+classe no redutor.
+
+E parou aí. A flag entrou em UMA behavior.
+
+O Assassino tem a mesma forma de habilidade: o Deslocamento Etéreo é especial
+de `validateMove` **e** de `validateAttack` — ele anda e bate. Sem a flag, as
+duas checagens de turno inteiro em `moveTo` e `attack` simplesmente não o
+olhavam, e o Salto **somava** ao turno normal.
+
+### Como apareceu
+
+Não apareceu. Ninguém reclamou, nenhum teste falhou, e o jogo não deu sinal:
+a peça fazia o que o código mandava. O que havia era uma assimetria entre o
+texto das duas cartas, visível só a quem lesse as duas lado a lado:
+
+| | Investida de Ferro | Deslocamento Etéreo |
+| --- | --- | --- |
+| Mana | 3 | 3 |
+| Recarga | 2 ciclos | 2 ciclos |
+| Dano bônus | +2 | +2 |
+| Desloca | sim | sim |
+| **Custa o turno** | **"Custa o turno inteiro"** | *(nada)* |
+
+A pergunta que achou o defeito foi do dono do projeto, olhando o jogo: *"ele
+pode mover e aplicar o salto? Em tese deve ser proibido igual a investida do
+cavaleiro."*
+
+### O que foi medido
+
+Um teste temporário, rodado antes de qualquer correção, encadeou a sequência
+inteira a partir de `(-1,0)`:
+
+```
+anda 1 casa  →  (0,0)      canMove vira false, canAttack continua TRUE
+salta 2 na diagonal, alvo em (1,1)
+DANO do Salto: 4 | a peca se reposicionou? true | posicao final: (2,0)
+```
+
+**3 casas de deslocamento, 4 de dano e um Sangramento, numa rodada só.** A
+Investida, que faz estritamente menos — anda em reta até 3 e bate com +2, sem
+reposicionar depois —, custava o turno inteiro desde a 7.10.
+
+### A correção
+
+Uma linha: `especialConsomeOTurno: true` em `AssassinoBehavior`. O mecanismo
+em `gameEngine.ts` já era genérico nos quatro pontos (l.601 e 635 em `moveTo`,
+728 e 781 em `attack`) e já conhecia o custo de 3 de mana do Assassino — só
+nunca tinha sido chamado para ele.
+
+Mais o texto da carta, nos dois idiomas, com a mesma frase do Cavaleiro.
+
+### A rede
+
+`movimentoDasPecas.test.ts` ganhou o bloco `Deslocamento Etéreo: ou anda e
+ataca, ou salta`, espelhando os cinco casos que já travavam a Investida: quem
+já andou não salta, quem já atacou não salta, o Salto consome os dois, o Salto
+que ATACA também consome o movimento, e quem não fez nada salta normalmente.
+
+### A lição
+
+**O conserto de uma peça não é o conserto da regra.** A 7.10 acertou em pôr a
+exclusividade como DADO em vez de `if` de classe — era exatamente a forma
+certa. Mas dado só vale onde é declarado, e declarar em uma behavior não
+declara nas outras: a generalidade do mecanismo não varreu, sozinha, quem mais
+precisava dele.
+
+A pergunta que fecha esse buraco é curta, e vale para a próxima habilidade que
+entrar: **ela desloca E ataca?** Se sim, leva a flag. Hoje são duas peças; a
+terceira vai nascer com a mesma pergunta pendurada.
